@@ -103,11 +103,11 @@ function renderPower(t, si) {
     <div class="card">
       <b>Solaire</b>
       <table>
-        <tr><td>INA3221</td><td>${fmt(t.solar_ina.voltage_mv, 0)} mV / ${fmt(t.solar_ina.current_ma, 0)} mA</td></tr>
         <tr><td>MPPT/Victron</td><td>${fmt(t.solar_mppt.voltage_mv, 0)} mV / ${fmt(t.solar_mppt.current_ma, 0)} mA</td></tr>
       </table>
     </div>
     <div class="card"><b>Board 5V</b><br>${fmt(t.board_5v.voltage_mv, 0)} mV / ${fmt(t.board_5v.current_ma, 0)} mA</div>
+    <div class="card"><b>INA3221 (ch2)</b><br>${fmt(t.ch2_ina.voltage_mv, 0)} mV / ${fmt(t.ch2_ina.current_ma, 0)} mA</div>
     <div class="card">
       <b>Chargeur</b>
       <table>

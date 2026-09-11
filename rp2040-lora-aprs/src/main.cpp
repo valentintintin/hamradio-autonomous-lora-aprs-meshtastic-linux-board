@@ -61,14 +61,14 @@ ChargeControllerHal* active_charger = nullptr;
 TelemetryHistory telemetry_history(eeprom);
 EventLogHistory event_log(eeprom);
 
-Tca9555Hal relay_expander(i2c_bus, TCA9555_RELAY_ADDR);
-RelayHal relay_hal(relay_expander);
 Relay relays[RELAY_COUNT] = {
-  Relay(0, settings.relay[0], relay_hal, event_log),
-  Relay(1, settings.relay[1], relay_hal, event_log),
-  Relay(2, settings.relay[2], relay_hal, event_log),
-  Relay(3, settings.relay[3], relay_hal, event_log),
+  Relay(0, settings.relay[0], event_log),
+  Relay(1, settings.relay[1], event_log),
+  Relay(2, settings.relay[2], event_log),
+  Relay(3, settings.relay[3], event_log),
 };
+Tca9555Hal relay_expander(i2c_bus, TCA9555_RELAY_ADDR);
+RelayHal relay_hal(relay_expander, &relays);
 
 MpptShutdownMonitor mppt_shutdown_monitor(mppt, aprs_engine, event_log);
 
@@ -78,7 +78,7 @@ SettingsRegistry settings_registry;
 SstvTransmitter sstv_transmitter;
 
 CommandHandler command_handler(settings, settings_registry, settings_manager, telemetry,
-                               aprs_engine, relays, &telemetry_history, &mppt, &event_log,
+                               aprs_engine, relay_hal, &telemetry_history, &mppt, &event_log,
                                &sstv_transmitter, &the_mesh);
 
 AprsEventHandler aprs_event_handler(aprs_engine, command_handler, telemetry, settings, relays);

@@ -32,7 +32,7 @@ struct WeatherDataExtended {
 
 struct TelemetryData {
   EnergyData battery_ina;
-  EnergyData solar_ina;
+  EnergyData ch2_ina;
   EnergyData board_5v;
 
   EnergyData battery_mppt;

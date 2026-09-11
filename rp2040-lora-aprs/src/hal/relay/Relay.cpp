@@ -3,22 +3,23 @@
 
 #define TAG "RELAY"
 
-void Relay::update(float voltage_mv) {
+bool Relay::update(float voltage_mv, bool &wantedState) {
   if (_manual_override) {
-    if (_manual_override_timeout_ms != 0 && _manual_override_timer.hasExpired()) {
-      LOG_W(TAG, "Relais %u : override manuel expiré après %lums, retour à l'automatisme",
-        _index + 1, (unsigned long)_manual_override_timeout_ms);
+    if (_manual_override_timer.hasExpired()) {
+      LOG_W(TAG, "Relais %u : override manuel expiré, retour à l'automatisme", _index + 1);
       _event_log->log(EVENT_RELAY_MANUAL_CLEARED, _index + 1, 1 /* data1=1 : expiration auto, pas "relay N auto" */);
-      setManualOverride(false);
+      _manual_override = false;
       // Pas de "return" : on continue vers les règles ci-dessous sans attendre le tick suivant.
     } else {
-      return;
+      return false;
     }
   }
 
   bool relayState = getState();
   bool cutoff = updateCutoff(voltage_mv, relayState);
   bool periodic = updatePeriodic(relayState);
+
+  LOG_D(TAG, "R %d c %d p %d", _index + 1, cutoff, periodic);
 
   const Settings::Relay& cfg = *_config;
   bool newState;
@@ -35,20 +36,18 @@ void Relay::update(float voltage_mv) {
   }
 
   if (newState != relayState) {
-    _relay_hal->setState(_index, newState);
+    LOG_D(TAG, "R %d changement %d", _index + 1, newState);
+    wantedState = newState;
+    return true;
   }
+
+  return false;
 }
 
-bool Relay::setManualState(bool on, uint32_t timeout_ms) {
-  bool ok = _relay_hal->setState(_index, on);
-  setManualOverride(true, timeout_ms);
-  return ok;
-}
-
-void Relay::setManualOverride(bool override, uint32_t timeout_ms) {
-  _manual_override = override;
-  _manual_override_timeout_ms = override ? timeout_ms : 0;
-  if (override && timeout_ms != 0) {
+void Relay::setState(bool on, uint32_t timeout_ms) {
+  _state = on;
+  _manual_override = timeout_ms > 0;
+  if (_manual_override) {
     _manual_override_timer.setInterval(timeout_ms, true);
   }
 }
@@ -58,22 +57,24 @@ bool Relay::updateCutoff(float voltage_mv, bool relayState) {
 
   if (!cfg.cutoff_enabled) {
     _cutoff_pending_valid = false;
-    return relayState;
+    return true;
   }
 
   // Tension à 0 = pas encore de relevé capteur valide, ne pas agir dessus.
   if (voltage_mv <= 0) {
-    return relayState;
+    return true;
   }
 
   bool desired = (voltage_mv >= cfg.min_voltage_mv) && (voltage_mv <= cfg.restore_voltage_mv);
+
+  LOG_D(TAG, "R %d V %f desired %d state %d", _index + 1, voltage_mv, desired, relayState);
 
   if (desired == relayState) {
     if (_cutoff_pending_valid) {
       LOG_T(TAG, "Relais %u : tension revenue du bon côté, confirmation annulée", _index + 1);
     }
     _cutoff_pending_valid = false;
-    return relayState;
+    return true;
   }
 
   if (!_cutoff_pending_valid || _cutoff_pending_state != desired) {

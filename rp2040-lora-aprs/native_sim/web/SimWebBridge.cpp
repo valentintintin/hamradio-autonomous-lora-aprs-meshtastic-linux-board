@@ -93,7 +93,7 @@ std::string buildStateJson() {
 
     JsonObject tel = doc["telemetry"].to<JsonObject>();
     fillEnergy(tel["battery_ina"].to<JsonObject>(), telemetry.battery_ina);
-    fillEnergy(tel["solar_ina"].to<JsonObject>(), telemetry.solar_ina);
+    fillEnergy(tel["ch2_ina"].to<JsonObject>(), telemetry.ch2_ina);
     fillEnergy(tel["board_5v"].to<JsonObject>(), telemetry.board_5v);
     fillEnergy(tel["battery_mppt"].to<JsonObject>(), telemetry.battery_mppt);
     fillEnergy(tel["solar_mppt"].to<JsonObject>(), telemetry.solar_mppt);

@@ -108,6 +108,8 @@ void taskWatchdog(void* params) {
     // au boot, etc.) ; s'arrête de lui-même une fois isPresent() vrai.
     if (!externalRtc.isPresent()) {
       bootInitRtc();
+    } else {
+      currentTime = rtc_clock.getCurrentTime();
     }
 
     if (!wdt_armed) {

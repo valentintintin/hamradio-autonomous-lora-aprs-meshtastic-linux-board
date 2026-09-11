@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <time.h>
 
 enum LogLevel : uint8_t {
   LOG_NONE  = 0,
@@ -12,6 +13,8 @@ enum LogLevel : uint8_t {
 };
 
 extern LogLevel g_log_level;
+inline time_t currentTime = 0;
+inline tm *timeinfo;
 
 inline const char* logLevelPrefix(LogLevel lvl) {
   switch (lvl) {
@@ -26,13 +29,14 @@ inline const char* logLevelPrefix(LogLevel lvl) {
 
 // Basé sur millis() et non l'heure RTC : dépendre de rtc_clock créerait un cycle d'include (Log.h est inclus partout, y compris par le code RTC).
 inline const char* logUptime() {
-  static char buf[16];
-  unsigned long ms = millis();
-  unsigned int hh = ms / 3600000UL;
-  unsigned int mm = (ms / 60000UL) % 60;
-  unsigned int ss = (ms / 1000UL) % 60;
-  unsigned int mmm = ms % 1000UL;
-  snprintf(buf, sizeof(buf), "%02u:%02u:%02u.%03u", hh, mm, ss, mmm);
+  static char buf[32];
+  timeinfo = localtime(&currentTime);
+  const auto n = strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", timeinfo);
+  const unsigned long ms = millis();
+  const unsigned int hh = ms / 3600000UL;
+  const unsigned int mm = (ms / 60000UL) % 60;
+  const unsigned int ss = (ms / 1000UL) % 60;
+  snprintf(buf + n, sizeof(buf) - n, " up %02u:%02u:%02u", hh, mm, ss);
   return buf;
 }
 

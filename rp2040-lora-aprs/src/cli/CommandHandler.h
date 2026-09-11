@@ -5,7 +5,7 @@
 #include "hal/Telemetry.h"
 #include "hal/eeprom/TelemetryHistory.h"
 #include "hal/eeprom/EventLogHistory.h"
-#include "hal/relay/Relay.h"
+#include "hal/relay/RelayHal.h"
 #include "hal/chargers/MpptChargerHal.h"
 #include "aprs/AprsEngine.h"
 #include "aprs/SstvTransmitter.h"
@@ -21,7 +21,7 @@ class CommandHandler {
 public:
   CommandHandler(Settings& settings, SettingsRegistry& registry,
                  SettingsManager& manager, TelemetryData& telemetry,
-                 AprsEngine& aprsEngine, Relay* relays,
+                 AprsEngine& aprsEngine, RelayHal& relay_hal,
                  TelemetryHistory* history = nullptr,
                  MpptChargerHal* mppt = nullptr,
                  EventLogHistory* eventLog = nullptr,
@@ -29,7 +29,7 @@ public:
                  MeshcoreRepeater* mesh = nullptr)
     : _settings(&settings), _registry(&registry),
       _manager(&manager), _telemetry(&telemetry),
-      _aprs(&aprsEngine), _relays(relays), _history(history), _mppt(mppt),
+      _aprs(&aprsEngine), _relay_hal(&relay_hal), _history(history), _mppt(mppt),
       _event_log(eventLog), _sstv(sstv), _mesh(mesh), _mutex(aprsEngine.getMutex()) {}
 
   bool execute(const char* input, Print& out, bool isLocal = true);
@@ -44,7 +44,7 @@ private:
   SettingsManager* _manager;
   TelemetryData* _telemetry;
   AprsEngine* _aprs;
-  Relay* _relays;
+  RelayHal* _relay_hal;
   TelemetryHistory* _history;
   MpptChargerHal* _mppt;
   EventLogHistory* _event_log;

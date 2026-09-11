@@ -210,14 +210,14 @@ inline Settings getDefaultSettings() {
   s.system.mode = MODE_FULL;
 
   for (auto& relay : s.relay) {
-    relay.cutoff_enabled = false;
-    relay.min_voltage_mv = 0;
-    relay.restore_voltage_mv = 30000;
+    relay.cutoff_enabled = true;
+    relay.min_voltage_mv = 11750;
+    relay.restore_voltage_mv = 12000;
     relay.debounce_ms = 60000;
 
     relay.periodic_enabled = false;
-    relay.interval_ms = 600000;
-    relay.on_duration_ms = 60000;
+    relay.interval_ms = 36000000;
+    relay.on_duration_ms = 300000;
     relay.override_low_voltage = false;
   }
 

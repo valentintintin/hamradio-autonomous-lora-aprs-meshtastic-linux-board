@@ -31,8 +31,8 @@ public:
     telemetry.battery_ina.voltage_mv = _ina.getBusVoltage(0) * 1000.0f;
     telemetry.battery_ina.current_ma = _ina.getCurrentAmps(0) * 1000.0f;
 
-    telemetry.solar_ina.voltage_mv = _ina.getBusVoltage(1) * 1000.0f;
-    telemetry.solar_ina.current_ma = _ina.getCurrentAmps(1) * 1000.0f;
+    telemetry.ch2_ina.voltage_mv = _ina.getBusVoltage(1) * 1000.0f;
+    telemetry.ch2_ina.current_ma = _ina.getCurrentAmps(1) * 1000.0f;
 
     telemetry.board_5v.voltage_mv = _ina.getBusVoltage(2) * 1000.0f;
     telemetry.board_5v.current_ma = _ina.getCurrentAmps(2) * 1000.0f;

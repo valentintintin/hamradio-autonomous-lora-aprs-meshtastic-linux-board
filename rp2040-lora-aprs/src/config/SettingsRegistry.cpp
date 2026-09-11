@@ -27,10 +27,10 @@ void SettingsRegistry::init(Settings& s) {
   add("aprs.longitude",      ST_FLOAT,  &s.aprs.longitude,      -180.0f, 180.0f);
   add("aprs.altitude",       ST_INT16,  &s.aprs.altitude,       -500.0f, 9999.0f);
   add("aprs.digipeat",       ST_BOOL,   &s.aprs.digipeaterEnabled);
-  add("aprs.interval.position",  ST_UINT32, &s.aprs.intervalPosition_ms,  60000.0f, 86400000.0f);
-  add("aprs.interval.telemetry", ST_UINT32, &s.aprs.intervalTelemetry_ms, 60000.0f, 86400000.0f);
-  add("aprs.interval.weather",   ST_UINT32, &s.aprs.intervalWeather_ms,   60000.0f, 86400000.0f);
-  add("aprs.interval.status",    ST_UINT32, &s.aprs.intervalStatus_ms,    60000.0f, 86400000.0f);
+  add("aprs.interval.position",  ST_UINT32, &s.aprs.intervalPosition_ms,  60000.0f, 604800000.0f);
+  add("aprs.interval.telemetry", ST_UINT32, &s.aprs.intervalTelemetry_ms, 60000.0f, 604800000.0f);
+  add("aprs.interval.weather",   ST_UINT32, &s.aprs.intervalWeather_ms,   60000.0f, 604800000.0f);
+  add("aprs.interval.status",    ST_UINT32, &s.aprs.intervalStatus_ms,    60000.0f, 604800000.0f);
   add("aprs.comment",        ST_STRING, s.aprs.comment,         sizeof(s.aprs.comment));
 
   add("radio.aprs.freq",     ST_FLOAT,  &s.radio.aprs_freq,     430.0f, 440.0f);
@@ -63,53 +63,53 @@ void SettingsRegistry::init(Settings& s) {
     add(channel_keys[i][1], ST_STRING, s.mesh_channels[i].region, sizeof(s.mesh_channels[i].region));
   }
 
-  add("energy.poll_interval",     ST_UINT32, &s.energy.poll_interval_ms,     5000.0f, 600000.0f);
+  add("energy.poll_interval",     ST_UINT32, &s.energy.poll_interval_ms,     1000.0f, 600000.0f);
   add("energy.mppt_wdt.interval", ST_UINT32, &s.energy.mppt_wdt_interval_ms, 10000.0f, 300000.0f);
   add("energy.mppt_wdt.enabled",  ST_BOOL,   &s.energy.mppt_wdt_enabled);
-  add("energy.mppt_pwr_off_mv", ST_UINT16, &s.energy.mppt_pwr_off_mv, 0.0f, 30000.0f);
-  add("energy.mppt_pwr_on_mv",  ST_UINT16, &s.energy.mppt_pwr_on_mv,  0.0f, 30000.0f);
-  add("energy.relay_manual_timeout_ms", ST_UINT32, &s.energy.relay_manual_timeout_ms, 0.0f, 86400000.0f);
+  add("energy.mppt_pwr_off_mv", ST_UINT16, &s.energy.mppt_pwr_off_mv, 11000.0f, 13000.0f);
+  add("energy.mppt_pwr_on_mv",  ST_UINT16, &s.energy.mppt_pwr_on_mv,  12000.0f, 13000.0f);
+  add("energy.relay_manual_timeout_ms", ST_UINT32, &s.energy.relay_manual_timeout_ms, 0.0f, 604800000.0f);
 
   add("system.password",       ST_STRING, s.system.admin_password, sizeof(s.system.admin_password));
   add("system.watchdog",       ST_BOOL,   &s.system.watchdog_enabled);
-  add("system.telemetry_log_interval",   ST_UINT32, &s.system.telemetry_log_interval_ms, 10000.0f, 3600000.0f);
+  add("system.telemetry_log_interval",   ST_UINT32, &s.system.telemetry_log_interval_ms, 10000.0f, 86400000.0f);
   add("system.telemetry_log.enabled", ST_BOOL, &s.system.telemetry_log_enabled);
   add("system.event_log.enabled",     ST_BOOL, &s.system.event_log_enabled);
   add("system.log_level",      &s.system.log_level, LOG_LEVEL_NAMES, sizeof(LOG_LEVEL_NAMES) / sizeof(LOG_LEVEL_NAMES[0]));
   add("system.mode",           ST_UINT8,  &s.system.mode,      0.0f, 4.0f);
 
   add("relay_cutoff.1.enabled",       ST_BOOL,  &s.relay[0].cutoff_enabled);
-  add("relay_cutoff.1.min_mv",      ST_UINT16, &s.relay[0].min_voltage_mv,     0.0f, 30000.0f);
-  add("relay_cutoff.1.restore_mv",  ST_UINT16, &s.relay[0].restore_voltage_mv, 0.0f, 30000.0f);
+  add("relay_cutoff.1.min_mv",      ST_UINT16, &s.relay[0].min_voltage_mv,     11000.0f, 13000.0f);
+  add("relay_cutoff.1.restore_mv",  ST_UINT16, &s.relay[0].restore_voltage_mv, 11000.0f, 13000.0f);
   add("relay_cutoff.1.debounce_ms", ST_UINT32, &s.relay[0].debounce_ms,        0.0f, 600000.0f);
   add("relay_cutoff.2.enabled",       ST_BOOL,  &s.relay[1].cutoff_enabled);
-  add("relay_cutoff.2.min_mv",      ST_UINT16, &s.relay[1].min_voltage_mv,     0.0f, 30000.0f);
-  add("relay_cutoff.2.restore_mv",  ST_UINT16, &s.relay[1].restore_voltage_mv, 0.0f, 30000.0f);
+  add("relay_cutoff.2.min_mv",      ST_UINT16, &s.relay[1].min_voltage_mv,     11000.0f, 13000.0f);
+  add("relay_cutoff.2.restore_mv",  ST_UINT16, &s.relay[1].restore_voltage_mv, 110000.0f, 13000.0f);
   add("relay_cutoff.2.debounce_ms", ST_UINT32, &s.relay[1].debounce_ms,        0.0f, 600000.0f);
   add("relay_cutoff.3.enabled",       ST_BOOL,  &s.relay[2].cutoff_enabled);
-  add("relay_cutoff.3.min_mv",      ST_UINT16, &s.relay[2].min_voltage_mv,     0.0f, 30000.0f);
-  add("relay_cutoff.3.restore_mv",  ST_UINT16, &s.relay[2].restore_voltage_mv, 0.0f, 30000.0f);
+  add("relay_cutoff.3.min_mv",      ST_UINT16, &s.relay[2].min_voltage_mv,     11000.0f, 13000.0f);
+  add("relay_cutoff.3.restore_mv",  ST_UINT16, &s.relay[2].restore_voltage_mv, 11000.0f, 13000.0f);
   add("relay_cutoff.3.debounce_ms", ST_UINT32, &s.relay[2].debounce_ms,        0.0f, 600000.0f);
   add("relay_cutoff.4.enabled",       ST_BOOL,  &s.relay[3].cutoff_enabled);
-  add("relay_cutoff.4.min_mv",      ST_UINT16, &s.relay[3].min_voltage_mv,     0.0f, 30000.0f);
-  add("relay_cutoff.4.restore_mv",  ST_UINT16, &s.relay[3].restore_voltage_mv, 0.0f, 30000.0f);
+  add("relay_cutoff.4.min_mv",      ST_UINT16, &s.relay[3].min_voltage_mv,     11000.0f, 13000.0f);
+  add("relay_cutoff.4.restore_mv",  ST_UINT16, &s.relay[3].restore_voltage_mv, 11000.0f, 13000.0f);
   add("relay_cutoff.4.debounce_ms", ST_UINT32, &s.relay[3].debounce_ms,        0.0f, 600000.0f);
 
   add("relay_periodic.1.enabled",      ST_BOOL,   &s.relay[0].periodic_enabled);
-  add("relay_periodic.1.interval_ms",  ST_UINT32, &s.relay[0].interval_ms,     1000.0f, 86400000.0f);
-  add("relay_periodic.1.on_duration_ms", ST_UINT32, &s.relay[0].on_duration_ms, 1000.0f, 3600000.0f);
+  add("relay_periodic.1.interval_ms",  ST_UINT32, &s.relay[0].interval_ms,     1000.0f, 604800000.0f);
+  add("relay_periodic.1.on_duration_ms", ST_UINT32, &s.relay[0].on_duration_ms, 1000.0f, 604800000.0f);
   add("relay_periodic.1.override_low_voltage", ST_BOOL, &s.relay[0].override_low_voltage);
   add("relay_periodic.2.enabled",      ST_BOOL,   &s.relay[1].periodic_enabled);
-  add("relay_periodic.2.interval_ms",  ST_UINT32, &s.relay[1].interval_ms,     1000.0f, 86400000.0f);
-  add("relay_periodic.2.on_duration_ms", ST_UINT32, &s.relay[1].on_duration_ms, 1000.0f, 3600000.0f);
+  add("relay_periodic.2.interval_ms",  ST_UINT32, &s.relay[1].interval_ms,     1000.0f, 604800000.0f);
+  add("relay_periodic.2.on_duration_ms", ST_UINT32, &s.relay[1].on_duration_ms, 1000.0f, 604800000.0f);
   add("relay_periodic.2.override_low_voltage", ST_BOOL, &s.relay[1].override_low_voltage);
   add("relay_periodic.3.enabled",      ST_BOOL,   &s.relay[2].periodic_enabled);
-  add("relay_periodic.3.interval_ms",  ST_UINT32, &s.relay[2].interval_ms,     1000.0f, 86400000.0f);
-  add("relay_periodic.3.on_duration_ms", ST_UINT32, &s.relay[2].on_duration_ms, 1000.0f, 3600000.0f);
+  add("relay_periodic.3.interval_ms",  ST_UINT32, &s.relay[2].interval_ms,     1000.0f, 604800000.0f);
+  add("relay_periodic.3.on_duration_ms", ST_UINT32, &s.relay[2].on_duration_ms, 1000.0f, 604800000.0f);
   add("relay_periodic.3.override_low_voltage", ST_BOOL, &s.relay[2].override_low_voltage);
   add("relay_periodic.4.enabled",      ST_BOOL,   &s.relay[3].periodic_enabled);
-  add("relay_periodic.4.interval_ms",  ST_UINT32, &s.relay[3].interval_ms,     1000.0f, 86400000.0f);
-  add("relay_periodic.4.on_duration_ms", ST_UINT32, &s.relay[3].on_duration_ms, 1000.0f, 3600000.0f);
+  add("relay_periodic.4.interval_ms",  ST_UINT32, &s.relay[3].interval_ms,     1000.0f, 604800000.0f);
+  add("relay_periodic.4.on_duration_ms", ST_UINT32, &s.relay[3].on_duration_ms, 1000.0f, 604800000.0f);
   add("relay_periodic.4.override_low_voltage", ST_BOOL, &s.relay[3].override_low_voltage);
 }
 

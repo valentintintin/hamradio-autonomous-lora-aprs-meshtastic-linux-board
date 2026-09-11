@@ -91,6 +91,7 @@ bool bootInitRtc() {
   }
 
   rtc_clock.setCurrentTime(chipTime);
+  currentTime = chipTime;
   LOG_I("RTC", "Horloge RP2040 synchronisée depuis la puce RX8025T");
   return true;
 }
@@ -210,7 +211,7 @@ void bootInitRelays() {
   if (!modeHasTelemetry(settings.system.mode)) {
     return;
   }
-  relay_hal.begin(RELAY_COUNT);
+  relay_hal.begin();
 }
 
 void bootInitMeshAndAprs() {

@@ -54,7 +54,7 @@ void taskSensors(void* params) {
 
     LOG_T(TAG, "INA Bat:%.0fmV/%.0fmA Sol:%.0fmV/%.0fmA",
       telemetry.battery_ina.voltage_mv, telemetry.battery_ina.current_ma,
-      telemetry.solar_ina.voltage_mv, telemetry.solar_ina.current_ma);
+      telemetry.ch2_ina.voltage_mv, telemetry.ch2_ina.current_ma);
 
     LOG_T(TAG, "MPPT Bat:%.0fmV/%.0fmA Sol:%.0fmV/%.0fmA",
       telemetry.battery_mppt.voltage_mv, telemetry.battery_mppt.current_ma,

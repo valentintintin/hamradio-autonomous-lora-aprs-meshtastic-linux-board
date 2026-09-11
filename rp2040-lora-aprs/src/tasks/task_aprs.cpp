@@ -1,7 +1,7 @@
 #include "tasks.h"
 #include "core/Log.h"
 #include "core/RadioActivityNotify.h"
-#include "../aprs/AprsDispatcher.h"
+#include "aprs/AprsDispatcher.h"
 #include "task_heartbeat.h"
 
 extern AprsDispatcher aprs_dispatcher;

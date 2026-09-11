@@ -1,7 +1,7 @@
 #include "tasks.h"
 #include "core/Log.h"
 #include "config/Settings.h"
-#include "../hal/relay/Relay.h"
+#include "hal/relay/Relay.h"
 #include "hal/Telemetry.h"
 #include "hal/sensors/Ina3221Hal.h"
 #include "hal/chargers/MpptChargerHal.h"
@@ -17,7 +17,7 @@ extern Ina3221Hal ina3221;
 extern MpptChargerHal mppt;
 extern ChargeControllerHal* active_charger;
 extern MpptShutdownMonitor mppt_shutdown_monitor;
-extern Relay relays[RELAY_COUNT];
+extern RelayHal relay_hal;
 
 #define TAG "ENERGY"
 #define ENERGY_BOOT_DELAY_MS (10 * 1000)
@@ -30,12 +30,19 @@ static bool getBatteryVoltageMv(float& voltage_mv) {
 
   if (active_charger) {
     voltage_mv = telemetry.battery_mppt.voltage_mv;
-    have_reading = true;
+    have_reading = voltage_mv > 0;
   }
+
   if (ina3221.isInitialized()) {
     float v = telemetry.battery_ina.voltage_mv;
-    voltage_mv = have_reading ? min(voltage_mv, v) : v;
-    have_reading = true;
+    if (v > 0) {
+      voltage_mv = have_reading ? min(voltage_mv, v) : v;
+      have_reading = true;
+    }
+  }
+
+  if (!have_reading) {
+    LOG_W(TAG, "Impossible de lire la tension");
   }
 
   return have_reading;
@@ -75,9 +82,7 @@ void taskEnergy(void* params) {
     float voltage_mv = 0;
     getBatteryVoltageMv(voltage_mv);
 
-    for (auto& relay : relays) {
-      relay.update(voltage_mv);
-    }
+    relay_hal.update(voltage_mv);
 
     mppt_shutdown_monitor.update();
 

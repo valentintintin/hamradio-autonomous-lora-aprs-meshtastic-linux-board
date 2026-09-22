@@ -13,27 +13,24 @@ public:
   SettingsManager(M24M01Hal* eeprom = nullptr)
     : _eeprom(eeprom) {}
 
-  Settings load() {
-    Settings s{};
-
+  void load(Settings &s) {
     if (settingsLoadFromLittleFS(s)) {
       LOG_I("CONFIG", "Chargée depuis LittleFS");
       if (_eeprom && _eeprom->isInitialized()) {
         saveToEeprom(s);
       }
-      return s;
+      return;
     }
 
     if (_eeprom && _eeprom->isInitialized() && loadFromEeprom(s)) {
       LOG_I("CONFIG", "Chargée depuis EEPROM (copie vers LittleFS)");
       settingsSaveToLittleFS(s);
-      return s;
+      return;
     }
 
     LOG_W("CONFIG", "Aucune config trouvée, défauts chargés");
-    s = getDefaultSettings();
+    getDefaultSettings(s);
     save(s);
-    return s;
   }
 
   bool save(const Settings& s) {

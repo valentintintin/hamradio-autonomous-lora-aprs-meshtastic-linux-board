@@ -126,27 +126,19 @@ struct Settings {
 
   // L'état ON/OFF courant n'est pas ici (non persisté) : il vit dans RelayHal, restauré seulement
   // par un reset à chaud ; une vraie coupure secteur repart à "éteint" sans conséquence sur le relais bistable.
+  // TODO renommer les variables car on s'y perd
   struct Relay {
     // debounce_ms : la tension doit rester du côté opposé à la décision courante pendant ce délai avant bascule.
-    bool cutoff_enabled;
     uint16_t min_voltage_mv;
     uint16_t restore_voltage_mv;
     uint32_t debounce_ms;
-
-    bool periodic_enabled;
-    uint32_t interval_ms;
+    uint32_t off_duration_ms;
     uint32_t on_duration_ms;
-
-    // false (déf.) : cutoff fait garde-fou, ON seulement si les deux règles sont d'accord.
-    // true : periodic gouverne seul, jamais bridé par la tension.
-    bool override_low_voltage;
   };
   Relay relay[RELAY_COUNT];
 };
 
-inline Settings getDefaultSettings() {
-  Settings s = {};
-
+inline Settings getDefaultSettings(Settings &s) {
   s.magic = SETTINGS_MAGIC;
   s.version = SETTINGS_VERSION;
 
@@ -210,15 +202,11 @@ inline Settings getDefaultSettings() {
   s.system.mode = MODE_FULL;
 
   for (auto& relay : s.relay) {
-    relay.cutoff_enabled = true;
     relay.min_voltage_mv = 11750;
     relay.restore_voltage_mv = 12000;
-    relay.debounce_ms = 60000;
-
-    relay.periodic_enabled = false;
-    relay.interval_ms = 36000000;
-    relay.on_duration_ms = 300000;
-    relay.override_low_voltage = false;
+    relay.debounce_ms = 10000;
+    relay.off_duration_ms = 0;
+    relay.on_duration_ms = 0;
   }
 
   return s;

@@ -2,8 +2,9 @@
 
 #include "config/Settings.h"
 #include "hal/gpio/Tca9555Hal.h"
+#include "hal/relay/Relay.h"
 
-class Relay;
+extern Relay relays[RELAY_COUNT];
 
 // 4 relais bistables sur l'expandeur I2C TCA9555 : une brève impulsion sur
 // une des deux lignes (set/reset) bascule l'état, sans courant de maintien —
@@ -18,8 +19,7 @@ class Relay;
 
 class RelayHal {
 public:
-  explicit RelayHal(Tca9555Hal& expander, Relay (*relays)[RELAY_COUNT])
-    : _expander(&expander), _initialized(false), _relays(relays) {}
+  explicit RelayHal(Tca9555Hal& expander) : _expander(&expander), _initialized(false) {}
 
   bool begin();
   bool setState(uint8_t index, bool on, uint32_t timeout_ms = 0);
@@ -31,5 +31,4 @@ public:
 private:
   Tca9555Hal* _expander;
   bool _initialized;
-  Relay (*_relays)[RELAY_COUNT];
 };

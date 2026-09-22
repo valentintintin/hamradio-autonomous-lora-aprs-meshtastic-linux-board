@@ -33,7 +33,6 @@
 #include "SimWebBridge.h"
 #endif
 
-extern LogLevel g_log_level;
 extern StdRNG fast_rng;
 extern Settings settings;
 extern MeshcoreRepeater the_mesh;
@@ -97,7 +96,7 @@ bool bootInitRtc() {
 }
 
 void bootLoadConfig() {
-  settings = settings_manager.load();
+  settings_manager.load(settings);
   settings_registry.init(settings);
   sstv_transmitter.init(settings);
   g_log_level = (LogLevel)settings.system.log_level;

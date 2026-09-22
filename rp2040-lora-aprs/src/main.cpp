@@ -68,7 +68,7 @@ Relay relays[RELAY_COUNT] = {
   Relay(3, settings.relay[3], event_log),
 };
 Tca9555Hal relay_expander(i2c_bus, TCA9555_RELAY_ADDR);
-RelayHal relay_hal(relay_expander, &relays);
+RelayHal relay_hal(relay_expander);
 
 MpptShutdownMonitor mppt_shutdown_monitor(mppt, aprs_engine, event_log);
 

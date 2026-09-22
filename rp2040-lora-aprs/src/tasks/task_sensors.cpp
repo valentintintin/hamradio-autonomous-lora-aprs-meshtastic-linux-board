@@ -17,7 +17,11 @@ extern TelemetryHistory telemetry_history;
 extern ChargeControllerHal* active_charger;
 
 #define TAG "SENSORS"
+#ifdef  NATIVE_BUILD
+#define SENSORS_BOOT_DELAY_MS 0
+#else
 #define SENSORS_BOOT_DELAY_MS (10 * 1000)
+#endif
 
 void taskSensors(void* params) {
   (void)params;

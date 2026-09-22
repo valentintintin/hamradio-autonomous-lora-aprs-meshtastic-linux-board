@@ -20,7 +20,11 @@ extern MpptShutdownMonitor mppt_shutdown_monitor;
 extern RelayHal relay_hal;
 
 #define TAG "ENERGY"
+#ifdef  NATIVE_BUILD
+#define ENERGY_BOOT_DELAY_MS 0
+#else
 #define ENERGY_BOOT_DELAY_MS (10 * 1000)
+#endif
 
 // Prend le mini des sources dispo (plus prudent qu'une seule) ; une source
 // non initialisée est ignorée plutôt que de faire chuter le mini à 0, ce qui

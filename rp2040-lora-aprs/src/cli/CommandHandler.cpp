@@ -277,7 +277,7 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
     return;
   }
 
-  _relay_hal->setState(idx, 0);
+  _relay_hal->setState(idx, _relay_hal->getState(idx));
   out.printf("Relais %d=auto\n", relayNum);
   if (_event_log) {
     _event_log->log(EVENT_RELAY_MANUAL_CLEARED, relayNum, 0);
@@ -329,7 +329,7 @@ void CommandHandler::cmdVersion(Print& out) {
 }
 
 void CommandHandler::cmdDefaults(Print& out) {
-  *_settings = getDefaultSettings();
+  getDefaultSettings(*_settings);
   _registry->init(*_settings);  // le registre pointe dans l'ancienne struct, il faut re-pointer
   out.println("Défauts chargés (non sauvé)");
 }

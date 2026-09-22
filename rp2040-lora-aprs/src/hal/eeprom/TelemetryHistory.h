@@ -95,7 +95,7 @@ public:
       return false;
     }
 
-    TelemetryRecord rec;
+    TelemetryRecord rec{};
     rec.timestamp = rtc_clock.getCurrentTime();
     rec.battery.voltage_mv = (int16_t)t.battery_mppt.voltage_mv;
     rec.battery.current_ma = (int16_t)t.battery_mppt.current_ma;

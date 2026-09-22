@@ -29,7 +29,7 @@ bool settingsFromJson(const std::string& json, Settings& s) {
     return false;
   }
 
-  s = getDefaultSettings();
+  getDefaultSettings(s);
   SettingsRegistry reg;
   reg.init(s);
 

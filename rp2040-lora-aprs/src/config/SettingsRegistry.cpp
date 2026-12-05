@@ -101,21 +101,21 @@ void SettingsRegistry::init(Settings& s) {
 }
 
 void SettingsRegistry::add(const char* key, SettingType type, void* ptr, uint8_t maxLen) {
-  if (_count >= 128) {
+  if (_count >= MAX_SETTINGS) {
     return;
   }
   _entries[_count++] = { key, type, ptr, maxLen, 0, 0, false, nullptr, 0 };
 }
 
 void SettingsRegistry::add(const char* key, SettingType type, void* ptr, float min, float max) {
-  if (_count >= 128) {
+  if (_count >= MAX_SETTINGS) {
     return;
   }
   _entries[_count++] = { key, type, ptr, 0, min, max, true, nullptr, 0 };
 }
 
 void SettingsRegistry::add(const char* key, void* ptr, const EnumNameEntry* table, uint8_t tableCount) {
-  if (_count >= 128) {
+  if (_count >= MAX_SETTINGS) {
     return;
   }
   _entries[_count++] = { key, ST_ENUM8, ptr, 0, 0, 0, false, table, tableCount };

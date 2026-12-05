@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <MeshCore.h>
 
+#include "KeyValueStore.h"
+
 class MyBoard : public mesh::MainBoard {
 protected:
   uint8_t startup_reason;
@@ -10,6 +12,8 @@ protected:
 public:
   void begin();
   uint8_t getStartupReason() const override { return startup_reason; }
+
+  void attachDynamicPrefs(KeyValueStore* prefs) { }  // no-op
 
   uint16_t getBattMilliVolts() override {
     return 0;

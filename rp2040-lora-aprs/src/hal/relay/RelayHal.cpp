@@ -16,11 +16,9 @@ bool RelayHal::begin() {
   bool output_ok = _expander->writeOutputPort(TCA9555_RELAY_PORT, 0x00);
   _initialized = output_ok && _expander->writeConfigPort(TCA9555_RELAY_PORT, 0x00);
 
-  // Note : le guard sur WDT_RESET est désactivé (commenté) ci-dessous — l'état
-  // scratch est donc restauré à chaque boot, pas seulement après un reset
-  // watchdog. À vérifier si ce n'est pas voulu.
   uint32_t mask = watchdog_hw->scratch[SCRATCH_RELAY_STATE_MASK];
   for (uint8_t i = 0; i < RELAY_COUNT; i++) {
+    _pins[i] = new Tca9555GpioHal(*_expander, i, /*asOutput=*/true);
     relays[i].setState((mask & (1u << i)) != 0);
   }
 
@@ -34,8 +32,8 @@ bool RelayHal::setState(uint8_t index, bool on, uint32_t timeout_ms) {
 
   uint8_t bit = index * 2 + (on ? 0 : 1); // pair = ligne "set", impair = ligne "reset"
 
-  Tca9555GpioHal pin(*_expander, bit, /*asOutput=*/true);
-  pin.pulse(true, RELAY_PULSE_MS);
+  auto pin = _pins[index];
+  pin->pulse(true, RELAY_PULSE_MS);
 
   relays[index].setState(on, timeout_ms);
 

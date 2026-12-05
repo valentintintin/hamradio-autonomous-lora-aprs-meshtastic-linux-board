@@ -12,7 +12,7 @@
 // d'historique à 5min/record. Plan mémoire EEPROM : cf. hal/eeprom/EventLogHistory.h.
 
 #define TELEMETRY_HISTORY_MAGIC     0x54454C48  // "TELH"
-#define TELEMETRY_HISTORY_VERSION   2  // v2 : battery/solar en CompactEnergyData (21 bytes, pas 29)
+#define TELEMETRY_HISTORY_VERSION   1
 
 #define TELEMETRY_HISTORY_ADDR      1024
 
@@ -27,13 +27,17 @@ struct __attribute__((packed)) CompactEnergyData {
   int16_t current_ma;
 };
 
+struct __attribute__((packed)) CompactWeatherData {
+  int16_t temperature_c10; // température * 10
+  uint8_t humidity; // 0-100
+};
+
 struct __attribute__((packed)) TelemetryRecord {
   uint32_t timestamp;
   CompactEnergyData battery;
   CompactEnergyData solar;
-  int16_t  temperature_inside_c10;  // température * 10
-  uint8_t  humidity_inside;         // 0-100
-  int16_t  temperature_outside_c10;  // température * 10
+  CompactWeatherData weather_inside;
+  CompactWeatherData weather_outside;
   uint32_t uptime_s;
 };
 
@@ -101,9 +105,10 @@ public:
     rec.battery.current_ma = (int16_t)t.battery_mppt.current_ma;
     rec.solar.voltage_mv = (int16_t)t.solar_mppt.voltage_mv;
     rec.solar.current_ma = (int16_t)t.solar_mppt.current_ma;
-    rec.temperature_inside_c10 = (int16_t)(t.weather_inside.base.temperature_c * 10.0f);
-    rec.humidity_inside = (uint8_t)t.weather_inside.base.humidity;
-    rec.temperature_outside_c10 = (int16_t)(t.weather_outside.base.temperature_c * 10.0f);
+    rec.weather_inside.temperature_c10 = (int16_t)(t.weather_inside.base.temperature_c * 10.0f);
+    rec.weather_inside.humidity = (uint8_t)t.weather_inside.base.humidity;
+    rec.weather_outside.temperature_c10 = (int16_t)(t.weather_outside.base.temperature_c * 10.0f);
+    rec.weather_outside.humidity = (uint8_t)t.weather_outside.base.humidity;
     rec.uptime_s = millis();
 
     uint32_t addr = recordAddr(_write_index);
@@ -138,7 +143,7 @@ public:
 
     if (includeHeader) {
       out.printf("--- Historique: %d/%d records ---\n", _count, _max_records);
-      out.println("date,bat_mV,bat_mA,sol_mV,sol_mA,temp_in,hum_in,temp_out,uptime");
+      out.println("date,bat_mV,bat_mA,sol_mV,sol_mA,temp_in,hum_in,temp_out,hum_out,uptime");
     }
 
     TelemetryRecord rec{};
@@ -148,8 +153,8 @@ public:
           rec.timestamp,
           rec.battery.voltage_mv, rec.battery.current_ma,
           rec.solar.voltage_mv, rec.solar.current_ma,
-          rec.temperature_inside_c10 / 10.0f, rec.humidity_inside,
-          rec.temperature_outside_c10 / 10.0f,
+          rec.weather_inside.temperature_c10 / 10.0f, rec.weather_inside.humidity,
+          rec.weather_outside.temperature_c10 / 10.0f, rec.weather_outside.humidity,
           rec.uptime_s);
       }
     }
@@ -159,7 +164,7 @@ public:
     uint16_t n = (last_n > 0 && last_n < _count) ? last_n : _count;
     uint16_t start = _count - n;
 
-    EepromDumpHeader hdr{ TELEMETRY_HISTORY_MAGIC, (uint16_t)sizeof(TelemetryRecord), n };
+    EepromDumpHeader hdr{ TELEMETRY_HISTORY_MAGIC, (sizeof(TelemetryRecord)), n };
     out.write((const uint8_t*)&hdr, sizeof(hdr));
 
     TelemetryRecord rec{};
@@ -194,7 +199,7 @@ private:
   }
 
   bool saveHeader() {
-    TelemetryHistoryHeader hdr;
+    TelemetryHistoryHeader hdr{};
     hdr.magic = TELEMETRY_HISTORY_MAGIC;
     hdr.version = TELEMETRY_HISTORY_VERSION;
     hdr.write_index = _write_index;

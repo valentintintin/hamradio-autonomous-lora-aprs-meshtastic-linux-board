@@ -3,13 +3,15 @@
 #include <string.h>
 #include <stdio.h>
 
+#include "hal/relay/RelayHal.h"
+
 #define TAG "APRS-EVT"
 
-AprsEventHandler::AprsEventHandler(AprsEngine& engine, CommandHandler& commandHandler,
-                                   TelemetryData& telemetry, Settings& settings, Relay* relays)
-  : _engine(&engine), _cmd(&commandHandler), _telemetry(&telemetry), _settings(&settings), _relays(relays)
-{
-}
+extern TelemetryData telemetry;
+extern CommandHandler command_handler;
+extern Settings settings;
+extern AprsEngine aprs_engine;
+extern RelayHal relay_hal;
 
 void AprsEventHandler::onAprsMessageReceived(const char* from, const char* message) {
   char cmd_buf[128];
@@ -21,9 +23,9 @@ void AprsEventHandler::onAprsMessageReceived(const char* from, const char* messa
     cmd++;
   }
 
-  size_t pwd_len = strlen(_settings->system.admin_password);
+  size_t pwd_len = strlen(settings.system.admin_password);
   bool authenticated = pwd_len > 0 &&
-    strncmp(cmd, _settings->system.admin_password, pwd_len) == 0 &&
+    strncmp(cmd, settings.system.admin_password, pwd_len) == 0 &&
     (cmd[pwd_len] == ' ' || cmd[pwd_len] == '\0');
 
   if (authenticated) {
@@ -31,25 +33,25 @@ void AprsEventHandler::onAprsMessageReceived(const char* from, const char* messa
     while (*cmd == ' ') {
       cmd++;
     }
-  } else if (_cmd->isPrivilegedCommand(cmd)) {
+  } else if (command_handler.isPrivilegedCommand(cmd)) {
     LOG_W(TAG, "MSG de %s refusé (commande privilégiée sans mot de passe)", from);
-    _engine->sendMessage(from, "Unauthorized");
+    aprs_engine.sendMessage(from, "Unauthorized");
     return;
   }
 
   char reply[CLI_RADIO_REPLY_MAX_LEN];
   reply[0] = '\0';
-  bool recognized = _cmd->execute(cmd, reply, sizeof(reply));
+  bool recognized = command_handler.execute(cmd, reply, sizeof(reply));
   if (!recognized) {
     snprintf(reply, sizeof(reply), "Unknown: %.30s", cmd);
   }
 
   if (reply[0]) {
-    _engine->sendMessage(from, reply);
+    aprs_engine.sendMessage(from, reply);
   }
 }
 
-void AprsEventHandler::fillTelemetryData(aprs::Telemetry& telemetry) {
+void AprsEventHandler::fillTelemetryData(aprs::Telemetry& telemetryAprs) {
   auto setAnalog = [](aprs::AnalogChannel& ch, const char* name, const char* unit, double value) {
     strncpy(ch.name, name, sizeof(ch.name) - 1);
     strncpy(ch.unit, unit, sizeof(ch.unit) - 1);
@@ -60,41 +62,45 @@ void AprsEventHandler::fillTelemetryData(aprs::Telemetry& telemetry) {
     ch.value = value;
   };
 
-  setAnalog(telemetry.analog[0], "BattV", "V",  _telemetry->battery_mppt.voltage_mv / 1000.0);
-  setAnalog(telemetry.analog[1], "SolV",  "V",  _telemetry->solar_mppt.voltage_mv / 1000.0);
-  setAnalog(telemetry.analog[2], "BattI", "mA", _telemetry->battery_mppt.current_ma);
-  setAnalog(telemetry.analog[3], "SolI",  "mA", _telemetry->solar_mppt.current_ma);
+  setAnalog(telemetryAprs.analog[0], "BattV", "V",  telemetry.battery_mppt.voltage_mv / 1000.0);
+  setAnalog(telemetryAprs.analog[1], "SolV",  "V",  telemetry.solar_mppt.voltage_mv / 1000.0);
+  setAnalog(telemetryAprs.analog[2], "BattI", "mA", telemetry.battery_mppt.current_ma);
+  setAnalog(telemetryAprs.analog[3], "SolI",  "mA", telemetry.solar_mppt.current_ma);
+  setAnalog(telemetryAprs.analog[4], "HumP",  "%", telemetry.weather_inside.base.humidity);
 
-  setBool(telemetry.boolean[0], "WiFi", _relays[0].getState());
-  setBool(telemetry.boolean[1], "Cam", _relays[1].getState());
-  setBool(telemetry.boolean[2], "Pi", _relays[2].getState());
+  setBool(telemetryAprs.boolean[0], "WiFi", relay_hal.getState(0));
+  setBool(telemetryAprs.boolean[1], "Cam", relay_hal.getState(1));
+  setBool(telemetryAprs.boolean[2], "Pi", relay_hal.getState(2));
 
-  strncpy(telemetry.projectName, "LoRa APRS + Meshcore", sizeof(telemetry.projectName) - 1);
+  strncpy(telemetryAprs.projectName, "LoRa APRS Meshcore Cam", sizeof(telemetryAprs.projectName) - 1);
 }
 
 void AprsEventHandler::fillWeatherData(aprs::Weather& weather) {
   weather.useTemperature = true;
-  weather.temperatureFahrenheit = (int16_t)(_telemetry->weather_outside.base.temperature_c * 9.0 / 5.0 + 32.0);
+  weather.temperatureFahrenheit = (int16_t)(telemetry.weather_inside.base.temperature_c * 9.0 / 5.0 + 32.0);
 
   weather.useHumidity = true;
-  weather.humidity = (uint8_t)_telemetry->weather_outside.base.humidity;
+  weather.humidity = (uint8_t)telemetry.weather_inside.base.humidity;
 
   weather.usePressure = true;
-  weather.pressure = (uint16_t)(_telemetry->weather_inside.pressure_hpa * 10.0);
+  weather.pressure = (uint16_t)(telemetry.weather_inside.pressure_hpa * 10.0);
 
-  if (_telemetry->weather_outside.is_valid) {
+  if (telemetry.weather_outside.is_valid) {
+    weather.temperatureFahrenheit = (int16_t)(telemetry.weather_outside.base.temperature_c * 9.0 / 5.0 + 32.0);
+    weather.humidity = (uint8_t)telemetry.weather_outside.base.humidity;
+
     weather.useWindDirection = true;
-    weather.windDirectionDegrees = (uint16_t)_telemetry->weather_outside.wind_dir_deg;
+    weather.windDirectionDegrees = (uint16_t)telemetry.weather_outside.wind_dir_deg;
 
     weather.useWindSpeed = true;
-    weather.windSpeedMph = (uint16_t)(_telemetry->weather_outside.wind_avg_ms * 2.23694f);
+    weather.windSpeedMph = (uint16_t)(telemetry.weather_outside.wind_avg_ms * 2.23694f);
 
     weather.useGustSpeed = true;
-    weather.gustSpeedMph = (uint16_t)(_telemetry->weather_outside.wind_max_ms * 2.23694f);
+    weather.gustSpeedMph = (uint16_t)(telemetry.weather_outside.wind_max_ms * 2.23694f);
 
     // WH65B : cumul brut, pas de fenêtre glissante 24h ; reporté tel quel faute de mieux.
     weather.useRain24Hour = true;
-    weather.rain24HourHundredthsOfAnInch = (uint16_t)(_telemetry->weather_outside.rain_mm * 3.93701f);
+    weather.rain24HourHundredthsOfAnInch = (uint16_t)(telemetry.weather_outside.rain_mm * 3.93701f);
   }
 }
 
@@ -103,10 +109,5 @@ void AprsEventHandler::fillStatusText(char* buf, size_t len) {
 
   // TODO gérer le statut ?
 
-  snprintf(buf, len, "%s Bat=%.1fV Sol=%.1fV SOC=%.0f%% Up=%lus",
-    state,
-    _telemetry->battery_mppt.voltage_mv / 1000.0f,
-    _telemetry->solar_mppt.voltage_mv / 1000.0f,
-    _telemetry->victron_soc,
-    _telemetry->uptime_s);
+  snprintf(buf, len, "%s Up=%lus", state, telemetry.uptime_s);
 }

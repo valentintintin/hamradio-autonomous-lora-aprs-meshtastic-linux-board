@@ -47,7 +47,7 @@ extern VictronHal victron;
 extern M24M01Hal eeprom;
 extern ChargeControllerHal* active_charger;
 extern TelemetryHistory telemetry_history;
-extern EventLogHistory event_log;
+extern EventLogHistory event_log_history;
 extern RelayHal relay_hal;
 extern SettingsManager settings_manager;
 extern SettingsRegistry settings_registry;
@@ -98,7 +98,6 @@ bool bootInitRtc() {
 void bootLoadConfig() {
   settings_manager.load(settings);
   settings_registry.init(settings);
-  sstv_transmitter.init(settings);
   g_log_level = (LogLevel)settings.system.log_level;
   LOG_I("CONFIG", "%d paramètres, log=%s, mode=%s",
     settings_registry.count(), logLevelName(g_log_level), modeName(settings.system.mode));
@@ -184,9 +183,9 @@ void bootInitSensors() {
       telemetry_history.setEnabled(settings.system.telemetry_log_enabled);
       LOG_I("I2C", "Historique EEPROM: %d slots", telemetry_history.getMaxRecords());
     }
-    if (event_log.begin()) {
-      event_log.setEnabled(settings.system.event_log_enabled);
-      LOG_I("I2C", "Log événements EEPROM: %d slots", event_log.getMaxRecords());
+    if (event_log_history.begin()) {
+      event_log_history.setEnabled(settings.system.event_log_enabled);
+      LOG_I("I2C", "Log événements EEPROM: %d slots", event_log_history.getMaxRecords());
     }
   }
 
@@ -219,7 +218,6 @@ void bootInitMeshAndAprs() {
   if (modeHasMeshcore(mode)) {
     sensors.begin();
     the_mesh.begin(&LittleFS);
-    the_mesh.loadChannelsFromSettings(settings); // après begin() pour ne pas être écrasé par lui
     the_mesh.sendSelfAdvertisement(16000, false);
   }
 

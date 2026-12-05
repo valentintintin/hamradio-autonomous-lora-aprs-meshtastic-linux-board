@@ -9,7 +9,7 @@
 
 #define TAG "APRS-RADIO"
 
-bool AprsRadioHwSim::switchToFsk() {
+bool AprsRadioHwSim::switchToFskWh65bWeather() {
   SimWorld::instance().fsk_mode = true;
   LOG_D(TAG, "FSK simulé : injectez une trame WH65B via 'sim rx fsk <hex>' ou le dashboard web");
   return true;

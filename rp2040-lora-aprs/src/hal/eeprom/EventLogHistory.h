@@ -11,8 +11,8 @@
 // · [114688=EVENT_LOG_ADDR, 131072) EventLogHistory. Les tailles réservées
 // doivent rester cohérentes avec TELEMETRY_HISTORY_RESERVED_TAIL_BYTES.
 
-#define EVENT_LOG_MAGIC            0x45564C33  // "EVL3"
-#define EVENT_LOG_VERSION          3
+#define EVENT_LOG_MAGIC            0x45564C47  // "EVLG"
+#define EVENT_LOG_VERSION          1
 #define EVENT_LOG_RESERVED_BYTES   (16 * 1024)
 #define EVENT_LOG_ADDR             (M24M01_SIZE_BYTES - EVENT_LOG_RESERVED_BYTES)
 
@@ -157,6 +157,25 @@ public:
     }
   }
 
+  void dump(Print& out, uint16_t last_n = 0, bool includeHeader = true) const {
+    uint16_t n = (last_n > 0 && last_n < _count) ? last_n : _count;
+    uint16_t start = _count - n;
+
+    if (includeHeader) {
+      out.printf("--- Historique: %d/%d records ---\n", _count, _max_records);
+      out.println("date,code,data0,data1,data2,data3,data4");
+    }
+
+    EventLogRecord rec{};
+    for (uint16_t i = start; i < _count; i++) {
+      if (readRecord(i, rec)) {
+        out.printf("%lu,%s,%ld,%ld,%ld,%ld,%ld\n",
+        (unsigned long)rec.timestamp, eventCodeName(rec.code),
+        (long)rec.data0, (long)rec.data1, (long)rec.data2, (long)rec.data3, (long)rec.data4);
+      }
+    }
+  }
+
   bool clear() {
     _write_index = 0;
     _count = 0;
@@ -181,7 +200,7 @@ private:
   }
 
   bool saveHeader() {
-    EventLogHeader hdr;
+    EventLogHeader hdr{};
     hdr.magic = EVENT_LOG_MAGIC;
     hdr.version = EVENT_LOG_VERSION;
     hdr.write_index = _write_index;

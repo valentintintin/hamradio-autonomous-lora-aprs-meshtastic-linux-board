@@ -30,7 +30,7 @@ void AprsCarrierReal::transmitCwSstv(const char* callsign, uint8_t cwRepeats, ui
   // switchToFsk() est réutilisée ici car RadioLib SX126x::directMode() refuse
   // le mode direct hors GFSK ; la fréquence WH65B qu'elle configure n'a pas
   // d'importance, Morse/SSTVClient retendent la porteuse eux-mêmes.
-  bool ok = aprs_radio_hw.switchToFsk();
+  bool ok = aprs_radio_hw.switchToFskWh65bWeather();
   if (ok) {
     _hw.setOutputPower(powerDbm);
 

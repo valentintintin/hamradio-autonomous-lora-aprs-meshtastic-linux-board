@@ -24,5 +24,5 @@ private:
     // les 30s suivant le boot (slots initialisés à {0,0}).
     bool valid;
   };
-  DedupEntry _slots[APRS_DEDUP_SLOTS];
+  DedupEntry _slots[APRS_DEDUP_SLOTS]{};
 };

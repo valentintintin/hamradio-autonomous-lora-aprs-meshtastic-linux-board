@@ -11,7 +11,8 @@ AprsDispatcher::AprsDispatcher(mesh::Radio& radio, mesh::MillisecondClock& ms)
     _outbound_active(false), _outbound_len(0),
     _cad_busy_start(0), _next_tx_time(0),
     _paused(false),
-    _total_air_time(0), _n_sent(0), _n_recv(0)
+    _total_air_time_tx(0), _total_air_time_rx(0),
+    _n_sent(0), _n_recv(0)
 {
   memset(_tx_pool, 0, sizeof(_tx_pool));
   _pool_mutex = xSemaphoreCreateMutex();
@@ -32,8 +33,13 @@ void AprsDispatcher::pause() {
   while (_outbound_active && (long)(_ms->getMillis() - timeout) < 0) {
     _radio->loop();
     if (_radio->isSendComplete()) {
+      long t = _ms->getMillis() - _outbound_start;
+      _total_air_time_tx += t;
+      _next_tx_time = _ms->getMillis();
+
       _radio->onSendFinished();
       _outbound_active = false;
+      _n_sent++;
     }
     delay(1);
   }
@@ -59,7 +65,7 @@ void AprsDispatcher::loop() {
   if (_outbound_active) {
     if (_radio->isSendComplete()) {
       long t = _ms->getMillis() - _outbound_start;
-      _total_air_time += t;
+      _total_air_time_tx += t;
       _next_tx_time = _ms->getMillis();
 
       _radio->onSendFinished();
@@ -87,7 +93,7 @@ void AprsDispatcher::checkRecv() {
     float rssi = _radio->getLastRSSI();
     float snr = _radio->getLastSNR();
     uint32_t airtime = _radio->getEstAirtimeFor(len);
-    _total_air_time += airtime;
+    _total_air_time_rx += airtime;
 
     _rx_callback->onAprsPacketReceived(raw, len, rssi, snr);
   }
@@ -124,7 +130,7 @@ void AprsDispatcher::checkSend() {
   _outbound_len = pkt->len;
   pkt->used = false;
 
-  uint32_t max_airtime = _radio->getEstAirtimeFor(_outbound_len) * 3 / 2;
+  uint32_t max_airtime = _radio->getEstAirtimeFor(_outbound_len) * 3 / 2; // 1.5 pour calcul float
   _outbound_start = _ms->getMillis();
 
   bool success = _radio->startSendRaw(_outbound_data, _outbound_len);

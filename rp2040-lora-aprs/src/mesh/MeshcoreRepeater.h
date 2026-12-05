@@ -2,10 +2,11 @@
 
 #include "ChannelDetails.h"
 #include "MyMesh.h"
+#include "aprs/SstvTransmitter.h"
 #include "config/Settings.h"
 
 struct MeshcoreChannelRegion {
-    ChannelDetails channel_details;
+    ChannelDetails channel_details{};
     char region[31] = {'*'};
 };
 
@@ -13,22 +14,30 @@ struct MeshcoreChannelRegion {
 // les settings eux-mêmes.
 class MeshcoreRepeater : public MyMesh {
 public:
-  MeshcoreRepeater(mesh::MainBoard& board, mesh::Radio& radio, mesh::MillisecondClock& ms,
-                   mesh::RNG& rng, mesh::RTCClock& rtc, mesh::MeshTables& tables);
-  void handleCommand(uint32_t sender_timestamp, char* command, char* reply) /*override*/;
+    MeshcoreRepeater(mesh::MainBoard& board, mesh::Radio& radio, mesh::MillisecondClock& ms,
+                     mesh::RNG& rng, mesh::RTCClock& rtc, mesh::MeshTables& tables)
+    : MyMesh(board, radio, ms, rng, rtc, tables) {};
 
-  const char* getFirmwareVer() override { return FIRMWARE_VERSION; }
-  const char* getBuildDate() override { return FIRMWARE_BUILD_DATE; }
+    void begin(FILESYSTEM* fs) {
+        MyMesh::begin(fs);
+        loadChannelsFromSettings();
+    }
 
-  void loadChannelsFromSettings(const Settings& settings);
+    void handleCommand(uint32_t sender_timestamp, char* command, char* reply);
+
+    const char* getFirmwareVer() override { return FIRMWARE_VERSION; }
+    const char* getBuildDate() override { return FIRMWARE_BUILD_DATE; }
+
+    void loadChannelsFromSettings();
 
 protected:
-    int searchChannelsByHash(const uint8_t *hash, mesh::GroupChannel dest[], int max_matches) override;
-    void onGroupDataRecv(mesh::Packet *packet, uint8_t type, const mesh::GroupChannel &channel, uint8_t *data,
-                       size_t len) override;
+    int searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) override;
+    void onGroupDataRecv(mesh::Packet* packet, uint8_t type, const mesh::GroupChannel& channel, uint8_t* data,
+                         size_t len) override;
+
 private:
-    MeshcoreChannelRegion *addChannel(uint8_t index, const char *name, const char *region);
-    bool getKeyFromRegion(const char *region_name, TransportKey &scope);
+    MeshcoreChannelRegion* addChannel(uint8_t index, const char* name, const char* region);
+    bool getKeyFromRegion(const char* region_name, TransportKey& scope);
 
     MeshcoreChannelRegion channels[MAX_GROUP_CHANNELS] = {};
 };

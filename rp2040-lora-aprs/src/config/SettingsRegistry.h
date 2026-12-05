@@ -3,6 +3,8 @@
 #include "Settings.h"
 #include <Arduino.h>
 
+#define MAX_SETTINGS 128
+
 enum SettingType {
   ST_STRING,    // char[]
   ST_FLOAT,
@@ -52,7 +54,7 @@ public:
   }
 
 private:
-  SettingEntry _entries[128]{};
+  SettingEntry _entries[MAX_SETTINGS]{};
   int _count = 0;
 
   void add(const char* key, SettingType type, void* ptr, uint8_t maxLen = 0);

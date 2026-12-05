@@ -27,11 +27,10 @@
 #define SSTV_MODE_COUNT 8
 
 extern const EnumNameEntry SSTV_MODE_NAMES[SSTV_MODE_COUNT];
+extern Settings settings;
 
 class SstvTransmitter {
 public:
-  void init(Settings& settings) { _settings = &settings; }
-
   uint32_t expectedImageBytes() const;
 
   bool beginImageUpload(uint32_t announced_bytes, Print* out);
@@ -50,8 +49,6 @@ public:
   void transmit();
 
 private:
-  Settings* _settings = nullptr;
-
   File _upload_file;
   uint32_t _upload_expected_bytes = 0;
   uint32_t _upload_written_bytes = 0;

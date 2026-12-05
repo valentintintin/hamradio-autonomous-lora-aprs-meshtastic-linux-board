@@ -16,7 +16,7 @@ SimRadio aprs_radio_driver(SimWorld::instance().aprs_log, SimWorld::instance().a
 
 static AprsRadioHwSim aprs_radio_hw_sim;
 static AprsCarrierSim aprs_carrier_sim;
-IAprsRadioHw& aprs_radio_hw = aprs_radio_hw_sim;
+I433RadioHw& aprs_radio_hw = aprs_radio_hw_sim;
 IAprsCarrier& aprs_carrier = aprs_carrier_sim;
 
 static ExternalRtcSim external_rtc_sim;

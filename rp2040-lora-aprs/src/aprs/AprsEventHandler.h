@@ -12,18 +12,8 @@
 
 class AprsEventHandler : public AprsEventCallback {
 public:
-  AprsEventHandler(AprsEngine& engine, CommandHandler& commandHandler,
-                   TelemetryData& telemetry, Settings& settings, Relay* relays);
-
   void onAprsMessageReceived(const char* from, const char* message) override;
-  void fillTelemetryData(aprs::Telemetry& telemetry) override;
+  void fillTelemetryData(aprs::Telemetry& telemetryAprs) override;
   void fillWeatherData(aprs::Weather& weather) override;
   void fillStatusText(char* buf, size_t len) override;
-
-private:
-  AprsEngine* _engine;
-  CommandHandler* _cmd;
-  TelemetryData* _telemetry;
-  Settings* _settings;
-  Relay* _relays;
 };

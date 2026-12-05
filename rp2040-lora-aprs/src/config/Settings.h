@@ -4,7 +4,7 @@
 #include <cstring>
 
 #define SETTINGS_MAGIC    0x34485656  // "4HVV"
-#define SETTINGS_VERSION  10  // v10 : + EnergySettings::relay_manual_timeout_ms
+#define SETTINGS_VERSION  1
 
 // Modifiable à chaud ("set system.mode N") mais ne prend effet qu'au reboot (tâches créées une seule fois dans setup()).
 enum OperatingMode : uint8_t {

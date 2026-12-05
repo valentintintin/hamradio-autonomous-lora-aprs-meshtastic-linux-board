@@ -16,7 +16,7 @@
 // qu'une boucle de reboot infinie sur un site difficile d'accès.
 
 extern Settings settings;
-extern EventLogHistory event_log;
+extern EventLogHistory event_log_history;
 
 #define TAG "WDT"
 #define WATCHDOG_TIMEOUT_MS         8000              // proche du max matériel RP2040 (~8.3s)
@@ -82,7 +82,7 @@ void taskWatchdog(void* params) {
     if (rp2040.getResetReason() == RP2040::WDT_RESET) {
       reboot_count++;
       LOG_E(TAG, "Reboot cause par watchdog (#%lu)", (unsigned long)reboot_count);
-      event_log.log(EVENT_WATCHDOG_REBOOT, (int32_t)reboot_count);
+      event_log_history.log(EVENT_WATCHDOG_REBOOT, (int32_t)reboot_count);
     } else {
       reboot_count = 0;
     }
@@ -92,7 +92,7 @@ void taskWatchdog(void* params) {
       LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : watchdog désarmé pour ce cycle, "
                  "l'appareil reste up en mode dégradé plutôt que de boucler indéfiniment",
                  (unsigned long)reboot_count);
-      event_log.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)reboot_count);
+      event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)reboot_count);
       wdt_armed = false;
     } else {
       rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);

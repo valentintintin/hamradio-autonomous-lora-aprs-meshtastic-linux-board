@@ -19,8 +19,6 @@ extern Settings settings;
 #define WH65B_SYNC_WORD_1 0x2D
 
 // RadioLib exige un pointeur de fonction C brut pour setPacketReceivedAction()
-// (pas de méthode/lambda capturante) : on réveille directement la tâche météo
-// bloquée dans receiveWh65bFrame() via ce handle statique.
 static TaskHandle_t fsk_waiting_task = nullptr;
 static void onFskRxDone() {
   if (fsk_waiting_task) {
@@ -30,7 +28,9 @@ static void onFskRxDone() {
   }
 }
 
-bool AprsRadioHwReal::switchToFsk() {
+bool AprsRadioHwReal::switchToFskWh65bWeather() {
+  _hw.clearPacketReceivedAction();
+
   int16_t state = _hw.beginFSK(
     WH65B_FREQ, WH65B_BITRATE, WH65B_FREQ_DEV, WH65B_RX_BW, settings.weather.resend_power_dbm, 8);
 
@@ -102,9 +102,6 @@ bool AprsRadioHwReal::switchToLora() {
   _hw.setPreambleMillis(pm.preambleMillis);
   _hw.setMaxPayloadMillis(pm.payloadMillis);
 
-  // NotifyingRadioLibWrapper::begin() ne rappelle pas RadioLibWrapper::begin()
-  // (qui remettrait sinon _cad_enabled à false) : cet appel explicite est donc
-  // la seule source de vérité pour l'état CAD.
   aprs_radio_driver.setCADEnabled(settings.radio.aprs_cad_enabled);
 
   LOG_D(TAG, "Retour LoRa OK");
@@ -112,8 +109,6 @@ bool AprsRadioHwReal::switchToLora() {
 }
 
 bool AprsRadioHwReal::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) {
-  // Renseigné avant startReceive() : l'IRQ ne peut pas se déclencher avant que
-  // le module soit effectivement mis en écoute, donc pas de race possible.
   fsk_waiting_task = xTaskGetCurrentTaskHandle();
 
   int16_t state = _hw.startReceive();

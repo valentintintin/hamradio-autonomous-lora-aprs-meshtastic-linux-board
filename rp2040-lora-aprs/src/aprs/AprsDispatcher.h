@@ -47,7 +47,8 @@ public:
   void resume();
   bool isPaused() const { return _paused; }
 
-  uint32_t getTotalAirTime() const { return _total_air_time; }
+  uint32_t getTotalAirTimeTx() const { return _total_air_time_tx; }
+  uint32_t getTotalAirTimeRx() const { return _total_air_time_rx; }
   uint32_t getPacketsSent() const { return _n_sent; }
   uint32_t getPacketsReceived() const { return _n_recv; }
 
@@ -75,7 +76,8 @@ private:
 
   volatile bool _paused;
 
-  unsigned long _total_air_time;
+  unsigned long _total_air_time_tx;
+  unsigned long _total_air_time_rx;
   uint32_t _n_sent;
   uint32_t _n_recv;
 

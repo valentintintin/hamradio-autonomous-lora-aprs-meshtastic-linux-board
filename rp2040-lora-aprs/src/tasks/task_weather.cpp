@@ -69,7 +69,7 @@ void taskWeather(void* params) {
       LOG_T(TAG, "Début cycle FSK");
 
       aprs_dispatcher.pause();
-      bool ok = aprs_radio_hw.switchToFsk();
+      bool ok = aprs_radio_hw.switchToFskWh65bWeather();
       if (ok) {
         uint8_t raw[WH65B_PAYLOAD_LEN];
         if (listenAndDecode(raw) && settings.weather.resend_enabled) {

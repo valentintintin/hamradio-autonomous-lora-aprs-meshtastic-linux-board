@@ -20,7 +20,7 @@ AprsRadioWrapper aprs_radio_driver(aprs_radio_hw_sx1262, board);
 
 static AprsRadioHwReal aprs_radio_hw_real(aprs_radio_hw_sx1262);
 static AprsCarrierReal aprs_carrier_real(aprs_radio_hw_sx1262);
-IAprsRadioHw& aprs_radio_hw = aprs_radio_hw_real;
+I433RadioHw& aprs_radio_hw = aprs_radio_hw_real;
 IAprsCarrier& aprs_carrier = aprs_carrier_real;
 
 // rtc_clock est directement l'horloge interne RP2040, volontairement PAS un

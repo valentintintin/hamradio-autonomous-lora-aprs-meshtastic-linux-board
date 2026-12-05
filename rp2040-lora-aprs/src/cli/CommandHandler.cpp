@@ -9,14 +9,34 @@
 #include <cstring>
 #include <cstdio>
 
-extern LogLevel g_log_level;
+#include "aprs/AprsDispatcher.h"
+#include "aprs/AprsEngine.h"
+#include "aprs/SstvTransmitter.h"
+#include "config/SettingsManager.h"
+#include "config/SettingsRegistry.h"
+#include "hal/Telemetry.h"
+#include "hal/chargers/MpptChargerHal.h"
+#include "hal/eeprom/TelemetryHistory.h"
+#include "hal/relay/RelayHal.h"
+
 extern AprsDispatcher aprs_dispatcher;
+extern AprsEngine aprs_engine;
+extern TelemetryData telemetry;
+extern Settings settings;
+extern SettingsRegistry settings_registry;
+extern TelemetryHistory telemetry_history;
+extern EventLogHistory event_log_history;
+extern MpptChargerHal mppt;
+extern MeshcoreRepeater the_mesh;
+extern RelayHal relay_hal;
+extern SettingsManager settings_manager;
+extern SstvTransmitter sstv_transmitter;
 
 // Verrou récursif (partagé avec AprsEngine::getMutex()) : un message APRS reçu
 // tient déjà ce verrou quand il appelle execute(), qui peut lui-même rappeler
 // AprsEngine ("beacon"/"wx"/"send aprs") — sans récursivité, interblocage.
 bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
-  RecursiveLockGuard lock(_mutex);
+  RecursiveLockGuard lock(aprs_engine.getMutex());
 
   char buf[220];
   strncpy(buf, input, sizeof(buf) - 1);
@@ -78,7 +98,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
   }
 
   if (strcmp(cmd, "uptime") == 0) {
-    out.printf("Uptime: %lu s\n", _telemetry->uptime_s);
+    out.printf("Uptime: %lu s\n", millis() / 1000);
     return true;
   }
 
@@ -88,12 +108,12 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
   }
 
   if (strcmp(cmd, "beacon") == 0) {
-    out.println(_aprs->sendPosition(_settings->aprs.comment) ? "Position envoyée" : "Échec envoi position");
+    out.println(aprs_engine.sendPosition(settings.aprs.comment) ? "Position envoyée" : "Échec envoi position");
     return true;
   }
 
   if (strcmp(cmd, "wx") == 0) {
-    out.println(_aprs->sendWeather() ? "Météo envoyée" : "Échec envoi météo");
+    out.println(aprs_engine.sendWeather() ? "Météo envoyée" : "Échec envoi météo");
     return true;
   }
 
@@ -131,6 +151,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     out.flush();
     delay(100);
     rp2040.reboot();
+    // TODO mettre un timer pour que le message soit envoyé s'il vient d'une commande LoRa
     return true;
   }
 
@@ -139,6 +160,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     out.flush();
     delay(100);
     rp2040.rebootToBootloader();
+    // TODO mettre un timer pour que le message soit envoyé s'il vient d'une commande LoRa
     return true;
   }
 
@@ -185,7 +207,7 @@ bool CommandHandler::isPrivilegedCommand(const char* cmd)
 
 void CommandHandler::cmdGet(const char* key, Print& out) {
   char val[64];
-  if (_registry->get(key, val, sizeof(val))) {
+  if (settings_registry.get(key, val, sizeof(val))) {
     out.printf("%s = %s\n", key, val);
   } else {
     out.printf("Inconnue: %s\n", key);
@@ -193,43 +215,43 @@ void CommandHandler::cmdGet(const char* key, Print& out) {
 }
 
 void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
-  if (_registry->set(key, value, &out)) {
+  if (settings_registry.set(key, value, &out)) {
     char readback[64];
-    _registry->get(key, readback, sizeof(readback));
+    settings_registry.get(key, readback, sizeof(readback));
     out.printf("%s=%s (non sauvé)\n", key, readback);
 
     if (strcmp(key, "system.log_level") == 0) {
-      g_log_level = (LogLevel)_settings->system.log_level;
+      g_log_level = (LogLevel)settings.system.log_level;
       out.printf("Log: %s\n", logLevelName(g_log_level));
     }
 
     if (strcmp(key, "system.mode") == 0) {
-      out.printf("Mode: %s (reboot requis)\n", modeName(_settings->system.mode));
+      out.printf("Mode: %s (reboot requis)\n", modeName(settings.system.mode));
     }
 
-    if (strcmp(key, "system.telemetry_log.enabled") == 0 && _history) {
-      _history->setEnabled(_settings->system.telemetry_log_enabled);
+    if (strcmp(key, "system.telemetry_log.enabled") == 0) {
+      telemetry_history.setEnabled(settings.system.telemetry_log_enabled);
     }
-    if (strcmp(key, "system.event_log.enabled") == 0 && _event_log) {
-      _event_log->setEnabled(_settings->system.event_log_enabled);
+    if (strcmp(key, "system.event_log.enabled") == 0) {
+      event_log_history.setEnabled(settings.system.event_log_enabled);
     }
 
-    if (_mppt && strcmp(key, "energy.mppt_pwr_off_mv") == 0) {
-      if (!_mppt->setPowerOffThreshold(_settings->energy.mppt_pwr_off_mv)) {
+    if (strcmp(key, "energy.mppt_pwr_off_mv") == 0) {
+      if (!mppt.setPowerOffThreshold(settings.energy.mppt_pwr_off_mv)) {
         out.printf("MPPT: non détecté/échec\n");
       }
     }
-    if (_mppt && strcmp(key, "energy.mppt_pwr_on_mv") == 0) {
-      if (!_mppt->setPowerOnThreshold(_settings->energy.mppt_pwr_on_mv)) {
+    if (strcmp(key, "energy.mppt_pwr_on_mv") == 0) {
+      if (!mppt.setPowerOnThreshold(settings.energy.mppt_pwr_on_mv)) {
         out.printf("MPPT: non détecté/échec\n");
       }
     }
 
     // pause()/resume() : un re-begin() du modem à froid pourrait corrompre un paquet en cours d'émission.
-    if ((strcmp(key, "radio.aprs.freq") == 0 || strcmp(key, "radio.aprs.bw") == 0 ||
-         strcmp(key, "radio.aprs.sf") == 0 || strcmp(key, "radio.aprs.cr") == 0 ||
-         strcmp(key, "radio.aprs.power") == 0 || strcmp(key, "radio.aprs.cad") == 0) &&
-        modeHasAprs(_settings->system.mode)) {
+    if ((strcmp(key, "radio.aprs_engine.freq") == 0 || strcmp(key, "radio.aprs_engine.bw") == 0 ||
+         strcmp(key, "radio.aprs_engine.sf") == 0 || strcmp(key, "radio.aprs_engine.cr") == 0 ||
+         strcmp(key, "radio.aprs_engine.power") == 0 || strcmp(key, "radio.aprs_engine.cad") == 0) &&
+        modeHasAprs(settings.system.mode)) {
       aprs_dispatcher.pause();
       bool ok = aprs_radio_hw.switchToLora();
       aprs_dispatcher.resume();
@@ -238,23 +260,23 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
       }
     }
 
-    if (_mesh && strncmp(key, "mesh.channel.", 13) == 0 && modeHasMeshcore(_settings->system.mode)) {
-      _mesh->loadChannelsFromSettings(*_settings);
+    // If meshcore channel have changed, we need to recompute the hash
+    if (strncmp(key, "mesh.channel.", 13) == 0 && modeHasMeshcore(settings.system.mode)) {
+      the_mesh.loadChannelsFromSettings();
     }
   } else {
-    if (!_registry->find(key)) {
+    if (!settings_registry.find(key)) {
       out.printf("Inconnue: %s\n", key);
     }
   }
 }
 
-// Seul point d'entrée pour piloter un relais : l'état ON/OFF n'est pas une setting persistée (cf. Settings::Relay).
 void CommandHandler::cmdRelay(const char* args, Print& out) {
   int relayNum = 0;
   char verb[16] = {0};
   if (sscanf(args, "%d %15s", &relayNum, verb) != 2 ||
       relayNum < 1 || relayNum > RELAY_COUNT) {
-    out.println("Usage: relay <n> on|off|auto");
+    out.printf("Usage: relay <n>(1-%d) on|off|auto", RELAY_COUNT);
     return;
   }
 
@@ -262,13 +284,11 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
 
   if (strcmp(verb, "on") == 0 || strcmp(verb, "off") == 0) {
     bool on = strcmp(verb, "on") == 0;
-    if (!_relay_hal->setState(idx, on, _settings->energy.relay_manual_timeout_ms)) {
+    if (!relay_hal.setState(idx, on, settings.energy.relay_manual_timeout_ms)) {
       out.printf("Relais: TCA9555 non détecté\n");
     }
     out.printf("Relais %d=%s (manuel)\n", relayNum, on ? "ON" : "OFF");
-    if (_event_log) {
-      _event_log->log(EVENT_RELAY_MANUAL_SET, relayNum, on ? 1 : 0);
-    }
+    event_log_history.log(EVENT_RELAY_MANUAL_SET, relayNum, on ? 1 : 0);
     return;
   }
 
@@ -277,11 +297,9 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
     return;
   }
 
-  _relay_hal->setState(idx, _relay_hal->getState(idx));
+  relay_hal.setState(idx, relay_hal.getState(idx));
   out.printf("Relais %d=auto\n", relayNum);
-  if (_event_log) {
-    _event_log->log(EVENT_RELAY_MANUAL_CLEARED, relayNum, 0);
-  }
+  event_log_history.log(EVENT_RELAY_MANUAL_CLEARED, relayNum, 0);
 }
 
 void CommandHandler::cmdSetClockDate(const char* value, Print& out) {
@@ -296,8 +314,6 @@ void CommandHandler::cmdSetClockDate(const char* value, Print& out) {
 
   DateTime dt(year, month, day, hour, minute, second);
   rtc_clock.setCurrentTime(dt.unixtime());
-
-  // Sans ça, l'heure serait reperdue au boot après coupure d'alimentation (RTC interne RP2040 non battery-backed).
   externalRtc.writeTime(dt.unixtime());
 
   out.printf("RTC: %02d/%02d/%04d %02d:%02d:%02d UTC\n",
@@ -308,11 +324,11 @@ void CommandHandler::cmdList(Print& out, bool isLocal) {
   if (isLocal) {
     out.println("--- Configuration ---");
   }
-  _registry->listAll(out);
+  settings_registry.listAll(out);
 }
 
 void CommandHandler::cmdSave(Print& out) {
-  if (_manager->save(*_settings)) {
+  if (settings_manager.save(settings)) {
     out.println("Sauvegardé");
   } else {
     out.println("Erreur save");
@@ -320,28 +336,28 @@ void CommandHandler::cmdSave(Print& out) {
 }
 
 void CommandHandler::cmdStatus(Print& out) {
-  out.printf("Uptime: %lu s\n", _telemetry->uptime_s);
+  out.printf("Uptime: %lu s\n", telemetry.uptime_s);
 }
 
 void CommandHandler::cmdVersion(Print& out) {
   out.printf("%s %s (%s)\n", FIRMWARE_VERSION, FIRMWARE_BUILD_DATE, board.getManufacturerName());
-  out.printf("Up %lus Heap %u\n", _telemetry->uptime_s, (unsigned)rp2040.getFreeHeap());
+  out.printf("Up %lus Heap %u\n", telemetry.uptime_s, (unsigned)rp2040.getFreeHeap());
 }
 
 void CommandHandler::cmdDefaults(Print& out) {
-  getDefaultSettings(*_settings);
-  _registry->init(*_settings);  // le registre pointe dans l'ancienne struct, il faut re-pointer
+  getDefaultSettings(settings);
+  settings_registry.init(settings);  // le registre pointe dans l'ancienne struct, il faut re-pointer
   out.println("Défauts chargés (non sauvé)");
 }
 
 void CommandHandler::cmdHistory(const char* args, Print& out, bool isLocal) {
-  if (!_history || !_history->isInitialized()) {
+  if (!telemetry_history.isInitialized()) {
     out.println("Historique indisponible");
     return;
   }
 
   if (strcmp(args, "clear") == 0) {
-    _history->clear();
+    telemetry_history.clear();
     out.println("Historique effacé");
     return;
   }
@@ -357,7 +373,7 @@ void CommandHandler::cmdHistory(const char* args, Print& out, bool isLocal) {
     if (nArg[0] >= '0' && nArg[0] <= '9') {
       n = strtol(nArg, nullptr, 10);
     }
-    _history->dumpBinary(out, n);
+    telemetry_history.dumpBinary(out, n);
     return;
   }
 
@@ -372,21 +388,21 @@ void CommandHandler::cmdHistory(const char* args, Print& out, bool isLocal) {
       out.println("Distant: dernier seul");
       return;
     }
-    _history->dump(out, 1, false);
+    telemetry_history.dump(out, 1, false);
     return;
   }
 
-  _history->dump(out, n);
+  telemetry_history.dump(out, n);
 }
 
 void CommandHandler::cmdEventLog(const char* args, Print& out, bool isLocal) {
-  if (!_event_log || !_event_log->isInitialized()) {
+  if (!event_log_history.isInitialized()) {
     out.println("Eventlog indisponible");
     return;
   }
 
   if (strcmp(args, "clear") == 0) {
-    _event_log->clear();
+    event_log_history.clear();
     out.println("Eventlog effacé");
     return;
   }
@@ -401,7 +417,7 @@ void CommandHandler::cmdEventLog(const char* args, Print& out, bool isLocal) {
     if (nArg[0] >= '0' && nArg[0] <= '9') {
       n = strtol(nArg, nullptr, 10);
     }
-    _event_log->dumpBinary(out, n);
+    event_log_history.dumpBinary(out, n);
     return;
   }
 
@@ -410,30 +426,21 @@ void CommandHandler::cmdEventLog(const char* args, Print& out, bool isLocal) {
     n = strtol(args, nullptr, 10);
   }
 
-  if (!isLocal && n != 1) {
-    out.println("Distant: dernier seul");
+  // Tampon de réponse distant minuscule (~100-160 octets) : seul le dernier tient.
+  if (!isLocal) {
+    if (n != 1) {
+      out.println("Distant: dernier seul");
+      return;
+    }
+    event_log_history.dump(out, 1, false);
     return;
   }
 
-  uint16_t total = _event_log->getCount();
-  uint16_t count = (n > 0 && n < total) ? n : total;
-  uint16_t start = total - count;
-
-  if (isLocal) {
-    out.printf("Eventlog: %d/%d\n", total, _event_log->getMaxRecords());
-  }
-  EventLogRecord rec{};
-  for (uint16_t i = start; i < total; i++) {
-    if (_event_log->readRecord(i, rec)) {
-      out.printf("%lu %s data=%ld,%ld,%ld,%ld,%ld\n",
-        (unsigned long)rec.timestamp, eventCodeName(rec.code),
-        (long)rec.data0, (long)rec.data1, (long)rec.data2, (long)rec.data3, (long)rec.data4);
-    }
-  }
+  event_log_history.dump(out, n);
 }
 
 void CommandHandler::cmdSendAprs(const char* content, Print& out) {
-  if (_aprs->sendRaw(content)) {
+  if (aprs_engine.sendRaw(content)) {
     out.println("Envoyé");
   } else {
     out.println("Échec envoi");
@@ -441,23 +448,19 @@ void CommandHandler::cmdSendAprs(const char* content, Print& out) {
 }
 
 void CommandHandler::cmdImage(const char* args, Print& out, bool isLocal) {
-  if (!modeHasAprs(_settings->system.mode)) {
-    out.println("APRS inactif");
-    return;
-  }
-  if (!_sstv) {
-    out.println("SSTV non disponible");
+  if (!modeHasAprs(settings.system.mode)) {
+    out.println("Radio 433 inactive");
     return;
   }
 
   // N'arme qu'une demande, l'émission tourne dans tasks/task_sstv.cpp.
   if (strcmp(args, "send") == 0) {
-    _sstv->requestTransmit(&out);
+    sstv_transmitter.requestTransmit(&out);
     return;
   }
 
   if (strcmp(args, "cancel") == 0) {
-    _sstv->cancelUpload();
+    sstv_transmitter.cancelUpload();
     out.println("Upload annulé");
     return;
   }

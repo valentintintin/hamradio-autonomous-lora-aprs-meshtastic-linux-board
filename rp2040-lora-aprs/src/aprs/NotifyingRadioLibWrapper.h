@@ -27,6 +27,7 @@ class NotifyingRadioLibWrapper : public CustomSX1262Wrapper {
 public:
   NotifyingRadioLibWrapper(CustomSX1262& hw, mesh::MainBoard& board) : CustomSX1262Wrapper(hw, board) {}
 
+  // On recopie la classe RadioLibWrapper pour pouvoir utiliser notre setFlag et state
   void begin() override {
     _radio->setPacketReceivedAction(setFlag);  // sert aussi d'interruption SentComplete
     _preamble_sf = getSpreadingFactor();

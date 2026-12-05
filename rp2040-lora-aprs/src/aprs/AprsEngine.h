@@ -20,9 +20,7 @@
 
 class AprsEngine : public AprsRxCallback {
 public:
-  // `settings` doit pointer vers settings.aprs (config live) : pas de copie
-  // locale, un "set aprs.xxx" au CLI prend effet immédiatement.
-  AprsEngine(AprsDispatcher& dispatcher, AprsSettings& settings);
+  AprsEngine();
 
   void setEventCallback(AprsEventCallback* cb) { _event_cb = cb; }
 
@@ -46,14 +44,12 @@ public:
   void onAprsPacketReceived(const uint8_t* data, uint8_t len, float rssi, float snr) override;
 
 private:
-  AprsDispatcher* _dispatcher;
-  AprsSettings* _settings;
   AprsEventCallback* _event_cb;
 
   SemaphoreHandle_t _mutex;
 
-  char _text_buf[APRS_TEXT_BUFFER_SIZE];
-  uint8_t _raw_buf[APRS_MAX_PACKET_SIZE];
+  char _text_buf[APRS_TEXT_BUFFER_SIZE]{};
+  uint8_t _raw_buf[APRS_MAX_PACKET_SIZE]{};
   aprs::PacketLite _rx_pkt;
 
   uint16_t _telemetry_seq = 0;

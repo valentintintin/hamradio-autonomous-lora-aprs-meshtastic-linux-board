@@ -3,14 +3,11 @@
 #include <cstring>
 #include <base64.hpp>
 
+#include "core/Log.h"
+
 extern CommandHandler command_handler;
 
 #define PUBLIC_GROUP_PSK                "izOH6cXN6mrJ5e26oRXNcg=="
-
-MeshcoreRepeater::MeshcoreRepeater(mesh::MainBoard& board, mesh::Radio& radio,
-                                   mesh::MillisecondClock& ms, mesh::RNG& rng,
-                                   mesh::RTCClock& rtc, mesh::MeshTables& tables)
-    : MyMesh(board, radio, ms, rng, rtc, tables) {}
 
 void MeshcoreRepeater::handleCommand(const uint32_t sender_timestamp, char* command, char* reply) {
   while (*command == ' ') {
@@ -40,7 +37,7 @@ int MeshcoreRepeater::searchChannelsByHash(const uint8_t* hash, mesh::GroupChann
   return n;
 }
 
-void MeshcoreRepeater::loadChannelsFromSettings(const Settings& settings) {
+void MeshcoreRepeater::loadChannelsFromSettings() {
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
     const MeshChannelSettings& cfg = settings.mesh_channels[i];
     if (cfg.name[0] == '\0') {
@@ -64,7 +61,15 @@ void MeshcoreRepeater::onGroupDataRecv(mesh::Packet *packet, uint8_t type,
     data[len] = 0;
     const auto text = (const char *)&data[5];
 
-    LOG_D("MESH", "Received TXT '%s' for channel %d", text, channel);
+    const MeshcoreChannelRegion* decoded_channel_region = nullptr;
+    for (const auto &i : channels) {
+      if (i.channel_details.channel.hash[0] == channel.hash[0]) {
+        decoded_channel_region = &i;
+        break;
+      }
+    }
+
+    LOG_D("MESH", "Received TXT '%s' for channel %d (%s)", text, channel, decoded_channel_region != nullptr ? decoded_channel_region->channel_details.name : "" "-");
   }
 }
 

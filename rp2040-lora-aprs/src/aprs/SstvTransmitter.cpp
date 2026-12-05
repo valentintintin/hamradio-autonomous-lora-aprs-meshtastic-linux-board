@@ -25,17 +25,17 @@ static const SstvModeInfo SSTV_MODES[SSTV_MODE_COUNT] = {
 };
 #undef SSTV_MODE_INFO_ENTRY
 
-static uint8_t currentModeIndex(const Settings* settings) {
-  uint8_t idx = settings->cw_sstv.sstv_mode;
+static uint8_t currentModeIndex() {
+  uint8_t idx = settings.cw_sstv.sstv_mode;
   return idx < SSTV_MODE_COUNT ? idx : 0;
 }
 
-static const SstvModeInfo& currentModeInfo(const Settings* settings) {
-  return SSTV_MODES[currentModeIndex(settings)];
+static const SstvModeInfo& currentModeInfo() {
+  return SSTV_MODES[currentModeIndex()];
 }
 
 uint32_t SstvTransmitter::expectedImageBytes() const {
-  const SstvModeInfo& info = currentModeInfo(_settings);
+  const SstvModeInfo& info = currentModeInfo();
   return (uint32_t)info.width * (uint32_t)info.height * 3;
 }
 
@@ -43,22 +43,18 @@ bool SstvTransmitter::beginImageUpload(uint32_t announced_bytes, Print* out) {
   uint32_t expected = expectedImageBytes();
   if (announced_bytes != expected) {
     if (out) {
-      out->printf("Taille attendue pour le mode courant (%s): %lu octets (reçu: %lu)\n",
-        currentModeInfo(_settings).name, (unsigned long)expected, (unsigned long)announced_bytes);
+      out->printf("Taille attendue %s: %lu octets (reçu: %lu)\n",
+        currentModeInfo().name, (unsigned long)expected, (unsigned long)announced_bytes);
     }
     return false;
   }
 
-  if (_upload_open) {
-    _upload_file.close();
-    _upload_open = false;
-  }
-  LittleFS.remove(SSTV_IMAGE_PATH);
+  cancelUpload();
 
   _upload_file = LittleFS.open(SSTV_IMAGE_PATH, "w");
   if (!_upload_file) {
     if (out) {
-      out->println("Erreur ouverture fichier image sur LittleFS");
+      out->println("Erreur ouverture image sur LittleFS");
     }
     return false;
   }
@@ -128,16 +124,16 @@ bool SstvTransmitter::consumeTransmitRequest() {
 }
 
 void SstvTransmitter::transmit() {
-  const SstvModeInfo& info = currentModeInfo(_settings);
+  const SstvModeInfo& info = currentModeInfo();
   LOG_I(TAG, "Début transmission (mode=%s, %dx%d)", info.name, info.width, info.height);
 
   aprs_dispatcher.pause();
 
   File img = LittleFS.open(SSTV_IMAGE_PATH, "r");
   if (img) {
-    aprs_carrier.transmitCwSstv(_settings->aprs.callsign, _settings->cw_sstv.cw_repeats,
-      _settings->cw_sstv.cw_wpm, _settings->cw_sstv.freq_mhz, _settings->cw_sstv.power_dbm,
-      currentModeIndex(_settings), info.name, info.width, info.height, img);
+    aprs_carrier.transmitCwSstv(settings.aprs.callsign, settings.cw_sstv.cw_repeats,
+      settings.cw_sstv.cw_wpm, settings.cw_sstv.freq_mhz, settings.cw_sstv.power_dbm,
+      currentModeIndex(), info.name, info.width, info.height, img);
     img.close();
   } else {
     LOG_E(TAG, "Impossible de relire l'image uploadée");

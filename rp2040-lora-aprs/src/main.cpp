@@ -43,7 +43,7 @@ static SimpleMeshTables mesh_tables;
 MeshcoreRepeater the_mesh(board, mesh_radio_driver, ms_clock, fast_rng, rtc_clock, mesh_tables);
 
 AprsDispatcher aprs_dispatcher(aprs_radio_driver, ms_clock);
-AprsEngine aprs_engine(aprs_dispatcher, settings.aprs);
+AprsEngine aprs_engine;
 
 TelemetryData telemetry = {};
 
@@ -59,27 +59,25 @@ M24M01Hal eeprom(i2c_bus);
 ChargeControllerHal* active_charger = nullptr;
 
 TelemetryHistory telemetry_history(eeprom);
-EventLogHistory event_log(eeprom);
+EventLogHistory event_log_history(eeprom);
 
 Relay relays[RELAY_COUNT] = {
-  Relay(0, settings.relay[0], event_log),
-  Relay(1, settings.relay[1], event_log),
-  Relay(2, settings.relay[2], event_log),
-  Relay(3, settings.relay[3], event_log),
+  Relay(0, settings.relay[0], event_log_history),
+  Relay(1, settings.relay[1], event_log_history),
+  Relay(2, settings.relay[2], event_log_history),
+  Relay(3, settings.relay[3], event_log_history),
 };
 Tca9555Hal relay_expander(i2c_bus, TCA9555_RELAY_ADDR);
 RelayHal relay_hal(relay_expander);
 
-MpptShutdownMonitor mppt_shutdown_monitor(mppt, aprs_engine, event_log);
+MpptShutdownMonitor mppt_shutdown_monitor;
 
 SettingsManager settings_manager(&eeprom);
 SettingsRegistry settings_registry;
 
 SstvTransmitter sstv_transmitter;
 
-CommandHandler command_handler(settings, settings_registry, settings_manager, telemetry,
-                               aprs_engine, relay_hal, &telemetry_history, &mppt, &event_log,
-                               &sstv_transmitter, &the_mesh);
+CommandHandler command_handler;
 
 AprsEventHandler aprs_event_handler(aprs_engine, command_handler, telemetry, settings, relays);
 

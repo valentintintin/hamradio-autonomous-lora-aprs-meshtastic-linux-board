@@ -90,9 +90,10 @@ std::string telemetryRecordToJson(const TelemetryRecord& r) {
   doc["battery_current_ma"] = r.battery.current_ma;
   doc["solar_voltage_mv"] = r.solar.voltage_mv;
   doc["solar_current_ma"] = r.solar.current_ma;
-  doc["temperature_inside_c10"] = r.temperature_inside_c10;
-  doc["humidity_inside"] = r.humidity_inside;
-  doc["temperature_outside_c10"] = r.temperature_outside_c10;
+  doc["temperature_inside_c10"] = r.weather_inside.temperature_c10;
+  doc["humidity_inside"] = r.weather_inside.humidity;
+  doc["temperature_outside_c10"] = r.weather_outside.temperature_c10;
+  doc["humidity_outside"] = r.weather_outside.humidity;
   doc["uptime_s"] = r.uptime_s;
   std::string out;
   serializeJsonPretty(doc, out);
@@ -109,9 +110,10 @@ bool telemetryRecordFromJson(const std::string& json, TelemetryRecord& r) {
   r.battery.current_ma = doc["battery_current_ma"] | 0;
   r.solar.voltage_mv = doc["solar_voltage_mv"] | 0;
   r.solar.current_ma = doc["solar_current_ma"] | 0;
-  r.temperature_inside_c10 = doc["temperature_inside_c10"] | 0;
-  r.humidity_inside = doc["humidity_inside"] | 0;
-  r.temperature_outside_c10 = doc["temperature_outside_c10"] | 0;
+  r.weather_inside.temperature_c10 = doc["temperature_inside_c10"] | 0;
+  r.weather_inside.humidity = doc["humidity_inside"] | 0;
+  r.weather_outside.temperature_c10 = doc["temperature_outside_c10"] | 0;
+  r.weather_outside.humidity = doc["humidity_outside"] | 0;
   r.uptime_s = doc["uptime_s"] | 0;
   return true;
 }

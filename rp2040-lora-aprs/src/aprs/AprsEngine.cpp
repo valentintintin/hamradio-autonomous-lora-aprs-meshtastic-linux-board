@@ -6,9 +6,10 @@
 
 #define TAG "APRS-ENG"
 
-AprsEngine::AprsEngine(AprsDispatcher& dispatcher, AprsSettings& settings)
-  : _dispatcher(&dispatcher), _settings(&settings), _event_cb(nullptr)
-{
+extern AprsDispatcher aprs_dispatcher;
+extern Settings settings;
+
+AprsEngine::AprsEngine(): _event_cb(nullptr) {
   _mutex = xSemaphoreCreateRecursiveMutex();
 }
 
@@ -28,22 +29,22 @@ bool AprsEngine::encodeAndSend(size_t size, uint8_t priority, uint32_t delay_ms)
   memcpy(_raw_buf + LORA_APRS_HEADER_SIZE, _text_buf, size);
 
   LOG_T(TAG, "TX %u bytes prio=%d", (unsigned)(size + LORA_APRS_HEADER_SIZE), priority);
-  return _dispatcher->send(_raw_buf, size + LORA_APRS_HEADER_SIZE, priority, delay_ms);
+  return aprs_dispatcher.send(_raw_buf, size + LORA_APRS_HEADER_SIZE, priority, delay_ms);
 }
 
 bool AprsEngine::sendPosition(const char* comment) {
   RecursiveLockGuard lock(_mutex);
 
   aprs::Position position;
-  position.symbol = _settings->symbol;
-  position.overlay = _settings->symbolTable;
-  position.latitude = _settings->latitude;
-  position.longitude = _settings->longitude;
-  position.altitudeFeet = _settings->altitude * 3.28084;
+  position.symbol = settings.aprs.symbol;
+  position.overlay = settings.aprs.symbolTable;
+  position.latitude = settings.aprs.latitude;
+  position.longitude = settings.aprs.longitude;
+  position.altitudeFeet = settings.aprs.altitude * 3.28084;
   position.altitudeInComment = false;
 
   size_t written = 0;
-  aprs::Result r = aprs::encodePosition(_settings->callsign, _settings->destination, _settings->path,
+  aprs::Result r = aprs::encodePosition(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
                                         position, nullptr, nullptr, comment,
                                         _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
@@ -57,9 +58,9 @@ bool AprsEngine::sendWeather() {
   RecursiveLockGuard lock(_mutex);
 
   aprs::Position position;
-  position.latitude = _settings->latitude;
-  position.longitude = _settings->longitude;
-  position.overlay = _settings->symbolTable;
+  position.latitude = settings.aprs.latitude;
+  position.longitude = settings.aprs.longitude;
+  position.overlay = settings.aprs.symbolTable;
 
   aprs::Weather weather;
   if (_event_cb) {
@@ -67,7 +68,7 @@ bool AprsEngine::sendWeather() {
   }
 
   size_t written = 0;
-  aprs::Result r = aprs::encodePosition(_settings->callsign, _settings->destination, _settings->path,
+  aprs::Result r = aprs::encodePosition(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
                                         position, &weather, nullptr, nullptr,
                                         _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
@@ -81,7 +82,7 @@ bool AprsEngine::sendStatus(const char* text) {
   RecursiveLockGuard lock(_mutex);
 
   size_t written = 0;
-  aprs::Result r = aprs::encodeStatus(_settings->callsign, _settings->destination, _settings->path,
+  aprs::Result r = aprs::encodeStatus(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
                                       text, _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
     return false;
@@ -130,8 +131,8 @@ bool AprsEngine::sendTelemetry() {
   }
 
   size_t written = 0;
-  aprs::Result r = aprs::encodeTelemetryData(_settings->callsign, _settings->destination,
-                                             _settings->pathTelemetry, telemetry, nullptr,
+  aprs::Result r = aprs::encodeTelemetryData(settings.aprs.callsign, settings.aprs.destination,
+                                             settings.aprs.pathTelemetry, telemetry, nullptr,
                                              _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
     return false;
@@ -151,23 +152,23 @@ bool AprsEngine::sendTelemetryParams() {
   bool ok = true;
   size_t written = 0;
 
-  aprs::Result r = aprs::encodeTelemetryLabel(_settings->callsign, _settings->destination,
-                                              _settings->pathTelemetry, telemetry,
+  aprs::Result r = aprs::encodeTelemetryLabel(settings.aprs.callsign, settings.aprs.destination,
+                                              settings.aprs.pathTelemetry, telemetry,
                                               _text_buf, sizeof(_text_buf), &written);
   ok = (r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 0);
 
-  r = aprs::encodeTelemetryUnit(_settings->callsign, _settings->destination,
-                                _settings->pathTelemetry, telemetry,
+  r = aprs::encodeTelemetryUnit(settings.aprs.callsign, settings.aprs.destination,
+                                settings.aprs.pathTelemetry, telemetry,
                                 _text_buf, sizeof(_text_buf), &written);
   ok = ((r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 500)) && ok;
 
-  r = aprs::encodeTelemetryEquation(_settings->callsign, _settings->destination,
-                                    _settings->pathTelemetry, telemetry,
+  r = aprs::encodeTelemetryEquation(settings.aprs.callsign, settings.aprs.destination,
+                                    settings.aprs.pathTelemetry, telemetry,
                                     _text_buf, sizeof(_text_buf), &written);
   ok = ((r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 1000)) && ok;
 
-  r = aprs::encodeTelemetryBitSense(_settings->callsign, _settings->destination,
-                                    _settings->pathTelemetry, telemetry,
+  r = aprs::encodeTelemetryBitSense(settings.aprs.callsign, settings.aprs.destination,
+                                    settings.aprs.pathTelemetry, telemetry,
                                     _text_buf, sizeof(_text_buf), &written);
   ok = ((r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 1500)) && ok;
 
@@ -185,7 +186,7 @@ bool AprsEngine::sendMessage(const char* destination, const char* message, const
   }
 
   size_t written = 0;
-  aprs::Result r = aprs::encodeMessage(_settings->callsign, _settings->destination, _settings->path,
+  aprs::Result r = aprs::encodeMessage(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
                                        msg, _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
     return false;
@@ -202,7 +203,7 @@ bool AprsEngine::sendAck(const char* destination, const char* ackId) {
   strncpy(msg.ackToConfirm, ackId, sizeof(msg.ackToConfirm) - 1);
 
   size_t written = 0;
-  aprs::Result r = aprs::encodeMessage(_settings->callsign, _settings->destination, _settings->path,
+  aprs::Result r = aprs::encodeMessage(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
                                        msg, _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
     return false;
@@ -229,7 +230,7 @@ bool AprsEngine::sendItem(const char* name, char symbol, char symbolTable,
   position.altitudeInComment = true;
 
   size_t written = 0;
-  aprs::Result r = aprs::encodeObjectItem(_settings->callsign, _settings->destination, _settings->path,
+  aprs::Result r = aprs::encodeObjectItem(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
                                           aprs::PacketType::Item, item, position, comment,
                                           _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
@@ -247,7 +248,7 @@ bool AprsEngine::sendRaw(const char* content) {
   }
 
   size_t written = 0;
-  aprs::Result r = aprs::encodeRaw(_settings->callsign, _settings->destination, _settings->path,
+  aprs::Result r = aprs::encodeRaw(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
                                    content, _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
     return false;
@@ -257,15 +258,15 @@ bool AprsEngine::sendRaw(const char* content) {
 }
 
 void AprsEngine::handleDigipeat(aprs::PacketLite& pkt) {
-  if (!_settings->digipeaterEnabled) {
+  if (!settings.aprs.digipeaterEnabled) {
     return;
   }
 
-  if (strcasecmp(pkt.source, _settings->callsign) == 0) {
+  if (strcasecmp(pkt.source, settings.aprs.callsign) == 0) {
     return;
   }
 
-  if (!aprs::canBeDigipeated(pkt.path, sizeof(pkt.path), _settings->callsign)) {
+  if (!aprs::canBeDigipeated(pkt.path, sizeof(pkt.path), settings.aprs.callsign)) {
     return;
   }
 
@@ -287,7 +288,7 @@ void AprsEngine::handleDigipeat(aprs::PacketLite& pkt) {
   // Délai aléatoire pour limiter les collisions entre digipeaters qui
   // reçoivent tous la même trame en même temps.
   uint32_t delay = random(100, 500);
-  LOG_I(TAG, "Digipeat %s via %s", pkt.source, _settings->callsign);
+  LOG_I(TAG, "Digipeat %s via %s", pkt.source, settings.aprs.callsign);
   encodeAndSend(written, APRS_PRIO_DIGIPEAT, delay);
 }
 
@@ -298,7 +299,7 @@ void AprsEngine::handleQuery(const aprs::PacketLite& pkt) {
   }
 
   bool directed = query.destination[0] != '\0';
-  if (directed && strcasecmp(query.destination, _settings->callsign) != 0) {
+  if (directed && strcasecmp(query.destination, settings.aprs.callsign) != 0) {
     return;
   }
 
@@ -315,7 +316,7 @@ void AprsEngine::handleQuery(const aprs::PacketLite& pkt) {
   LOG_I(TAG, "Query %s de %s (%s)", query.type, pkt.source, directed ? "dirigée" : "générale");
 
   if (strcasecmp(query.type, "APRS") == 0 || strcasecmp(query.type, "APRSP") == 0) {
-    sendPosition(_settings->comment);
+    sendPosition(settings.aprs.comment);
   } else if (strcasecmp(query.type, "WX") == 0) {
     sendWeather();
   } else if (strcasecmp(query.type, "PING") == 0) {
@@ -353,7 +354,7 @@ void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rs
 
   LOG_D(TAG, "RX de %s RSSI:%.0f SNR:%.1f", _rx_pkt.source, rssi, snr);
 
-  if (strcasecmp(_rx_pkt.source, _settings->callsign) == 0) {
+  if (strcasecmp(_rx_pkt.source, settings.aprs.callsign) == 0) {
     return;
   }
 
@@ -364,7 +365,7 @@ void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rs
   if (_rx_pkt.type == aprs::PacketType::Message) {
     aprs::Message message;
     if (aprs::decodeMessage(_rx_pkt, message) &&
-        strcasecmp(message.destination, _settings->callsign) == 0) {
+        strcasecmp(message.destination, settings.aprs.callsign) == 0) {
 
       if (message.ackToConfirm[0]) {
         sendAck(_rx_pkt.source, message.ackToConfirm);
@@ -379,7 +380,7 @@ void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rs
       return;
     }
   } else if (_rx_pkt.type == aprs::PacketType::Query) {
-    handleQuery(_rx_pkt);
+    handleQuery(_rx_pkt); // on ne devrait pas return ici ?
   }
 
   handleDigipeat(_rx_pkt);

@@ -61,7 +61,7 @@ private:
   char _last_status_text[64] = {};
   unsigned long _last_status_sent_ms = 0;
 
-  bool encodeAndSend(size_t size, uint8_t priority, uint32_t delay_ms = 0);
+  bool encodeAndSend(size_t size, AprsPriority priority, uint32_t delay_ms = 0);
 
   void handleQuery(const aprs::PacketLite& pkt);
   void handleDigipeat(aprs::PacketLite& pkt);

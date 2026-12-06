@@ -12,15 +12,18 @@
 #define APRS_TX_QUEUE_SIZE      16
 #define APRS_RX_QUEUE_SIZE      8
 
-#define APRS_PRIO_ACK_MESSAGE   0
-#define APRS_PRIO_DIGIPEAT      1
-#define APRS_PRIO_BEACON        2
-#define APRS_PRIO_LOW           3
+// Plus petit = plus prioritaire (getNextOutbound() compare les valeurs).
+enum class AprsPriority : uint8_t {
+  AckMessage = 0,
+  Digipeat,
+  Beacon,
+  Low,
+};
 
 struct AprsQueuedPacket {
   uint8_t data[APRS_MAX_PACKET_SIZE];
   uint8_t len;
-  uint8_t priority;
+  AprsPriority priority;
   uint32_t send_after;
   bool     used;
 };
@@ -37,7 +40,7 @@ public:
   void begin();
   void loop();
 
-  bool send(const uint8_t* data, uint8_t len, uint8_t priority, uint32_t delay_ms = 0);
+  bool send(const uint8_t* data, uint8_t len, AprsPriority priority, uint32_t delay_ms = 0);
 
   void setRxCallback(AprsRxCallback* cb) { _rx_callback = cb; }
 

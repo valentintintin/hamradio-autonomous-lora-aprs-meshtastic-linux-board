@@ -144,7 +144,7 @@ void AprsDispatcher::checkSend() {
   _outbound_expiry = futureMillis(max_airtime);
 }
 
-bool AprsDispatcher::send(const uint8_t* data, uint8_t len, uint8_t priority, uint32_t delay_ms) {
+bool AprsDispatcher::send(const uint8_t* data, uint8_t len, AprsPriority priority, uint32_t delay_ms) {
   if (len == 0 || len > APRS_MAX_PACKET_SIZE) {
     return false;
   }

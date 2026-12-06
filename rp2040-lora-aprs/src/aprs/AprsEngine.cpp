@@ -13,7 +13,7 @@ AprsEngine::AprsEngine(): _event_cb(nullptr) {
   _mutex = xSemaphoreCreateRecursiveMutex();
 }
 
-bool AprsEngine::encodeAndSend(size_t size, uint8_t priority, uint32_t delay_ms) {
+bool AprsEngine::encodeAndSend(size_t size, AprsPriority priority, uint32_t delay_ms) {
   if (size == 0) {
     return false;
   }
@@ -28,7 +28,7 @@ bool AprsEngine::encodeAndSend(size_t size, uint8_t priority, uint32_t delay_ms)
   _raw_buf[2] = LORA_APRS_HEADER_2;
   memcpy(_raw_buf + LORA_APRS_HEADER_SIZE, _text_buf, size);
 
-  LOG_T(TAG, "TX %u bytes prio=%d", (unsigned)(size + LORA_APRS_HEADER_SIZE), priority);
+  LOG_T(TAG, "TX %u bytes prio=%d", (unsigned)(size + LORA_APRS_HEADER_SIZE), (int)priority);
   return aprs_dispatcher.send(_raw_buf, size + LORA_APRS_HEADER_SIZE, priority, delay_ms);
 }
 
@@ -51,7 +51,7 @@ bool AprsEngine::sendPosition(const char* comment) {
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_BEACON);
+  return encodeAndSend(written, AprsPriority::Beacon);
 }
 
 bool AprsEngine::sendWeather() {
@@ -75,7 +75,7 @@ bool AprsEngine::sendWeather() {
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_BEACON);
+  return encodeAndSend(written, AprsPriority::Beacon);
 }
 
 bool AprsEngine::sendStatus(const char* text) {
@@ -88,7 +88,7 @@ bool AprsEngine::sendStatus(const char* text) {
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_BEACON);
+  return encodeAndSend(written, AprsPriority::Beacon);
 }
 
 bool AprsEngine::sendStatusIfChanged(uint32_t max_interval_ms) {
@@ -138,7 +138,7 @@ bool AprsEngine::sendTelemetry() {
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_LOW);
+  return encodeAndSend(written, AprsPriority::Low);
 }
 
 bool AprsEngine::sendTelemetryParams() {
@@ -155,22 +155,22 @@ bool AprsEngine::sendTelemetryParams() {
   aprs::Result r = aprs::encodeTelemetryLabel(settings.aprs.callsign, settings.aprs.destination,
                                               settings.aprs.pathTelemetry, telemetry,
                                               _text_buf, sizeof(_text_buf), &written);
-  ok = (r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 0);
+  ok = (r == aprs::Result::Ok) && encodeAndSend(written, AprsPriority::Low, 0);
 
   r = aprs::encodeTelemetryUnit(settings.aprs.callsign, settings.aprs.destination,
                                 settings.aprs.pathTelemetry, telemetry,
                                 _text_buf, sizeof(_text_buf), &written);
-  ok = ((r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 500)) && ok;
+  ok = ((r == aprs::Result::Ok) && encodeAndSend(written, AprsPriority::Low, 500)) && ok;
 
   r = aprs::encodeTelemetryEquation(settings.aprs.callsign, settings.aprs.destination,
                                     settings.aprs.pathTelemetry, telemetry,
                                     _text_buf, sizeof(_text_buf), &written);
-  ok = ((r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 1000)) && ok;
+  ok = ((r == aprs::Result::Ok) && encodeAndSend(written, AprsPriority::Low, 1000)) && ok;
 
   r = aprs::encodeTelemetryBitSense(settings.aprs.callsign, settings.aprs.destination,
                                     settings.aprs.pathTelemetry, telemetry,
                                     _text_buf, sizeof(_text_buf), &written);
-  ok = ((r == aprs::Result::Ok) && encodeAndSend(written, APRS_PRIO_LOW, 1500)) && ok;
+  ok = ((r == aprs::Result::Ok) && encodeAndSend(written, AprsPriority::Low, 1500)) && ok;
 
   return ok;
 }
@@ -192,7 +192,7 @@ bool AprsEngine::sendMessage(const char* destination, const char* message, const
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_ACK_MESSAGE);
+  return encodeAndSend(written, AprsPriority::AckMessage);
 }
 
 bool AprsEngine::sendAck(const char* destination, const char* ackId) {
@@ -209,7 +209,7 @@ bool AprsEngine::sendAck(const char* destination, const char* ackId) {
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_ACK_MESSAGE);
+  return encodeAndSend(written, AprsPriority::AckMessage);
 }
 
 bool AprsEngine::sendItem(const char* name, char symbol, char symbolTable,
@@ -237,7 +237,7 @@ bool AprsEngine::sendItem(const char* name, char symbol, char symbolTable,
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_BEACON);
+  return encodeAndSend(written, AprsPriority::Beacon);
 }
 
 bool AprsEngine::sendRaw(const char* content) {
@@ -254,7 +254,7 @@ bool AprsEngine::sendRaw(const char* content) {
     return false;
   }
 
-  return encodeAndSend(written, APRS_PRIO_BEACON);
+  return encodeAndSend(written, AprsPriority::Beacon);
 }
 
 void AprsEngine::handleDigipeat(aprs::PacketLite& pkt) {
@@ -289,7 +289,7 @@ void AprsEngine::handleDigipeat(aprs::PacketLite& pkt) {
   // reçoivent tous la même trame en même temps.
   uint32_t delay = random(100, 500);
   LOG_I(TAG, "Digipeat %s via %s", pkt.source, settings.aprs.callsign);
-  encodeAndSend(written, APRS_PRIO_DIGIPEAT, delay);
+  encodeAndSend(written, AprsPriority::Digipeat, delay);
 }
 
 void AprsEngine::handleQuery(const aprs::PacketLite& pkt) {

@@ -9,7 +9,6 @@
 - Meshcore repeater : faire un concat de version.h pour la date et la version. Idem cote commande version de mon code
 - APRS : rajouté le CAD comme dans le Dispatcher Meshcore pour le noise floor ?
 - APRS : gérer un texte de statut ?
-- APRS priority devrait être une enum au lieu de #define APRS_PRIO_ACK_MESSAGE #define APRS_PRIO_DIGIPEAT #define APRS_PRIO_BEACON #define APRS_PRIO_LOW
 - APRS position : rajouter les propriétés de l'antenne (gain, puissance etc)
 - APRS status changed : utiliser timer plutôt que : (now - _last_status_sent_ms) >= max_interval_ms
 - APRS télémétries : voir si les valeurs sont dans la plage sinon prévoir params

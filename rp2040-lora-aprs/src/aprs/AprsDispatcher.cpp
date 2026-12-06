@@ -25,6 +25,17 @@ void AprsDispatcher::begin() {
   _radio->begin();
 }
 
+// completed=false (timeout) : le TX n'est ni compté ni chronométré.
+void AprsDispatcher::endSend(bool completed) {
+  if (completed) {
+    _total_air_time_tx += _ms->getMillis() - _outbound_start;
+    _next_tx_time = _ms->getMillis();
+    _n_sent++;
+  }
+  _radio->onSendFinished();
+  _outbound_active = false;
+}
+
 void AprsDispatcher::pause() {
   _paused = true;
   LOG_D(TAG, "Pause demandée");
@@ -33,20 +44,14 @@ void AprsDispatcher::pause() {
   while (_outbound_active && (long)(_ms->getMillis() - timeout) < 0) {
     _radio->loop();
     if (_radio->isSendComplete()) {
-      long t = _ms->getMillis() - _outbound_start;
-      _total_air_time_tx += t;
-      _next_tx_time = _ms->getMillis();
-
-      _radio->onSendFinished();
-      _outbound_active = false;
-      _n_sent++;
+      endSend(true);
     }
     delay(1);
   }
   if (_outbound_active) {
     LOG_W(TAG, "Timeout attente fin TX, forcé");
+    endSend(false);
   }
-  _outbound_active = false;
 }
 
 void AprsDispatcher::resume() {
@@ -64,17 +69,10 @@ void AprsDispatcher::loop() {
 
   if (_outbound_active) {
     if (_radio->isSendComplete()) {
-      long t = _ms->getMillis() - _outbound_start;
-      _total_air_time_tx += t;
-      _next_tx_time = _ms->getMillis();
-
-      _radio->onSendFinished();
-      _outbound_active = false;
-      _n_sent++;
+      endSend(true);
     } else if (millisHasNowPassed(_outbound_expiry)) {
       LOG_W(TAG, "TX timeout, abandon");
-      _radio->onSendFinished();
-      _outbound_active = false;
+      endSend(false);
     } else {
       return;
     }

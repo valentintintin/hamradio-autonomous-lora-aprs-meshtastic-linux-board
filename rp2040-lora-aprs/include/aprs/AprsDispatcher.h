@@ -86,6 +86,7 @@ private:
 
   void checkRecv();
   void checkSend();
+  void endSend(bool completed);
 
   uint32_t getCADFailRetryDelay() const { return 200; }
   uint32_t getCADFailMaxDuration() const { return 4000; }

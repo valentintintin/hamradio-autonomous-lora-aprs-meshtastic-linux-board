@@ -179,10 +179,10 @@ bool cmdSet(const char* args, Print& out) {
         w.victron_present = (strcmp(val, "on") == 0);
         out.printf("victron.present = %s\n", w.victron_present ? "on" : "off");
       } else if (strcmp(sub, "soc") == 0) {
-        w.victron_soc_pct = (float)atof(val);
+        w.victron_soc_pct = strtof(val, nullptr);
         out.printf("victron.soc = %.0f%%\n", w.victron_soc_pct);
       } else if (strcmp(sub, "state") == 0) {
-        w.victron_state = atoi(val);
+        w.victron_state = (int)strtol(val, nullptr, 10);
         out.printf("victron.state = %d\n", w.victron_state);
       } else {
         out.println("Usage: sim set victron present on|off  |  sim set victron soc <pct>  |  sim set victron state <code>");

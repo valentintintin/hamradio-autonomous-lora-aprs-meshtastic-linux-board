@@ -2,6 +2,7 @@
 #include "core/Log.h"
 #include "aprs/SstvTransmitter.h"
 #include <string.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -192,6 +193,46 @@ bool SettingsRegistry::get(const char* key, char* out, size_t outLen) const {
   return true;
 }
 
+// strtol/strtof plutôt que atoi/atof : ces derniers renvoient 0 sans erreur sur une
+// entrée non numérique ("abc" écrasait silencieusement le réglage par 0).
+static bool endsClean(const char* end) {
+  while (*end == ' ') {
+    end++;
+  }
+  return *end == '\0';
+}
+
+static bool parseInt(const char* s, long long lo, long long hi, long long& out, Print* p) {
+  char* end;
+  errno = 0;
+  out = strtoll(s, &end, 10);
+  if (end == s || !endsClean(end) || errno == ERANGE) {
+    if (p) {
+      p->printf("Entier invalide '%s'\n", s);
+    }
+    return false;
+  }
+  if (out < lo || out > hi) {
+    if (p) {
+      p->printf("Hors limites: %lld [%lld,%lld]\n", out, lo, hi);
+    }
+    return false;
+  }
+  return true;
+}
+
+static bool parseFloat(const char* s, float& out, Print* p) {
+  char* end;
+  out = strtof(s, &end);
+  if (end == s || !endsClean(end)) {
+    if (p) {
+      p->printf("Nombre invalide '%s'\n", s);
+    }
+    return false;
+  }
+  return true;
+}
+
 bool SettingsRegistry::set(const char* key, const char* value) {
   return set(key, value, nullptr);
 }
@@ -208,51 +249,51 @@ bool SettingsRegistry::set(const char* key, const char* value, Print* out) {
       ((char*)e->ptr)[e->maxLen - 1] = '\0';
       break;
     case ST_FLOAT: {
-      float fv = atof(value);
-      if (!validate(e, fv, out)) {
+      float fv;
+      if (!parseFloat(value, fv, out) || !validate(e, fv, out)) {
         return false;
       }
       *(float*)e->ptr = fv;
       break;
     }
     case ST_INT8: {
-      int iv = atoi(value);
-      if (!validate(e, (float)iv, out)) {
+      long long iv;
+      if (!parseInt(value, -128, 127, iv, out) || !validate(e, (float)iv, out)) {
         return false;
       }
       *(int8_t*)e->ptr = (int8_t)iv;
       break;
     }
     case ST_INT16: {
-      int iv = atoi(value);
-      if (!validate(e, (float)iv, out)) {
+      long long iv;
+      if (!parseInt(value, -32768, 32767, iv, out) || !validate(e, (float)iv, out)) {
         return false;
       }
       *(int16_t*)e->ptr = (int16_t)iv;
       break;
     }
     case ST_UINT8: {
-      int iv = atoi(value);
-      if (!validate(e, (float)iv, out)) {
+      long long iv;
+      if (!parseInt(value, 0, 255, iv, out) || !validate(e, (float)iv, out)) {
         return false;
       }
       *(uint8_t*)e->ptr = (uint8_t)iv;
       break;
     }
     case ST_UINT16: {
-      int iv = atoi(value);
-      if (!validate(e, (float)iv, out)) {
+      long long iv;
+      if (!parseInt(value, 0, 65535, iv, out) || !validate(e, (float)iv, out)) {
         return false;
       }
       *(uint16_t*)e->ptr = (uint16_t)iv;
       break;
     }
     case ST_UINT32: {
-      uint32_t uv = (uint32_t)strtoul(value, nullptr, 10);
-      if (!validate(e, (float)uv, out)) {
+      long long uv;
+      if (!parseInt(value, 0, 4294967295LL, uv, out) || !validate(e, (float)uv, out)) {
         return false;
       }
-      *(uint32_t*)e->ptr = uv;
+      *(uint32_t*)e->ptr = (uint32_t)uv;
       break;
     }
     case ST_BOOL:

@@ -2,14 +2,8 @@
 
 ## Chose qu'il faudrait faire
 
-### Pour aue je comprenne
-
-- receiveWh65bFrame comment elle fonctionne avec FreeRTOS ?
-
 ### Dans le code
 
-- Déplacer les fchiers Header dans le dossier include
-- Mettre des stroul etc au lieu de atoi. Idem float et int
 - Factoriser EventLogHistory et TelemetryHistory si possible
 - Pour la commande reboot et dfu, mettre un timer pour que le message soit envoyé s'il vient d'une commande LoRa
 - Meshcore repeater : faire un concat de version.h pour la date et la version. Idem cote commande version de mon code

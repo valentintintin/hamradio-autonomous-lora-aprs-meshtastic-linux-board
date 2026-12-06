@@ -1,4 +1,4 @@
-#include "AprsDispatcher.h"
+#include "aprs/AprsDispatcher.h"
 #include "core/Log.h"
 #include "core/LockGuard.h"
 #include "core/RadioActivityNotify.h"

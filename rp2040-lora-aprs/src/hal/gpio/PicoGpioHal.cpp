@@ -1,4 +1,4 @@
-#include "PicoGpioHal.h"
+#include "hal/gpio/PicoGpioHal.h"
 #include <Arduino.h>
 
 bool PicoGpioHal::begin() {

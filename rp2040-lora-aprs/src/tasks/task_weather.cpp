@@ -1,10 +1,10 @@
-#include "tasks.h"
+#include "tasks/tasks.h"
 #include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
 #include "aprs/AprsDispatcher.h"
 #include "hal/Telemetry.h"
-#include "task_heartbeat.h"
+#include "tasks/task_heartbeat.h"
 #include <FineOffsetWH65B.h>
 #include <string.h>
 

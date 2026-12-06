@@ -1,4 +1,4 @@
-#include "Tca9555GpioHal.h"
+#include "hal/gpio/Tca9555GpioHal.h"
 
 bool Tca9555GpioHal::begin() {
   return _expander->setPinMode(_pin, _asOutput);

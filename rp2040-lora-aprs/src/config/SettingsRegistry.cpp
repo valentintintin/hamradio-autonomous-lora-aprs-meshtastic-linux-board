@@ -1,4 +1,4 @@
-#include "SettingsRegistry.h"
+#include "config/SettingsRegistry.h"
 #include "core/Log.h"
 #include "aprs/SstvTransmitter.h"
 #include <string.h>

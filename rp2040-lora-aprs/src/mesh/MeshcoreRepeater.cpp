@@ -1,4 +1,4 @@
-#include "MeshcoreRepeater.h"
+#include "mesh/MeshcoreRepeater.h"
 #include "cli/CommandHandler.h"
 #include <cstring>
 #include <base64.hpp>

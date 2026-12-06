@@ -1,4 +1,4 @@
-#include "M24M01Hal.h"
+#include "hal/eeprom/M24M01Hal.h"
 #include <Arduino.h>
 #include <M24M01.h>
 

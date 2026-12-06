@@ -1,8 +1,8 @@
-#include "tasks.h"
+#include "tasks/tasks.h"
 #include "core/Log.h"
 #include "config/Settings.h"
 #include "aprs/AprsEngine.h"
-#include "task_heartbeat.h"
+#include "tasks/task_heartbeat.h"
 #include <Timer.h>
 
 extern AprsEngine aprs_engine;

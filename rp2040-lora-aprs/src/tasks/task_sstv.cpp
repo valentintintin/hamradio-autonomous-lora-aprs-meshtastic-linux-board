@@ -1,7 +1,7 @@
 // Émission (1-2 min) découplée dans sa propre tâche pour ne jamais tenir le
 // mutex partagé CommandHandler/AprsEngine pendant tout ce temps.
 
-#include "tasks.h"
+#include "tasks/tasks.h"
 #include "core/Log.h"
 #include "aprs/SstvTransmitter.h"
 

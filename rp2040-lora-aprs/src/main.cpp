@@ -79,7 +79,7 @@ SstvTransmitter sstv_transmitter;
 
 CommandHandler command_handler;
 
-AprsEventHandler aprs_event_handler(aprs_engine, command_handler, telemetry, settings, relays);
+AprsEventHandler aprs_event_handler;
 
 void setup() {
   bootInitCore();

@@ -1,4 +1,4 @@
-#include "tasks.h"
+#include "tasks/tasks.h"
 #include "core/Log.h"
 #include "config/Settings.h"
 #include "hal/relay/Relay.h"
@@ -8,7 +8,7 @@
 #include "hal/chargers/ChargeControllerHal.h"
 #include "hal/relay/RelayHal.h"
 #include "energy/MpptShutdownMonitor.h"
-#include "task_heartbeat.h"
+#include "tasks/task_heartbeat.h"
 #include <Timer.h>
 
 extern TelemetryData telemetry;

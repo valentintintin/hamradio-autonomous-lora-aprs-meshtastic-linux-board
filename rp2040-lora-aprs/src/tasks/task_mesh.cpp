@@ -1,9 +1,9 @@
-#include "tasks.h"
+#include "tasks/tasks.h"
 #include "target.h"
 #include "core/Log.h"
 #include "core/RadioActivityNotify.h"
 #include "mesh/MeshcoreRepeater.h"
-#include "task_heartbeat.h"
+#include "tasks/task_heartbeat.h"
 
 extern MyMesh the_mesh;
 

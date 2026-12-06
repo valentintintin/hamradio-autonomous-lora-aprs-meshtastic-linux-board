@@ -1,5 +1,5 @@
-#include "SstvTransmitter.h"
-#include "AprsDispatcher.h"
+#include "aprs/SstvTransmitter.h"
+#include "aprs/AprsDispatcher.h"
 #include "core/Log.h"
 #include "target.h"
 

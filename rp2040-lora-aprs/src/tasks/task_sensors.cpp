@@ -1,4 +1,4 @@
-#include "tasks.h"
+#include "tasks/tasks.h"
 #include "core/Log.h"
 #include "config/Settings.h"
 #include "hal/Telemetry.h"
@@ -6,7 +6,7 @@
 #include "hal/sensors/Ina3221Hal.h"
 #include "hal/sensors/Bme280Hal.h"
 #include "hal/chargers/ChargeControllerHal.h"
-#include "task_heartbeat.h"
+#include "tasks/task_heartbeat.h"
 #include <Timer.h>
 
 extern TelemetryData telemetry;

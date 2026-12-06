@@ -1,9 +1,9 @@
-#include "tasks.h"
+#include "tasks/tasks.h"
 #include "core/Log.h"
 #include "mesh/MeshcoreRepeater.h"
 #include "cli/CommandHandler.h"
 #include "aprs/SstvTransmitter.h"
-#include "task_heartbeat.h"
+#include "tasks/task_heartbeat.h"
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>

@@ -1,4 +1,4 @@
-#include "GpioHal.h"
+#include "hal/gpio/GpioHal.h"
 #include <Arduino.h>
 
 bool GpioHal::pulse(bool level, uint16_t ms) {

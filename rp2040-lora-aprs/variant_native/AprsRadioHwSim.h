@@ -2,7 +2,7 @@
 
 #include "aprs/I433RadioHw.h"
 
-class AprsRadioHwSim : public IAprsRadioHw {
+class AprsRadioHwSim : public I433RadioHw {
 public:
   bool switchToFskWh65bWeather() override;
   bool switchToLora() override;

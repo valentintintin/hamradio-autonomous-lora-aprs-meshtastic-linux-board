@@ -1,4 +1,4 @@
-#include "CommandHandler.h"
+#include "cli/CommandHandler.h"
 #include "core/Log.h"
 #include "core/Version.h"
 #include "core/LockGuard.h"

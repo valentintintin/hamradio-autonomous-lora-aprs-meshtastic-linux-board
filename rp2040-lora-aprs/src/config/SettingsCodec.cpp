@@ -1,4 +1,4 @@
-#include "SettingsCodec.h"
+#include "config/SettingsCodec.h"
 #include <LittleFS.h>
 
 #define SETTINGS_FILE "/settings.bin"

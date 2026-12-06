@@ -1,10 +1,10 @@
-#include "RelayHal.h"
+#include "hal/relay/RelayHal.h"
 #include "hal/gpio/Tca9555GpioHal.h"
 #include "core/ScratchRegisters.h"
 #include <Arduino.h>
 #include <hardware/structs/watchdog.h>
 
-#include "Relay.h"
+#include "hal/relay/Relay.h"
 
 #define RELAY_PULSE_MS 150
 

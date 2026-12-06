@@ -1,4 +1,4 @@
-#include "AprsDedup.h"
+#include "aprs/AprsDedup.h"
 #include <string.h>
 
 AprsDedup::AprsDedup() {

@@ -62,7 +62,7 @@ public:
     rec.weather_inside.humidity = (uint8_t)t.weather_inside.base.humidity;
     rec.weather_outside.temperature_c10 = (int16_t)(t.weather_outside.base.temperature_c * 10.0f);
     rec.weather_outside.humidity = (uint8_t)t.weather_outside.base.humidity;
-    rec.uptime_s = millis();
+    rec.uptime_s = millis() / 1000;
     return append(rec);
   }
 
@@ -79,13 +79,13 @@ public:
     TelemetryRecord rec{};
     for (uint16_t i = start; i < getCount(); i++) {
       if (readRecord(i, rec)) {
-        out.printf("%lu,%d,%d,%d,%d,%.1f,%d,%.1f,%d\n",
-          rec.timestamp,
+        out.printf("%lu,%d,%d,%d,%d,%.1f,%d,%.1f,%d,%lu\n",
+          (unsigned long)rec.timestamp,
           rec.battery.voltage_mv, rec.battery.current_ma,
           rec.solar.voltage_mv, rec.solar.current_ma,
           rec.weather_inside.temperature_c10 / 10.0f, rec.weather_inside.humidity,
           rec.weather_outside.temperature_c10 / 10.0f, rec.weather_outside.humidity,
-          rec.uptime_s);
+          (unsigned long)rec.uptime_s);
       }
     }
   }

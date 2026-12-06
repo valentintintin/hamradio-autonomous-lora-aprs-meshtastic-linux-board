@@ -1,11 +1,10 @@
 #include "cli/CommandHandler.h"
 #include "core/Log.h"
 #include "core/LockGuard.h"
+#include "core/Reboot.h"
 #include "core/StringPrint.h"
 #include "mesh/MeshcoreRepeater.h"
 #include <target.h>
-#include <FreeRTOS.h>
-#include <task.h>
 #include <RTClib.h>
 #include <cstring>
 #include <cstdio>
@@ -147,13 +146,20 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     return true;
   }
 
-  if (strcmp(cmd, "reboot") == 0) {
-    scheduleReboot(false, out, isLocal);
-    return true;
-  }
-
-  if (strcmp(cmd, "dfu") == 0) {
-    scheduleReboot(true, out, isLocal);
+  if (strcmp(cmd, "reboot") == 0 || strcmp(cmd, "dfu") == 0) {
+    const bool dfu = strcmp(cmd, "dfu") == 0;
+    switch (requestReboot(dfu, isLocal ? REBOOT_DELAY_LOCAL_MS : REBOOT_DELAY_RADIO_MS)) {
+      case RebootResult::Scheduled:
+        out.printf("Redémarrage%s...\n", dfu ? " bootloader USB" : "");
+        break;
+      case RebootResult::AlreadyPending:
+        out.println("Redémarrage déjà prévu");
+        break;
+      case RebootResult::Failed:
+        out.println("Erreur: tâche de redémarrage non créée");
+        break;
+    }
+    out.flush();
     return true;
   }
 
@@ -179,50 +185,6 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
 bool CommandHandler::execute(const char* input, char* outBuf, size_t outLen, bool isLocal) {
   StringPrint sp(outBuf, outLen);
   return execute(input, sp, isLocal);
-}
-
-// Délai avant redémarrage : la réponse n'est mise en file qu'au retour de execute(), puis
-// attend CAD (jusqu'à ~4 s) + temps d'antenne. Redémarrer plus tôt la ferait perdre.
-#define REBOOT_DELAY_LOCAL_MS  100
-#define REBOOT_DELAY_RADIO_MS  10000
-
-struct RebootRequest {
-  bool dfu;
-  uint32_t delay_ms;
-};
-
-static RebootRequest reboot_request; // lue par la tâche après le retour d'execute()
-static bool reboot_pending = false;
-
-static void rebootTask(void* params) {
-  (void)params;
-  auto req = reboot_request;
-  vTaskDelay(pdMS_TO_TICKS(req.delay_ms));
-  if (req.dfu) {
-    rp2040.rebootToBootloader();
-  } else {
-    rp2040.reboot();
-  }
-  // Atteint seulement en natif (le reboot matériel ne revient pas).
-  reboot_pending = false;
-  vTaskDelete(nullptr);
-}
-
-void CommandHandler::scheduleReboot(bool dfu, Print& out, bool isLocal) {
-  if (reboot_pending) {
-    out.println("Redémarrage déjà prévu");
-    return;
-  }
-
-  reboot_request = { dfu, isLocal ? REBOOT_DELAY_LOCAL_MS : REBOOT_DELAY_RADIO_MS };
-  if (xTaskCreate(rebootTask, "reboot", 512, nullptr, 1, nullptr) != pdTRUE) {
-    out.println("Erreur: tâche de redémarrage non créée");
-    return;
-  }
-
-  reboot_pending = true;
-  out.printf("Redémarrage%s...\n", dfu ? " bootloader USB" : "");
-  out.flush();
 }
 
 bool CommandHandler::isPrivilegedCommand(const char* cmd)

@@ -4,7 +4,6 @@
 
 ### Dans le code
 
-- Pour la commande reboot et dfu, mettre un timer pour que le message soit envoyé s'il vient d'une commande LoRa
 - APRS : rajouté le CAD comme dans le Dispatcher Meshcore pour le noise floor ?
 - APRS : gérer un texte de statut ?
 - APRS position : rajouter les propriétés de l'antenne (gain, puissance etc)

@@ -4,6 +4,7 @@
 #include "MyMesh.h"
 #include "aprs/SstvTransmitter.h"
 #include "config/Settings.h"
+#include "core/Version.h"
 
 struct MeshcoreChannelRegion {
     ChannelDetails channel_details{};
@@ -25,8 +26,10 @@ public:
 
     void handleCommand(uint32_t sender_timestamp, char* command, char* reply);
 
-    const char* getFirmwareVer() override { return FIRMWARE_VERSION; }
-    const char* getBuildDate() override { return FIRMWARE_BUILD_DATE; }
+    // Concaténation à la compilation (littéraux) : nôtre puis celui de MeshCore.
+    // Sert aussi à la commande "version" du CommandHandler (une seule source).
+    const char* getFirmwareVer() override { return APP_VERSION " / MC " FIRMWARE_VERSION; }
+    const char* getBuildDate() override { return APP_BUILD_DATE " / MC " FIRMWARE_BUILD_DATE; }
 
     void loadChannelsFromSettings();
 

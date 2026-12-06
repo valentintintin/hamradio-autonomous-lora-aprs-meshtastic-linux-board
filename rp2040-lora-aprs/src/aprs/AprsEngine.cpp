@@ -105,17 +105,18 @@ bool AprsEngine::sendStatusIfChanged(uint32_t max_interval_ms) {
     return false;
   }
 
-  unsigned long now = millis();
+  // Premier envoi : _last_status_text est vide, donc "changed" est vrai.
   bool changed = strcmp(text, _last_status_text) != 0;
-  bool fallback_due = _last_status_sent_ms != 0 && (now - _last_status_sent_ms) >= max_interval_ms;
 
-  if (_last_status_sent_ms != 0 && !changed && !fallback_due) {
+  // Le réglage peut changer à chaud : sans restart, le timer en cours continue.
+  _status_timer.setInterval(max_interval_ms, false);
+  if (!changed && !_status_timer.hasExpired()) {
     return false;
   }
 
   strncpy(_last_status_text, text, sizeof(_last_status_text) - 1);
   _last_status_text[sizeof(_last_status_text) - 1] = '\0';
-  _last_status_sent_ms = now;
+  _status_timer.restart();
 
   return sendStatus(text);
 }

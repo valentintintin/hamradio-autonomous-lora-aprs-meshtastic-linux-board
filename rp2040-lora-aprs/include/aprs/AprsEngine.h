@@ -5,6 +5,7 @@
 #include "AprsDedup.h"
 #include "config/Settings.h"
 #include <Aprs.h>
+#include <Timer.h>
 #include <stdint.h>
 #include <FreeRTOS.h>
 #include <semphr.h>
@@ -59,7 +60,7 @@ private:
   unsigned long _last_general_query_reply_ms = 0;
 
   char _last_status_text[64] = {};
-  unsigned long _last_status_sent_ms = 0;
+  Timer _status_timer; // filet de sécurité : renvoie le statut même inchangé
 
   bool encodeAndSend(size_t size, AprsPriority priority, uint32_t delay_ms = 0);
 

@@ -5,7 +5,6 @@
 #include "SimRadio.h"
 #include "MyBoard.h"
 #include "aprs/I433RadioHw.h"
-#include "aprs/AprsCarrier.h"
 #include "hal/rtc/ExternalRtc.h"
 
 extern SimRadio mesh_radio_driver;
@@ -16,7 +15,6 @@ extern MyBoard board;
 extern SimRadio aprs_radio_driver;
 
 extern I433RadioHw& aprs_radio_hw;
-extern IAprsCarrier& aprs_carrier;
 
 extern IExternalRtc& externalRtc;
 

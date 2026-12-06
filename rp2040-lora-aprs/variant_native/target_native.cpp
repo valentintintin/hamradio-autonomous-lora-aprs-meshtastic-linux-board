@@ -6,7 +6,6 @@
 #include "SimWorld.h"
 #include "core/Log.h"
 #include "AprsRadioHwSim.h"
-#include "AprsCarrierSim.h"
 #include "ExternalRtcSim.h"
 
 MyBoard board;
@@ -15,9 +14,7 @@ SimRadio mesh_radio_driver(SimWorld::instance().mesh_log, SimWorld::instance().m
 SimRadio aprs_radio_driver(SimWorld::instance().aprs_log, SimWorld::instance().aprs_rx_queue, "APRS-RADIO");
 
 static AprsRadioHwSim aprs_radio_hw_sim;
-static AprsCarrierSim aprs_carrier_sim;
 I433RadioHw& aprs_radio_hw = aprs_radio_hw_sim;
-IAprsCarrier& aprs_carrier = aprs_carrier_sim;
 
 static ExternalRtcSim external_rtc_sim;
 IExternalRtc& externalRtc = external_rtc_sim;

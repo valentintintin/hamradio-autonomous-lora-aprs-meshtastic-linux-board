@@ -9,7 +9,6 @@
 #include <helpers/SensorManager.h>
 #include "MyBoard.h"
 #include "aprs/I433RadioHw.h"
-#include "aprs/AprsCarrier.h"
 #include "aprs/NotifyingRadioLibWrapper.h"
 #include "hal/rtc/ExternalRtc.h"
 
@@ -22,7 +21,6 @@ extern CustomSX1262 aprs_radio_hw_sx1262;
 extern AprsRadioWrapper aprs_radio_driver;
 
 extern I433RadioHw& aprs_radio_hw;
-extern IAprsCarrier& aprs_carrier;
 
 extern IExternalRtc& externalRtc;
 

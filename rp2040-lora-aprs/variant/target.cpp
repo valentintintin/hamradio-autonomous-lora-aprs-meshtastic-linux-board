@@ -4,7 +4,6 @@
 #include <helpers/ArduinoHelpers.h>
 #include "InternalRp2040RTCClock.h"
 #include "AprsRadioHwReal.h"
-#include "AprsCarrierReal.h"
 #include "ExternalRtcReal.h"
 #include "hal/i2c/I2CBus.h"
 
@@ -19,9 +18,7 @@ CustomSX1262 aprs_radio_hw_sx1262 = new Module(P_APRS_NSS, P_APRS_DIO_1, P_APRS_
 AprsRadioWrapper aprs_radio_driver(aprs_radio_hw_sx1262, board);
 
 static AprsRadioHwReal aprs_radio_hw_real(aprs_radio_hw_sx1262);
-static AprsCarrierReal aprs_carrier_real(aprs_radio_hw_sx1262);
 I433RadioHw& aprs_radio_hw = aprs_radio_hw_real;
-IAprsCarrier& aprs_carrier = aprs_carrier_real;
 
 // rtc_clock est directement l'horloge interne RP2040, volontairement PAS un
 // AutoDiscoverRTCClock ici : son probe RX8130CE sonde l'adresse I2C 0x32,

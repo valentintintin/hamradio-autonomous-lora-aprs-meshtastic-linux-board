@@ -14,8 +14,18 @@ void MeshcoreRepeater::handleCommand(const uint32_t sender_timestamp, char* comm
     command++;
   }
 
-  if (strcmp(command, "my ") == 0) {
-    command_handler.execute(command + 3, reply, CLI_RADIO_REPLY_MAX_LEN, sender_timestamp == 0);
+  // Même préfixe optionnel "XX|" que MyMesh::handleCommand (CLI des apps companion) :
+  // renvoyé tel quel devant la réponse.
+  const bool prefixed = strlen(command) > 4 && command[2] == '|';
+  char* cmd = prefixed ? command + 3 : command;
+
+  if (strncmp(cmd, "my ", 3) == 0) {
+    if (prefixed) {
+      memcpy(reply, command, 3);
+    }
+    const size_t prefix_len = prefixed ? 3 : 0;
+    command_handler.execute(cmd + 3, reply + prefix_len, CLI_RADIO_REPLY_MAX_LEN - prefix_len,
+                            sender_timestamp == 0);
     return;
   }
 

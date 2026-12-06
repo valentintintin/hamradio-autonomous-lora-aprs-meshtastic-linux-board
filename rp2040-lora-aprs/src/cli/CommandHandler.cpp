@@ -377,7 +377,7 @@ void CommandHandler::cmdStatus(Print& out) {
 }
 
 void CommandHandler::cmdVersion(Print& out) {
-  out.printf("%s %s (%s)\n", the_mesh.getFirmwareVer(), the_mesh.getBuildDate(), board.getManufacturerName());
+  out.printf("%s | %s | %s\n", the_mesh.getFirmwareVer(), the_mesh.getBuildDate(), board.getManufacturerName());
   out.printf("Up %lus Heap %u\n", telemetry.uptime_s, (unsigned)rp2040.getFreeHeap());
 }
 

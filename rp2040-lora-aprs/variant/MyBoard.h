@@ -19,7 +19,7 @@ public:
     return 0;
   }
 
-  const char* getManufacturerName() const override { return "F4HVV soft & F4ISE hard"; }
+  const char* getManufacturerName() const override { return "F4HVV"; }
 
   void reboot() override { rp2040.reboot(); }
 

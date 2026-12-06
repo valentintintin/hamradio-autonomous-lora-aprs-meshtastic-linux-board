@@ -16,6 +16,8 @@
 - APRS dedup : pourquoi has sans destination SSID ?
 - APRS dedup : refaire la fonction remember pour mieux la comprendre
 - APRS carrier : ne pas appeler ca comme ca car ca n'a rien a voir avec l'APRS. Mettr ca dant I433RadioHW ?
+- Mettre à jour Meshcore et regarder les diff sur la partie radio entre la lib et nous (Dipatcher, CAD etc)
+- Review du code touchant à FreeRtos (communication entre tâches, bloquages etc)
 
 ### Pour un déploiement sans encombres
 - Préparer un scénario de test avec le vrai matériel

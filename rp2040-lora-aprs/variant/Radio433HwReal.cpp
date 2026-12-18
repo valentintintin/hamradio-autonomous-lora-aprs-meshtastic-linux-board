@@ -1,4 +1,4 @@
-#include "AprsRadioHwReal.h"
+#include "Radio433HwReal.h"
 #include "config/Settings.h"
 #include "core/Log.h"
 #include <Arduino.h>
@@ -19,6 +19,24 @@ extern Settings settings;
 #define WH65B_SYNC_WORD_0 0xAA
 #define WH65B_SYNC_WORD_1 0x2D
 
+#define SSTV_TAG "SSTV"
+
+namespace {
+
+#define SSTV_MODE_PTR_ENTRY(idx, name, mode, w, h) &mode,
+const SSTVMode_t* const SSTV_MODE_PTRS[SSTV_MODE_COUNT] = {
+  SSTV_MODE_LIST(SSTV_MODE_PTR_ENTRY)
+};
+#undef SSTV_MODE_PTR_ENTRY
+
+void sendCallsignMorse(MorseClient& morse, const char* callsign, uint8_t repeats) {
+  for (uint8_t i = 0; i < repeats; i++) {
+    morse.println(callsign);
+  }
+}
+
+}  // namespace
+
 // RadioLib exige un pointeur de fonction C brut pour setPacketReceivedAction()
 static TaskHandle_t fsk_waiting_task = nullptr;
 static void onFskRxDone() {
@@ -29,7 +47,7 @@ static void onFskRxDone() {
   }
 }
 
-bool AprsRadioHwReal::switchToFskWh65bWeather() {
+bool Radio433HwReal::switchToFskWh65bWeather() {
   _hw.clearPacketReceivedAction();
 
   int16_t state = _hw.beginFSK(
@@ -73,7 +91,7 @@ bool AprsRadioHwReal::switchToFskWh65bWeather() {
   return true;
 }
 
-bool AprsRadioHwReal::switchToLora() {
+bool Radio433HwReal::switchToLora() {
   _hw.clearPacketReceivedAction();
 
   int16_t state = _hw.begin(
@@ -109,7 +127,7 @@ bool AprsRadioHwReal::switchToLora() {
   return true;
 }
 
-bool AprsRadioHwReal::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) {
+bool Radio433HwReal::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) {
   fsk_waiting_task = xTaskGetCurrentTaskHandle();
 
   int16_t state = _hw.startReceive();
@@ -137,7 +155,7 @@ bool AprsRadioHwReal::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, flo
   return true;
 }
 
-bool AprsRadioHwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t powerDbm) {
+bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t powerDbm) {
   _hw.setOutputPower(powerDbm);
   int16_t state = _hw.transmit(data, len);
   if (state != RADIOLIB_ERR_NONE) {
@@ -147,27 +165,7 @@ bool AprsRadioHwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t po
   return true;
 }
 
-// ---- CW + SSTV ----
-
-#define SSTV_TAG "SSTV"
-
-namespace {
-
-#define SSTV_MODE_PTR_ENTRY(idx, name, mode, w, h) &mode,
-const SSTVMode_t* const SSTV_MODE_PTRS[SSTV_MODE_COUNT] = {
-  SSTV_MODE_LIST(SSTV_MODE_PTR_ENTRY)
-};
-#undef SSTV_MODE_PTR_ENTRY
-
-void sendCallsignMorse(MorseClient& morse, const char* callsign, uint8_t repeats) {
-  for (uint8_t i = 0; i < repeats; i++) {
-    morse.println(callsign);
-  }
-}
-
-}  // namespace
-
-void AprsRadioHwReal::transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
+void Radio433HwReal::transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
                                      int8_t powerDbm, uint8_t modeIndex, const char* modeName,
                                      uint16_t width, uint16_t height, File& image) {
   LOG_I(SSTV_TAG, "Début transmission (mode=%s, %dx%d)", modeName, width, height);

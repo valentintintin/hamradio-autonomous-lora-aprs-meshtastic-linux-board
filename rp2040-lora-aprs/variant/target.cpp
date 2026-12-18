@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <helpers/ArduinoHelpers.h>
 #include "InternalRp2040RTCClock.h"
-#include "AprsRadioHwReal.h"
+#include "Radio433HwReal.h"
 #include "ExternalRtcReal.h"
 #include "hal/i2c/I2CBus.h"
 
@@ -14,11 +14,11 @@ MyBoard board;
 static RADIO_CLASS mesh_radio_hw = new Module(P_LORA_NSS, P_LORA_DIO_1, P_LORA_RESET, P_LORA_BUSY, SPI1);
 MeshRadioWrapper mesh_radio_driver(mesh_radio_hw, board);
 
-CustomSX1262 aprs_radio_hw_sx1262 = new Module(P_APRS_NSS, P_APRS_DIO_1, P_APRS_RESET, P_APRS_BUSY, SPI);
-AprsRadioWrapper aprs_radio_driver(aprs_radio_hw_sx1262, board);
+CustomSX1262 radio_433_sx1262 = new Module(P_APRS_NSS, P_APRS_DIO_1, P_APRS_RESET, P_APRS_BUSY, SPI);
+AprsRadioWrapper aprs_radio_driver(radio_433_sx1262, board);
 
-static AprsRadioHwReal aprs_radio_hw_real(aprs_radio_hw_sx1262);
-I433RadioHw& aprs_radio_hw = aprs_radio_hw_real;
+static Radio433HwReal radio_433_hw_real(radio_433_sx1262);
+I433RadioHw& radio_433_hw = radio_433_hw_real;
 
 // rtc_clock est directement l'horloge interne RP2040, volontairement PAS un
 // AutoDiscoverRTCClock ici : son probe RX8130CE sonde l'adresse I2C 0x32,
@@ -55,7 +55,7 @@ bool aprs_radio_init() {
 
   SPI.begin(false);
 
-  int16_t state = aprs_radio_hw_sx1262.begin(
+  int16_t state = radio_433_sx1262.begin(
     APRS_FREQ, APRS_BW, APRS_SF, APRS_CR,
     RADIOLIB_SX126X_SYNC_WORD_PRIVATE,
     APRS_TX_POWER,
@@ -64,7 +64,7 @@ bool aprs_radio_init() {
 
   if (state != RADIOLIB_ERR_NONE) {
     // retry avec le dernier argument (TCXO) à 0 = désactivé
-    state = aprs_radio_hw_sx1262.begin(
+    state = radio_433_sx1262.begin(
       APRS_FREQ, APRS_BW, APRS_SF, APRS_CR,
       RADIOLIB_SX126X_SYNC_WORD_PRIVATE,
       APRS_TX_POWER, 8, 0
@@ -75,11 +75,11 @@ bool aprs_radio_init() {
     return false;
   }
 
-  aprs_radio_hw_sx1262.setCRC(2);
-  aprs_radio_hw_sx1262.setCurrentLimit(APRS_CURRENT_LIMIT);
-  aprs_radio_hw_sx1262.setDio2AsRfSwitch(APRS_DIO2_AS_RF_SWITCH);
-  aprs_radio_hw_sx1262.setRxBoostedGainMode(APRS_RX_BOOSTED_GAIN);
-  aprs_radio_hw_sx1262.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
+  radio_433_sx1262.setCRC(2);
+  radio_433_sx1262.setCurrentLimit(APRS_CURRENT_LIMIT);
+  radio_433_sx1262.setDio2AsRfSwitch(APRS_DIO2_AS_RF_SWITCH);
+  radio_433_sx1262.setRxBoostedGainMode(APRS_RX_BOOSTED_GAIN);
+  radio_433_sx1262.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
 
   return true;
 }

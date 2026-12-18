@@ -252,7 +252,7 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
          strcmp(key, "radio.aprs_engine.power") == 0 || strcmp(key, "radio.aprs_engine.cad") == 0) &&
         modeHasAprs(settings.system.mode)) {
       aprs_dispatcher.pause();
-      bool ok = aprs_radio_hw.switchToLora();
+      bool ok = radio_433_hw.switchToLora();
       aprs_dispatcher.resume();
       if (!ok) {
         out.printf("Radio: échec reconfig\n");

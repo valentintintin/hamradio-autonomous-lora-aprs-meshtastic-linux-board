@@ -17,10 +17,10 @@ extern InternalRp2040RTCClock rtc_clock;
 extern SensorManager sensors;
 extern MyBoard board;
 
-extern CustomSX1262 aprs_radio_hw_sx1262;
+extern CustomSX1262 radio_433_sx1262;
 extern AprsRadioWrapper aprs_radio_driver;
 
-extern I433RadioHw& aprs_radio_hw;
+extern I433RadioHw& radio_433_hw;
 
 extern IExternalRtc& externalRtc;
 

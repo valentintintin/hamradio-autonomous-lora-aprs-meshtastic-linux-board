@@ -302,7 +302,7 @@ bool cmdRx(const char* args, Print& out) {
     xTaskNotifyGive(g_aprs_task_handle);
     out.printf("Trame aprs injectée (%u octets + header LoRa-APRS, rssi=%.0fdBm, snr=%.1fdB)\n", (unsigned)n, rssi, snr);
   } else if (strcmp(which, "fsk") == 0) {
-    float fskRssi = rssiSet ? rssi : -55.0f;  // -55dBm : défaut historique repris d'AprsRadioHwSim.cpp
+    float fskRssi = rssiSet ? rssi : -55.0f;  // -55dBm : défaut historique repris d'Radio433HwSim.cpp
     std::lock_guard<std::mutex> lock(w.mutex);
     w.fsk_rx_queue.push_back({std::move(pkt), fskRssi, snr});
     out.printf("Trame WH65B (fsk) injectée (%u octets, rssi=%.0fdBm) — consommée au prochain cycle météo (taskWeather)\n", (unsigned)n, fskRssi);

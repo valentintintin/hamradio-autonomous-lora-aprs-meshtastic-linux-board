@@ -22,7 +22,7 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
   uint8_t buffer[WH65B_PAYLOAD_LEN] = {0};
   float rssi = 0;
 
-  if (!aprs_radio_hw.receiveWh65bFrame(settings.weather.wh65b_rx_timeout_ms, buffer, &rssi)) {
+  if (!radio_433_hw.receiveWh65bFrame(settings.weather.wh65b_rx_timeout_ms, buffer, &rssi)) {
     LOG_W(TAG, "Timeout %lums, aucun paquet WH65B", settings.weather.wh65b_rx_timeout_ms);
     return false;
   }
@@ -69,14 +69,14 @@ void taskWeather(void* params) {
       LOG_T(TAG, "Début cycle FSK");
 
       aprs_dispatcher.pause();
-      bool ok = aprs_radio_hw.switchToFskWh65bWeather();
+      bool ok = radio_433_hw.switchToFskWh65bWeather();
       if (ok) {
         uint8_t raw[WH65B_PAYLOAD_LEN];
         if (listenAndDecode(raw) && settings.weather.resend_enabled) {
           // Relais RF protocole brut (pas une conversion APRS) : le délai
           // laisse le temps à la station d'origine de finir son propre TX.
           vTaskDelay(pdMS_TO_TICKS(settings.weather.resend_delay_ms));
-          if (aprs_radio_hw.relayWh65bFrame(raw, WH65B_PAYLOAD_LEN, settings.weather.resend_power_dbm)) {
+          if (radio_433_hw.relayWh65bFrame(raw, WH65B_PAYLOAD_LEN, settings.weather.resend_power_dbm)) {
             LOG_D(TAG, "Trame WH65B relayée (%d dBm)", settings.weather.resend_power_dbm);
           } else {
             LOG_E(TAG, "Relais FSK échoué");
@@ -85,7 +85,7 @@ void taskWeather(void* params) {
       }
       // Repart des settings radio.aprs.* : restaure automatiquement la
       // puissance normale après le resend_power_dbm ci-dessus.
-      aprs_radio_hw.switchToLora();
+      radio_433_hw.switchToLora();
       aprs_dispatcher.resume();
 
       LOG_T(TAG, "Fin cycle, retour APRS");

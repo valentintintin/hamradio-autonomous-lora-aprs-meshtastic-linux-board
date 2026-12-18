@@ -1,12 +1,9 @@
 #pragma once
 
 #include "aprs/I433RadioHw.h"
-#include <helpers/radiolib/CustomSX1262Wrapper.h>
 
-class AprsRadioHwReal : public I433RadioHw {
+class Radio433HwSim : public I433RadioHw {
 public:
-  explicit AprsRadioHwReal(CustomSX1262& hw) : _hw(hw) {}
-
   bool switchToFskWh65bWeather() override;
   bool switchToLora() override;
   bool receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) override;
@@ -14,8 +11,5 @@ public:
   void transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
                       int8_t powerDbm, uint8_t modeIndex, const char* modeName,
                       uint16_t width, uint16_t height, File& image) override;
-  void standby() override { _hw.standby(); }
-
-private:
-  CustomSX1262& _hw;
+  void standby() override {}
 };

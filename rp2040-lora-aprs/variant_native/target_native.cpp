@@ -5,7 +5,7 @@
 #include "InternalRp2040RTCClock.h"
 #include "SimWorld.h"
 #include "core/Log.h"
-#include "AprsRadioHwSim.h"
+#include "Radio433HwSim.h"
 #include "ExternalRtcSim.h"
 
 MyBoard board;
@@ -13,8 +13,8 @@ MyBoard board;
 SimRadio mesh_radio_driver(SimWorld::instance().mesh_log, SimWorld::instance().mesh_rx_queue, "MESH-RADIO");
 SimRadio aprs_radio_driver(SimWorld::instance().aprs_log, SimWorld::instance().aprs_rx_queue, "APRS-RADIO");
 
-static AprsRadioHwSim aprs_radio_hw_sim;
-I433RadioHw& aprs_radio_hw = aprs_radio_hw_sim;
+static Radio433HwSim radio_433_hw_sim;
+I433RadioHw& radio_433_hw = radio_433_hw_sim;
 
 static ExternalRtcSim external_rtc_sim;
 IExternalRtc& externalRtc = external_rtc_sim;

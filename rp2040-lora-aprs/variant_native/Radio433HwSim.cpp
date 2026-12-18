@@ -1,4 +1,4 @@
-#include "AprsRadioHwSim.h"
+#include "Radio433HwSim.h"
 #include "SimWorld.h"
 #include <FineOffsetWH65B.h>
 #include "core/Log.h"
@@ -8,19 +8,20 @@
 #include <vector>
 
 #define TAG "APRS-RADIO"
+#define SSTV_TAG "SSTV"
 
-bool AprsRadioHwSim::switchToFskWh65bWeather() {
+bool Radio433HwSim::switchToFskWh65bWeather() {
   SimWorld::instance().fsk_mode = true;
   LOG_D(TAG, "FSK simulé : injectez une trame WH65B via 'sim rx fsk <hex>' ou le dashboard web");
   return true;
 }
 
-bool AprsRadioHwSim::switchToLora() {
+bool Radio433HwSim::switchToLora() {
   SimWorld::instance().fsk_mode = false;
   return true;
 }
 
-bool AprsRadioHwSim::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) {
+bool Radio433HwSim::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) {
   auto& w = SimWorld::instance();
   unsigned long start = millis();
 
@@ -64,14 +65,12 @@ bool AprsRadioHwSim::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, floa
   }
 }
 
-bool AprsRadioHwSim::relayWh65bFrame(const uint8_t* data, size_t len, int8_t /*powerDbm*/) {
+bool Radio433HwSim::relayWh65bFrame(const uint8_t* data, size_t len, int8_t /*powerDbm*/) {
   SimWorld::instance().logTx(SimWorld::instance().fsk_log, data, (int)len);
   return true;
 }
 
-#define SSTV_TAG "SSTV"
-
-void AprsRadioHwSim::transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
+void Radio433HwSim::transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
                                     int8_t powerDbm, uint8_t modeIndex, const char* modeName,
                                     uint16_t width, uint16_t height, File& image) {
   (void)modeIndex;

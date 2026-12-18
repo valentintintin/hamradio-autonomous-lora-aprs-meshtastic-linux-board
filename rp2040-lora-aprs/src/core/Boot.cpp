@@ -223,7 +223,7 @@ void bootInitMeshAndAprs() {
 
   if (modeHasAprs(mode)) {
     // Re-init radio depuis les settings réels : bootInitRadios() l'a démarrée avec les defines de compile-time.
-    aprs_radio_hw.switchToLora();
+    radio_433_hw.switchToLora();
 
     aprs_dispatcher.begin();
     aprs_dispatcher.setRxCallback(&aprs_engine);

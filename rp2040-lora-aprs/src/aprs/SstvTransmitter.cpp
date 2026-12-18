@@ -131,7 +131,7 @@ void SstvTransmitter::transmit() {
 
   File img = LittleFS.open(SSTV_IMAGE_PATH, "r");
   if (img) {
-    aprs_radio_hw.transmitCwSstv(settings.aprs.callsign, settings.cw_sstv.cw_repeats,
+    radio_433_hw.transmitCwSstv(settings.aprs.callsign, settings.cw_sstv.cw_repeats,
       settings.cw_sstv.cw_wpm, settings.cw_sstv.freq_mhz, settings.cw_sstv.power_dbm,
       currentModeIndex(), info.name, info.width, info.height, img);
     img.close();

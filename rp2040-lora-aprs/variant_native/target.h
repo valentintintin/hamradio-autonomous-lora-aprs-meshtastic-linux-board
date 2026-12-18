@@ -14,7 +14,7 @@ extern MyBoard board;
 
 extern SimRadio aprs_radio_driver;
 
-extern I433RadioHw& aprs_radio_hw;
+extern I433RadioHw& radio_433_hw;
 
 extern IExternalRtc& externalRtc;
 

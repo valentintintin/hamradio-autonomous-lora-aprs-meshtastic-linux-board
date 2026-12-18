@@ -21,22 +21,6 @@ extern Settings settings;
 
 #define SSTV_TAG "SSTV"
 
-namespace {
-
-#define SSTV_MODE_PTR_ENTRY(idx, name, mode, w, h) &mode,
-const SSTVMode_t* const SSTV_MODE_PTRS[SSTV_MODE_COUNT] = {
-  SSTV_MODE_LIST(SSTV_MODE_PTR_ENTRY)
-};
-#undef SSTV_MODE_PTR_ENTRY
-
-void sendCallsignMorse(MorseClient& morse, const char* callsign, uint8_t repeats) {
-  for (uint8_t i = 0; i < repeats; i++) {
-    morse.println(callsign);
-  }
-}
-
-}  // namespace
-
 // RadioLib exige un pointeur de fonction C brut pour setPacketReceivedAction()
 static TaskHandle_t fsk_waiting_task = nullptr;
 static void onFskRxDone() {
@@ -165,9 +149,21 @@ bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t pow
   return true;
 }
 
+void Radio433HwReal::sendCallsignMorse(MorseClient& morse, const char* callsign, uint8_t repeats) {
+  for (uint8_t i = 0; i < repeats; i++) {
+    morse.println(callsign);
+  }
+}
+
 void Radio433HwReal::transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
                                      int8_t powerDbm, uint8_t modeIndex, const char* modeName,
                                      uint16_t width, uint16_t height, File& image) {
+  #define SSTV_MODE_PTR_ENTRY(idx, name, mode, w, h) &mode,
+  static const SSTVMode_t* const SSTV_MODE_PTRS[SSTV_MODE_COUNT] = {
+    SSTV_MODE_LIST(SSTV_MODE_PTR_ENTRY)
+  };
+  #undef SSTV_MODE_PTR_ENTRY
+
   LOG_I(SSTV_TAG, "Début transmission (mode=%s, %dx%d)", modeName, width, height);
 
   // switchToFsk() est réutilisée ici car RadioLib SX126x::directMode() refuse

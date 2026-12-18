@@ -3,6 +3,8 @@
 #include "aprs/I433RadioHw.h"
 #include <helpers/radiolib/CustomSX1262Wrapper.h>
 
+class MorseClient;
+
 class Radio433HwReal : public I433RadioHw {
 public:
   explicit Radio433HwReal(CustomSX1262& hw) : _hw(hw) {}
@@ -18,4 +20,6 @@ public:
 
 private:
   CustomSX1262& _hw;
+
+  void sendCallsignMorse(MorseClient& morse, const char* callsign, uint8_t repeats);
 };

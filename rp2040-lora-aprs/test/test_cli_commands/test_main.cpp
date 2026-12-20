@@ -559,6 +559,17 @@ static void test_relay_on_off_auto() {
   TEST_ASSERT_EQUAL_INT32(2, r.data0);
 }
 
+static void test_relay_manual_timeout_zero_means_no_expiry() {
+  initHistories();
+  initRelays();
+  settings.energy.relay_manual_timeout_ms = 0;
+  run("relay 1 off");
+  TEST_ASSERT_TRUE(relays[0].isManualOverride());
+  settings.energy.relay_manual_timeout_ms = 60000;
+  run("relay 2 off");
+  TEST_ASSERT_TRUE(relays[1].isManualOverride());
+}
+
 static void test_relay_bounds_1_and_4() {
   initHistories();
   initRelays();
@@ -658,6 +669,7 @@ int main() {
   RUN_TEST(test_relay_usage_errors);
   RUN_TEST(test_relay_usage_message_ends_with_newline);
   RUN_TEST(test_relay_on_off_auto);
+  RUN_TEST(test_relay_manual_timeout_zero_means_no_expiry);
   RUN_TEST(test_relay_bounds_1_and_4);
   RUN_TEST(test_relay_expander_failure_reports_error_and_logs_nothing);
   RUN_TEST(test_relay_auto_with_expander_failure);

@@ -270,7 +270,10 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
 
   if (strcmp(verb, "on") == 0 || strcmp(verb, "off") == 0) {
     bool on = strcmp(verb, "on") == 0;
-    if (!relay_hal.setState(idx, on, settings.energy.relay_manual_timeout_ms)) {
+    // timeout 0 = override sans expiration (0 côté HAL signifierait « pas d'override »)
+    const uint32_t timeout_ms = settings.energy.relay_manual_timeout_ms
+                                  ? settings.energy.relay_manual_timeout_ms : RELAY_OVERRIDE_FOREVER;
+    if (!relay_hal.setState(idx, on, timeout_ms)) {
       out.printf("Relais: échec de l'impulsion (TCA9555 absent ou en erreur)\n");
       return;
     }

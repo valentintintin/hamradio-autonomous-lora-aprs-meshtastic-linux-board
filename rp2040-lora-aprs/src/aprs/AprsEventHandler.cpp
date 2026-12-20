@@ -2,6 +2,7 @@
 #include "core/Log.h"
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
 #include "hal/relay/RelayHal.h"
 #include "hal/chargers/ChargeControllerHal.h"
@@ -85,7 +86,7 @@ void AprsEventHandler::fillWeatherData(aprs::Weather& weather) {
   weather.humidity = (uint8_t)telemetry.weather_inside.base.humidity;
 
   weather.usePressure = true;
-  weather.pressure = (uint16_t)(telemetry.weather_inside.pressure_hpa * 10.0);
+  weather.pressure = (uint16_t)lroundf(telemetry.weather_inside.pressure_hpa);  // hPa entiers : la lib code x10 elle-même
 
   if (telemetry.weather_outside.is_valid) {
     weather.temperatureFahrenheit = (int16_t)(telemetry.weather_outside.base.temperature_c * 9.0 / 5.0 + 32.0);

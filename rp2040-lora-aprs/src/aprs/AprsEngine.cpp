@@ -1,10 +1,15 @@
 #include "aprs/AprsEngine.h"
 #include "core/Log.h"
 #include "core/LockGuard.h"
+#include <target.h>
+#include <time.h>
 #include <string.h>
 #include <stdio.h>
 
 #define TAG "APRS-ENG"
+
+// __DATE__ = "Mmm dd yyyy" : l'année est aux indices 7..10.
+#define BUILD_YEAR ((__DATE__[7] - '0') * 1000 + (__DATE__[8] - '0') * 100 + (__DATE__[9] - '0') * 10 + (__DATE__[10] - '0'))
 
 extern AprsDispatcher aprs_dispatcher;
 extern Settings settings;
@@ -57,20 +62,29 @@ bool AprsEngine::sendPosition(const char* comment) {
 bool AprsEngine::sendWeather() {
   RecursiveLockGuard lock(_mutex);
 
-  aprs::Position position;
-  position.latitude = settings.aprs.latitude;
-  position.longitude = settings.aprs.longitude;
-  position.overlay = settings.aprs.symbolTable;
-
   aprs::Weather weather;
   if (_event_cb) {
     _event_cb->fillWeatherData(weather);
   }
 
+  // Rapport sans position ni symbole : n'écrase pas l'icône de la trame position.
+  // RTC pas réglée (année < année de compilation) : on omet l'horodatage plutôt que d'envoyer une fausse date.
+  aprs::Timestamp ts;
+  const aprs::Timestamp* ts_ptr = nullptr;
+  time_t now = (time_t)rtc_clock.getCurrentTime();
+  struct tm utc;
+  gmtime_r(&now, &utc);
+  if (utc.tm_year + 1900 >= BUILD_YEAR) {
+    ts.month = utc.tm_mon + 1;
+    ts.day = utc.tm_mday;
+    ts.hour = utc.tm_hour;
+    ts.minute = utc.tm_min;
+    ts_ptr = &ts;
+  }
+
   size_t written = 0;
-  aprs::Result r = aprs::encodePosition(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
-                                        position, &weather, nullptr, nullptr,
-                                        _text_buf, sizeof(_text_buf), &written);
+  aprs::Result r = aprs::encodeWeather(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
+                                       weather, ts_ptr, _text_buf, sizeof(_text_buf), &written);
   if (r != aprs::Result::Ok) {
     return false;
   }

@@ -1,0 +1,657 @@
+#include <unity.h>
+#include "cli/CommandHandler.h"
+#include "config/SettingsManager.h"
+#include "config/SettingsRegistry.h"
+#include "core/StringPrint.h"
+#include "core/Log.h"
+#include "hal/eeprom/TelemetryHistory.h"
+#include "hal/eeprom/EventLogHistory.h"
+#include "hal/relay/RelayHal.h"
+#include "hal/i2c/I2CBus.h"
+#include "hal/chargers/MpptChargerHal.h"
+#include "SimWorld.h"
+#include <cstdlib>
+#include <string>
+#include <sys/stat.h>
+
+// Globaux définis dans src/main.cpp
+extern Settings settings;
+extern SettingsRegistry settings_registry;
+extern SettingsManager settings_manager;
+extern TelemetryHistory telemetry_history;
+extern EventLogHistory event_log_history;
+extern M24M01Hal eeprom;
+extern RelayHal relay_hal;
+extern Tca9555Hal relay_expander;
+extern I2CBus i2c_bus;
+extern MpptChargerHal mppt;
+
+static const char* kDir = "/tmp/claude-1000/s/938313681130/scratchpad/simdata_cli";
+static CommandHandler cli;
+
+struct Capture : Print {
+  std::string data;
+  size_t write(uint8_t c) override { data.push_back((char)c); return 1; }
+  bool has(const char* s) const { return data.find(s) != std::string::npos; }
+};
+
+static bool exists(const char* rel) { struct stat st; return stat((std::string(kDir) + rel).c_str(), &st) == 0; }
+
+void setUp() {
+  std::string cmd = std::string("rm -rf ") + kDir;
+  TEST_ASSERT_EQUAL(0, system(cmd.c_str()));
+  setenv("SIM_DATA_DIR", kDir, 1);
+  getDefaultSettings(settings);
+  settings_registry.init(settings);
+  g_log_level = LOG_INFO;
+  auto& w = SimWorld::instance();
+  w.tca9555_present = true;
+  w.mppt_present = true;
+  i2c_bus.begin();  // crée le mutex du bus
+  eeprom.begin();   // recrée les dossiers EEPROM du simulateur effacés ci-dessus
+}
+void tearDown() {}
+
+// Exécute et renvoie la réponse ; `ret` reçoit la valeur de retour.
+static std::string run(const char* in, bool local = true, bool* ret = nullptr) {
+  Capture c;
+  bool r = cli.execute(in, c, local);
+  if (ret) *ret = r;
+  return c.data;
+}
+static bool handled(const char* in, bool local = true) {
+  bool r;
+  run(in, local, &r);
+  return r;
+}
+
+static void initHistories() {
+  TEST_ASSERT_TRUE(eeprom.begin());
+  TEST_ASSERT_TRUE(telemetry_history.begin());
+  TEST_ASSERT_TRUE(event_log_history.begin());
+  telemetry_history.clear();
+  event_log_history.clear();
+  telemetry_history.setEnabled(true);
+  event_log_history.setEnabled(true);
+}
+
+static void addTelemetry(float mv) {
+  TelemetryData t{};
+  t.battery_mppt = {mv, -100.0f};
+  t.solar_mppt = {18000.0f, 300.0f};
+  t.weather_inside.base = {20.0f, 40.0f};
+  t.weather_outside.base = {5.0f, 70.0f};
+  TEST_ASSERT_TRUE(telemetry_history.record(t));
+}
+
+// ---------- dispatch général ----------
+
+static void test_unknown_commands_not_handled() {
+  TEST_ASSERT_FALSE(handled(""));
+  TEST_ASSERT_FALSE(handled("   "));
+  TEST_ASSERT_FALSE(handled("foo"));
+  TEST_ASSERT_FALSE(handled("GET aprs.callsign"));  // sensible à la casse
+  TEST_ASSERT_FALSE(handled("get"));                // sans espace ni clé
+  TEST_ASSERT_FALSE(handled("set"));
+  TEST_ASSERT_FALSE(handled("liste"));
+  TEST_ASSERT_FALSE(handled("list now"));
+  TEST_ASSERT_FALSE(handled("save now"));
+  TEST_ASSERT_FALSE(handled("reboot now"));
+  TEST_ASSERT_FALSE(handled("relay"));
+  TEST_ASSERT_FALSE(handled("clockdate"));
+  // pas d'effet de bord sur un mauvais appel
+  TEST_ASSERT_EQUAL_STRING("F4HVV-15", settings.aprs.callsign);
+}
+
+static void test_leading_spaces_are_ignored() {
+  TEST_ASSERT_TRUE(handled("   get aprs.callsign"));
+  TEST_ASSERT_EQUAL_STRING("aprs.callsign = F4HVV-15\n", run("   get aprs.callsign").c_str());
+}
+
+// Une commande "history" collée à d'autres lettres ne doit pas être prise pour "history".
+static void test_prefix_commands_do_not_match_longer_words() {
+  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp:~125/~132 strncmp(cmd,\"history\",7)/\"eventlog\" sans contrôle de fin de mot : 'historyfoo' ou 'eventlogxyz' sont exécutées comme 'history'/'eventlog' (retour true) au lieu d'être inconnues");
+  TEST_ASSERT_FALSE(handled("historyfoo"));
+  TEST_ASSERT_FALSE(handled("eventlogxyz"));
+}
+
+static void test_input_longer_than_buffer_is_truncated_safely() {
+  std::string long_cmd = "set aprs.comment ";
+  long_cmd.append(500, 'A');
+  bool ret;
+  std::string out = run(long_cmd.c_str(), true, &ret);
+  TEST_ASSERT_TRUE(ret);
+  TEST_ASSERT_EQUAL(31, strlen(settings.aprs.comment));  // 32 octets - NUL, pas de débordement
+  TEST_ASSERT_EQUAL_STRING("APRS", settings.aprs.destination);
+}
+
+static void test_char_buffer_overload_and_truncation() {
+  char buf[200];
+  TEST_ASSERT_TRUE(cli.execute("get aprs.callsign", buf, sizeof(buf)));
+  TEST_ASSERT_EQUAL_STRING("aprs.callsign = F4HVV-15\n", buf);
+
+  char small[12];
+  memset(small, 'X', sizeof(small));
+  TEST_ASSERT_TRUE(cli.execute("list", small, sizeof(small), true));
+  TEST_ASSERT_EQUAL(11, strlen(small));  // tronqué, terminé, sans débordement
+  char tight[16];
+  memset(tight, 0x7E, sizeof(tight));
+  TEST_ASSERT_TRUE(cli.execute("get aprs.callsign", tight, 8));
+  TEST_ASSERT_EQUAL_STRING("aprs.ca", tight);
+  TEST_ASSERT_EQUAL_HEX8(0x7E, tight[8]);
+}
+
+// ---------- get ----------
+
+static void test_get() {
+  TEST_ASSERT_EQUAL_STRING("radio.aprs.sf = 12\n", run("get radio.aprs.sf").c_str());
+  TEST_ASSERT_EQUAL_STRING("system.watchdog = true\n", run("get system.watchdog").c_str());
+  TEST_ASSERT_EQUAL_STRING("system.log_level = info\n", run("get system.log_level").c_str());
+  TEST_ASSERT_EQUAL_STRING("radio.aprs.freq = 433.7750\n", run("get radio.aprs.freq").c_str());
+  TEST_ASSERT_EQUAL_STRING("Inconnue: nope\n", run("get nope").c_str());
+  TEST_ASSERT_TRUE(handled("get nope"));  // commande reconnue même si la clé est inconnue
+  TEST_ASSERT_EQUAL_STRING("Inconnue: \n", run("get ").c_str());
+}
+
+// ---------- set ----------
+
+static void test_set_valid_replies_and_changes() {
+  TEST_ASSERT_EQUAL_STRING("radio.aprs.sf=9 (non sauvé)\n", run("set radio.aprs.sf 9", true).c_str());
+  TEST_ASSERT_EQUAL_UINT8(9, settings.radio.aprs_sf);
+  TEST_ASSERT_EQUAL_STRING("aprs.digipeat=false (non sauvé)\n", run("set aprs.digipeat off").c_str());
+  TEST_ASSERT_FALSE(settings.aprs.digipeaterEnabled);
+}
+
+static void test_set_spacing_and_values_with_spaces() {
+  TEST_ASSERT_TRUE(handled("set    aprs.comment    Col du Test  v2"));
+  TEST_ASSERT_EQUAL_STRING("Col du Test  v2", settings.aprs.comment);  // espaces internes conservés
+  run("set aprs.callsign F1ABC-7");
+  TEST_ASSERT_EQUAL_STRING("F1ABC-7", settings.aprs.callsign);
+}
+
+static void test_set_missing_value_usage() {
+  TEST_ASSERT_EQUAL_STRING("Usage: set <key> <value>\n", run("set radio.aprs.sf").c_str());
+  TEST_ASSERT_TRUE(handled("set radio.aprs.sf"));
+  TEST_ASSERT_EQUAL_UINT8(12, settings.radio.aprs_sf);
+  TEST_ASSERT_EQUAL_STRING("Usage: set <key> <value>\n", run("set ").c_str());
+}
+
+static void test_set_unknown_key() {
+  std::string out = run("set nope 5");
+  TEST_ASSERT_EQUAL_STRING("Inconnue: nope\n", out.c_str());
+}
+
+static void test_set_invalid_value_reports_reason_and_keeps_value() {
+  std::string out = run("set radio.aprs.sf 99");
+  TEST_ASSERT_TRUE(out.find("Hors limites") != std::string::npos);
+  TEST_ASSERT_TRUE(out.find("Inconnue") == std::string::npos);
+  TEST_ASSERT_TRUE(out.find("non sauvé") == std::string::npos);
+  TEST_ASSERT_EQUAL_UINT8(12, settings.radio.aprs_sf);
+
+  out = run("set radio.aprs.sf abc");
+  TEST_ASSERT_TRUE(out.find("Entier invalide") != std::string::npos);
+  out = run("set aprs.digipeat maybe");
+  TEST_ASSERT_TRUE(out.find("Booléen invalide") != std::string::npos);
+  TEST_ASSERT_TRUE(settings.aprs.digipeaterEnabled);
+  out = run("set system.log_level loud");
+  TEST_ASSERT_TRUE(out.find("choix") != std::string::npos);
+  TEST_ASSERT_EQUAL(LOG_INFO, g_log_level);
+}
+
+static void test_set_log_level_applies_immediately() {
+  std::string out = run("set system.log_level debug");
+  TEST_ASSERT_TRUE(out.find("Log: debug") != std::string::npos);
+  TEST_ASSERT_EQUAL(LOG_DEBUG, g_log_level);
+  TEST_ASSERT_EQUAL_UINT8(LOG_DEBUG, settings.system.log_level);
+  run("set system.log_level none");
+  TEST_ASSERT_EQUAL(LOG_NONE, g_log_level);
+}
+
+static void test_set_mode_requires_reboot_message() {
+  std::string out = run("set system.mode 1");
+  TEST_ASSERT_TRUE(out.find("Mode: meshcore (reboot requis)") != std::string::npos);
+  TEST_ASSERT_EQUAL_UINT8(MODE_MESHCORE_ONLY, settings.system.mode);
+  out = run("set system.mode 9");
+  TEST_ASSERT_TRUE(out.find("reboot requis") == std::string::npos);
+  TEST_ASSERT_EQUAL_UINT8(MODE_MESHCORE_ONLY, settings.system.mode);
+}
+
+static void test_set_history_enable_flags_propagate() {
+  initHistories();
+  run("set system.telemetry_log.enabled false");
+  TEST_ASSERT_FALSE(telemetry_history.isEnabled());
+  TEST_ASSERT_TRUE(event_log_history.isEnabled());
+  run("set system.event_log.enabled off");
+  TEST_ASSERT_FALSE(event_log_history.isEnabled());
+  run("set system.telemetry_log.enabled true");
+  run("set system.event_log.enabled 1");
+  TEST_ASSERT_TRUE(telemetry_history.isEnabled());
+  TEST_ASSERT_TRUE(event_log_history.isEnabled());
+  // valeur invalide : l'état de l'historique ne bouge pas
+  run("set system.telemetry_log.enabled nope");
+  TEST_ASSERT_TRUE(telemetry_history.isEnabled());
+}
+
+// Seul test qui initialise `mppt` (global, sans reset possible) : avant begin(), l'écriture échoue.
+static void test_set_mppt_thresholds() {
+  std::string out = run("set energy.mppt_pwr_on_mv 12600");
+  TEST_ASSERT_EQUAL_UINT16(12600, settings.energy.mppt_pwr_on_mv);  // gardé en config même si la puce est absente
+  TEST_ASSERT_TRUE(out.find("MPPT: non détecté/échec") != std::string::npos);
+
+  // valeur refusée : on ne touche pas à la puce, donc pas de message MPPT
+  out = run("set energy.mppt_pwr_on_mv 99999");
+  TEST_ASSERT_TRUE(out.find("MPPT:") == std::string::npos);
+  TEST_ASSERT_TRUE(out.find("Hors limites") != std::string::npos);
+  TEST_ASSERT_EQUAL_UINT16(12600, settings.energy.mppt_pwr_on_mv);
+
+  i2c_bus.begin();
+  TEST_ASSERT_TRUE(mppt.begin());
+  out = run("set energy.mppt_pwr_off_mv 11800");
+  TEST_ASSERT_EQUAL_UINT16(11800, settings.energy.mppt_pwr_off_mv);
+  TEST_ASSERT_TRUE(out.find("MPPT:") == std::string::npos);
+  uint16_t mv = 0;
+  TEST_ASSERT_TRUE(mppt.getPowerOffThreshold(mv));
+  TEST_ASSERT_EQUAL_UINT16(11800, mv);  // la valeur est bien poussée à la puce
+}
+
+// Hors modes APRS/MeshCore, aucun rechargement radio ne doit être tenté.
+static void test_set_radio_and_mesh_keys_in_telemetry_mode() {
+  run("set system.mode 4");
+  std::string out = run("set radio.aprs.sf 8");
+  TEST_ASSERT_EQUAL_STRING("radio.aprs.sf=8 (non sauvé)\n", out.c_str());
+  out = run("set mesh.channel.1.name Secours");
+  TEST_ASSERT_EQUAL_STRING("mesh.channel.1.name=Secours (non sauvé)\n", out.c_str());
+  TEST_ASSERT_EQUAL_STRING("Secours", settings.mesh_channels[1].name);
+}
+
+static void test_set_radio_key_in_aprs_mode_reconfigures() {
+  run("set system.mode 0");
+  std::string out = run("set radio.aprs.freq 433.9");
+  TEST_ASSERT_TRUE(out.find("radio.aprs.freq=433.9000 (non sauvé)") != std::string::npos);
+  TEST_ASSERT_EQUAL_FLOAT(433.9f, settings.radio.aprs_freq);
+  TEST_ASSERT_TRUE(out.find("échec") == std::string::npos);
+  TEST_ASSERT_TRUE(out.find("occupée") == std::string::npos);
+}
+
+// ---------- list / save / defaults ----------
+
+static void test_list_local_vs_remote() {
+  std::string local = run("list", true);
+  std::string remote = run("list", false);
+  TEST_ASSERT_TRUE(local.find("--- Configuration ---") != std::string::npos);
+  TEST_ASSERT_TRUE(remote.find("--- Configuration ---") == std::string::npos);
+  TEST_ASSERT_TRUE(local.find("aprs.callsign") != std::string::npos);
+  TEST_ASSERT_TRUE(local.find("relay.4.boot_on") != std::string::npos);
+  TEST_ASSERT_TRUE(local.size() > remote.size());
+}
+
+static void test_save_persists_and_reports() {
+  run("set radio.aprs.sf 7");
+  TEST_ASSERT_EQUAL_STRING("Sauvegardé\n", run("save").c_str());
+  TEST_ASSERT_TRUE(exists("/littlefs/settings.json"));
+  Settings loaded{};
+  SettingsManager m(&eeprom);
+  m.load(loaded);
+  TEST_ASSERT_EQUAL_UINT8(7, loaded.radio.aprs_sf);
+}
+
+static void test_save_reports_error_when_storage_fails() {
+  // dossier de données remplacé par un fichier : LittleFS ne peut plus rien écrire
+  std::string cmd = std::string("rm -rf ") + kDir + " && touch " + kDir;
+  TEST_ASSERT_EQUAL(0, system(cmd.c_str()));
+  TEST_ASSERT_EQUAL_STRING("Erreur save\n", run("save").c_str());
+  cmd = std::string("rm -f ") + kDir;
+  TEST_ASSERT_EQUAL(0, system(cmd.c_str()));
+}
+
+static void test_defaults_resets_and_repoints_registry() {
+  run("set radio.aprs.sf 7");
+  run("set aprs.callsign F1ABC");
+  TEST_ASSERT_EQUAL_STRING("Défauts chargés (non sauvé)\n", run("defaults").c_str());
+  TEST_ASSERT_EQUAL_UINT8(12, settings.radio.aprs_sf);
+  TEST_ASSERT_EQUAL_STRING("F4HVV-15", settings.aprs.callsign);
+  // le registre vise toujours la struct globale
+  run("set radio.aprs.sf 6");
+  TEST_ASSERT_EQUAL_UINT8(6, settings.radio.aprs_sf);
+  // et "defaults" ne sauvegarde pas
+  TEST_ASSERT_FALSE(exists("/littlefs/settings.json"));
+}
+
+// ---------- infos ----------
+
+static void test_info_commands() {
+  std::string o = run("uptime");
+  TEST_ASSERT_EQUAL_INT(0, strncmp(o.c_str(), "Uptime: ", 8));
+  TEST_ASSERT_TRUE(o.find(" s\n") != std::string::npos);
+  TEST_ASSERT_EQUAL_INT(0, strncmp(run("freemem").c_str(), "Heap: ", 6));
+  TEST_ASSERT_EQUAL_INT(0, strncmp(run("status").c_str(), "Uptime: ", 8));
+  std::string v = run("version");
+  TEST_ASSERT_TRUE(v.find(" | ") != std::string::npos);
+  TEST_ASSERT_TRUE(v.find("\nUp ") != std::string::npos);
+  TEST_ASSERT_TRUE(v.find("Heap ") != std::string::npos);
+}
+
+static void test_help_only_local() {
+  TEST_ASSERT_TRUE(run("help", true).find("Commandes:") != std::string::npos);
+  bool ret;
+  std::string remote = run("help", false, &ret);
+  TEST_ASSERT_TRUE(ret);
+  TEST_ASSERT_EQUAL_STRING("", remote.c_str());  // économie d'airtime
+  // chaque commande gérée figure dans l'aide
+  std::string h = run("help", true);
+  const char* cmds[] = {"get", "set", "clockdate", "list", "save", "status", "version", "uptime", "freemem",
+                        "beacon", "wx", "send aprs", "history", "eventlog", "image", "relay", "defaults", "reboot", "dfu"};
+  for (const char* c : cmds) {
+    TEST_ASSERT_TRUE_MESSAGE(h.find(c) != std::string::npos, c);
+  }
+}
+
+// ---------- clockdate ----------
+
+static void test_clockdate_sets_rtc() {
+  std::string o = run("clockdate 20/12/26 13:45:10");
+  TEST_ASSERT_EQUAL_STRING("RTC: 20/12/2026 13:45:10 UTC\n", o.c_str());
+  // 2026-12-20 13:45:10 UTC
+  const uint32_t expected = 1797774310;
+  uint32_t now = rtc_clock.getCurrentTime();
+  TEST_ASSERT_TRUE_MESSAGE(now >= expected && now < expected + 5, "RTC non réglée à la date demandée");
+  // année sur 4 chiffres acceptée
+  o = run("clockdate 01/02/2027 00:00:00");
+  TEST_ASSERT_EQUAL_STRING("RTC: 01/02/2027 00:00:00 UTC\n", o.c_str());
+}
+
+static void test_clockdate_missing_fields_usage() {
+  const char* bad[] = {"clockdate 20/12/26", "clockdate abc", "clockdate 20/12/26 13:45", "clockdate 20-12-26 13:45:10", "clockdate  "};
+  rtc_clock.setCurrentTime(1700000000);
+  for (const char* b : bad) {
+    std::string o = run(b);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("Usage: clockdate JJ/MM/AA HH:MM:SS\n", o.c_str(), b);
+  }
+  TEST_ASSERT_TRUE(rtc_clock.getCurrentTime() < 1700000100);  // horloge intacte
+}
+
+// Un mois 13 ou une heure 25 ne doit pas fausser l'horloge : toutes les dates des logs et paquets en dépendent.
+static void test_clockdate_rejects_out_of_range() {
+  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp cmdSetClockDate (~l.255) ne valide pas les champs : 'clockdate 45/13/26 25:61:61' règle la RTC (et l'EEPROM RTC) sur une date absurde au lieu d'afficher l'usage");
+  rtc_clock.setCurrentTime(1700000000);
+  std::string o = run("clockdate 45/13/26 25:61:61");
+  TEST_ASSERT_TRUE(o.find("Usage") != std::string::npos);
+  TEST_ASSERT_TRUE(rtc_clock.getCurrentTime() < 1700000100);
+}
+
+// ---------- history / eventlog ----------
+
+static void test_history_local() {
+  initHistories();
+  addTelemetry(12100);
+  addTelemetry(12200);
+  addTelemetry(12300);
+
+  std::string last = run("history");  // sans argument : le dernier, avec en-tête
+  TEST_ASSERT_TRUE(last.find("date,bat_mV") != std::string::npos);
+  TEST_ASSERT_TRUE(last.find(",12300,") != std::string::npos);
+  TEST_ASSERT_TRUE(last.find(",12200,") == std::string::npos);
+
+  std::string two = run("history 2");
+  TEST_ASSERT_TRUE(two.find(",12200,") != std::string::npos);
+  TEST_ASSERT_TRUE(two.find(",12300,") != std::string::npos);
+  TEST_ASSERT_TRUE(two.find(",12100,") == std::string::npos);
+
+  std::string many = run("history 50");  // plus que disponible : tout
+  TEST_ASSERT_TRUE(many.find(",12100,") != std::string::npos);
+  TEST_ASSERT_TRUE(many.find("3/") != std::string::npos);
+
+  // argument non numérique : retombe sur le dernier
+  std::string junk = run("history abc");
+  TEST_ASSERT_TRUE(junk.find(",12300,") != std::string::npos);
+  TEST_ASSERT_TRUE(junk.find(",12200,") == std::string::npos);
+}
+
+static void test_history_remote_restrictions() {
+  initHistories();
+  addTelemetry(12100);
+  addTelemetry(12200);
+  std::string r = run("history", false);
+  TEST_ASSERT_TRUE(r.find(",12200,") != std::string::npos);
+  TEST_ASSERT_TRUE(r.find("date,bat_mV") == std::string::npos);  // pas d'en-tête sur la radio
+  TEST_ASSERT_TRUE(r.find("---") == std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("Distant: dernier seul\n", run("history 5", false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Distant: dernier seul\n", run("history 0", false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Série uniquement\n", run("history dump", false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Série uniquement\n", run("history dump 3", false).c_str());
+  // la réponse radio tient dans son tampon
+  char buf[CLI_RADIO_REPLY_MAX_LEN];
+  TEST_ASSERT_TRUE(cli.execute("history", buf, sizeof(buf), false));
+  TEST_ASSERT_TRUE(strlen(buf) > 20);
+}
+
+static void test_history_dump_binary_local() {
+  initHistories();
+  addTelemetry(12100);
+  addTelemetry(12200);
+  addTelemetry(12300);
+  Capture c;
+  TEST_ASSERT_TRUE(cli.execute("history dump", c, true));
+  TEST_ASSERT_EQUAL(sizeof(EepromDumpHeader) + 3 * sizeof(TelemetryRecord), c.data.size());
+  EepromDumpHeader h;
+  memcpy(&h, c.data.data(), sizeof(h));
+  TEST_ASSERT_EQUAL_UINT32(TELEMETRY_HISTORY_MAGIC, h.magic);
+  TEST_ASSERT_EQUAL_UINT16(3, h.count);
+
+  Capture two;
+  cli.execute("history dump 2", two, true);
+  memcpy(&h, two.data.data(), sizeof(h));
+  TEST_ASSERT_EQUAL_UINT16(2, h.count);
+  TelemetryRecord first;
+  memcpy(&first, two.data.data() + sizeof(h), sizeof(first));
+  TEST_ASSERT_EQUAL_INT16(12200, first.battery.voltage_mv);
+
+  Capture junk;  // "dump x" : argument non numérique = tout
+  cli.execute("history dump x", junk, true);
+  memcpy(&h, junk.data.data(), sizeof(h));
+  TEST_ASSERT_EQUAL_UINT16(3, h.count);
+}
+
+static void test_history_clear() {
+  initHistories();
+  addTelemetry(12100);
+  TEST_ASSERT_EQUAL_STRING("Historique effacé\n", run("history clear", true).c_str());
+  TEST_ASSERT_EQUAL_UINT16(0, telemetry_history.getCount());
+  addTelemetry(12500);
+  TEST_ASSERT_EQUAL_STRING("Historique effacé\n", run("history clear", false).c_str());  // autorisé à distance
+  TEST_ASSERT_EQUAL_UINT16(0, telemetry_history.getCount());
+}
+
+static void test_eventlog_commands() {
+  initHistories();
+  event_log_history.log(EVENT_RADIO_REINIT, 2);
+  event_log_history.log(EVENT_WATCHDOG_REBOOT, 1);
+  event_log_history.log(EVENT_I2C_DEAD_REBOOT, 600);
+
+  std::string last = run("eventlog");
+  TEST_ASSERT_TRUE(last.find("I2C_DEAD_REBOOT,600") != std::string::npos);
+  TEST_ASSERT_TRUE(last.find("WDT_REBOOT") == std::string::npos);
+  TEST_ASSERT_TRUE(last.find("date,code") != std::string::npos);
+
+  std::string all = run("eventlog 10");
+  TEST_ASSERT_TRUE(all.find("RADIO_REINIT") != std::string::npos);
+  TEST_ASSERT_TRUE(all.find("WDT_REBOOT") != std::string::npos);
+
+  std::string remote = run("eventlog", false);
+  TEST_ASSERT_TRUE(remote.find("I2C_DEAD_REBOOT") != std::string::npos);
+  TEST_ASSERT_TRUE(remote.find("date,code") == std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("Distant: dernier seul\n", run("eventlog 2", false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Série uniquement\n", run("eventlog dump", false).c_str());
+
+  Capture bin;
+  cli.execute("eventlog dump 2", bin, true);
+  EepromDumpHeader h;
+  memcpy(&h, bin.data.data(), sizeof(h));
+  TEST_ASSERT_EQUAL_UINT32(EVENT_LOG_MAGIC, h.magic);
+  TEST_ASSERT_EQUAL_UINT16(2, h.count);
+  TEST_ASSERT_EQUAL(sizeof(h) + 2 * sizeof(EventLogRecord), bin.data.size());
+
+  TEST_ASSERT_EQUAL_STRING("Eventlog effacé\n", run("eventlog clear").c_str());
+  TEST_ASSERT_EQUAL_UINT16(0, event_log_history.getCount());
+}
+
+// ---------- relay ----------
+
+static void initRelays() {
+  i2c_bus.begin();
+  SimWorld::instance().tca9555_present = true;
+  TEST_ASSERT_TRUE(relay_hal.begin());
+}
+
+static void test_relay_usage_errors() {
+  initHistories();
+  initRelays();
+  const char* bad[] = {"relay 0 on", "relay 5 on", "relay -1 on", "relay x on", "relay 1", "relay 1 maybe", "relay 1 ON", "relay  "};
+  const uint16_t before = event_log_history.getCount();
+  for (const char* b : bad) {
+    bool ret;
+    std::string o = run(b, true, &ret);
+    TEST_ASSERT_TRUE_MESSAGE(ret, b);
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(o.c_str(), "Usage: relay"), b);
+  }
+  TEST_ASSERT_EQUAL_UINT16(before, event_log_history.getCount());  // aucune action, aucun événement
+}
+
+static void test_relay_usage_message_ends_with_newline() {
+  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp cmdRelay (~l.205) : 'Usage: relay <n>(1-4) on|off|auto' est émis avec printf sans '\\n' (les autres usages utilisent println) : la réponse colle à l'invite/à la ligne suivante");
+  initHistories();
+  initRelays();
+  std::string o = run("relay 9 on");
+  TEST_ASSERT_TRUE(!o.empty() && o.back() == '\n');
+}
+
+static void test_relay_on_off_auto() {
+  initHistories();
+  initRelays();
+  TEST_ASSERT_EQUAL_STRING("Relais 2=OFF (manuel)\n", run("relay 2 off").c_str());
+  TEST_ASSERT_FALSE(relay_hal.getState(1));
+  TEST_ASSERT_EQUAL_STRING("Relais 2=ON (manuel)\n", run("relay 2 on").c_str());
+  TEST_ASSERT_TRUE(relay_hal.getState(1));
+
+  // événements journalisés avec le numéro 1..4 et l'état
+  EventLogRecord r;
+  TEST_ASSERT_EQUAL_UINT16(2, event_log_history.getCount());
+  TEST_ASSERT_TRUE(event_log_history.readRecord(0, r));
+  TEST_ASSERT_EQUAL_UINT16(EVENT_RELAY_MANUAL_SET, r.code);
+  TEST_ASSERT_EQUAL_INT32(2, r.data0);
+  TEST_ASSERT_EQUAL_INT32(0, r.data1);
+  TEST_ASSERT_TRUE(event_log_history.readRecord(1, r));
+  TEST_ASSERT_EQUAL_INT32(1, r.data1);
+
+  TEST_ASSERT_EQUAL_STRING("Relais 2=auto\n", run("relay 2 auto").c_str());
+  TEST_ASSERT_TRUE(relay_hal.getState(1));  // "auto" ne bascule pas le relais
+  TEST_ASSERT_TRUE(event_log_history.readRecord(2, r));
+  TEST_ASSERT_EQUAL_UINT16(EVENT_RELAY_MANUAL_CLEARED, r.code);
+  TEST_ASSERT_EQUAL_INT32(2, r.data0);
+}
+
+static void test_relay_bounds_1_and_4() {
+  initHistories();
+  initRelays();
+  TEST_ASSERT_EQUAL_STRING("Relais 1=OFF (manuel)\n", run("relay 1 off").c_str());
+  TEST_ASSERT_EQUAL_STRING("Relais 4=OFF (manuel)\n", run("relay 4 off").c_str());
+  TEST_ASSERT_FALSE(relay_hal.getState(0));
+  TEST_ASSERT_FALSE(relay_hal.getState(3));
+  TEST_ASSERT_TRUE(relay_hal.getState(1));  // les autres ne bougent pas
+  TEST_ASSERT_TRUE(relay_hal.getState(2));
+  run("relay 1 on");
+  run("relay 4 on");
+}
+
+static void test_relay_expander_failure_reports_error_and_logs_nothing() {
+  initHistories();
+  initRelays();
+  const bool before = relay_hal.getState(2);
+  SimWorld::instance().tca9555_present = false;
+  std::string o = run("relay 3 off");
+  SimWorld::instance().tca9555_present = true;
+  TEST_ASSERT_TRUE(o.find("échec") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("(manuel)") == std::string::npos);
+  TEST_ASSERT_EQUAL(before, relay_hal.getState(2));
+  TEST_ASSERT_EQUAL_UINT16(0, event_log_history.getCount());
+}
+
+static void test_relay_auto_with_expander_failure() {
+  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp cmdRelay (~l.225) ignore le retour de relay_hal.setState() pour 'auto' : avec le TCA9555 en panne, affiche 'Relais N=auto' et journalise EVENT_RELAY_MANUAL_CLEARED alors que la main manuelle n'a pas été rendue");
+  initHistories();
+  initRelays();
+  SimWorld::instance().tca9555_present = false;
+  std::string o = run("relay 1 auto");
+  SimWorld::instance().tca9555_present = true;
+  TEST_ASSERT_TRUE(o.find("=auto") == std::string::npos);
+  TEST_ASSERT_EQUAL_UINT16(0, event_log_history.getCount());
+}
+
+// ---------- image ----------
+
+static void test_image_requires_aprs_mode() {
+  run("set system.mode 1");
+  TEST_ASSERT_EQUAL_STRING("Radio 433 inactive\n", run("image").c_str());
+  TEST_ASSERT_EQUAL_STRING("Radio 433 inactive\n", run("image cancel").c_str());
+  run("set system.mode 0");
+  TEST_ASSERT_EQUAL_STRING("Usage: image <n>/send/cancel\n", run("image").c_str());
+  TEST_ASSERT_EQUAL_STRING("Usage: image <n>/send/cancel\n", run("image foo").c_str());
+  TEST_ASSERT_EQUAL_STRING("Upload annulé\n", run("image cancel").c_str());
+  TEST_ASSERT_FALSE(handled("imagex"));  // pas un préfixe de mot
+}
+
+static void test_aprs_send_commands_reply() {
+  run("set system.mode 0");
+  std::string o = run("send aprs hello");
+  TEST_ASSERT_TRUE_MESSAGE(o == "Envoyé\n" || o == "Échec envoi\n", o.c_str());
+  o = run("beacon");
+  TEST_ASSERT_TRUE_MESSAGE(o == "Position envoyée\n" || o == "Échec envoi position\n", o.c_str());
+  o = run("wx");
+  TEST_ASSERT_TRUE_MESSAGE(o == "Météo envoyée\n" || o == "Échec envoi météo\n", o.c_str());
+  TEST_ASSERT_FALSE(handled("send"));
+  TEST_ASSERT_FALSE(handled("send aprs"));  // sans contenu
+}
+
+int main() {
+  UNITY_BEGIN();
+  RUN_TEST(test_unknown_commands_not_handled);
+  RUN_TEST(test_leading_spaces_are_ignored);
+  RUN_TEST(test_prefix_commands_do_not_match_longer_words);
+  RUN_TEST(test_input_longer_than_buffer_is_truncated_safely);
+  RUN_TEST(test_char_buffer_overload_and_truncation);
+  RUN_TEST(test_get);
+  RUN_TEST(test_set_valid_replies_and_changes);
+  RUN_TEST(test_set_spacing_and_values_with_spaces);
+  RUN_TEST(test_set_missing_value_usage);
+  RUN_TEST(test_set_unknown_key);
+  RUN_TEST(test_set_invalid_value_reports_reason_and_keeps_value);
+  RUN_TEST(test_set_log_level_applies_immediately);
+  RUN_TEST(test_set_mode_requires_reboot_message);
+  RUN_TEST(test_set_history_enable_flags_propagate);
+  RUN_TEST(test_set_mppt_thresholds);
+  RUN_TEST(test_set_radio_and_mesh_keys_in_telemetry_mode);
+  RUN_TEST(test_set_radio_key_in_aprs_mode_reconfigures);
+  RUN_TEST(test_list_local_vs_remote);
+  RUN_TEST(test_save_persists_and_reports);
+  RUN_TEST(test_save_reports_error_when_storage_fails);
+  RUN_TEST(test_defaults_resets_and_repoints_registry);
+  RUN_TEST(test_info_commands);
+  RUN_TEST(test_help_only_local);
+  RUN_TEST(test_clockdate_sets_rtc);
+  RUN_TEST(test_clockdate_missing_fields_usage);
+  RUN_TEST(test_clockdate_rejects_out_of_range);
+  RUN_TEST(test_history_local);
+  RUN_TEST(test_history_remote_restrictions);
+  RUN_TEST(test_history_dump_binary_local);
+  RUN_TEST(test_history_clear);
+  RUN_TEST(test_eventlog_commands);
+  RUN_TEST(test_relay_usage_errors);
+  RUN_TEST(test_relay_usage_message_ends_with_newline);
+  RUN_TEST(test_relay_on_off_auto);
+  RUN_TEST(test_relay_bounds_1_and_4);
+  RUN_TEST(test_relay_expander_failure_reports_error_and_logs_nothing);
+  RUN_TEST(test_relay_auto_with_expander_failure);
+  RUN_TEST(test_image_requires_aprs_mode);
+  RUN_TEST(test_aprs_send_commands_reply);
+  return UNITY_END();
+}

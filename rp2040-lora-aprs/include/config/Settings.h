@@ -91,8 +91,6 @@ struct MeshChannelSettings {
 
 struct EnergySettings {
   uint32_t poll_interval_ms;
-  uint32_t mppt_wdt_interval_ms;
-  bool mppt_wdt_enabled;
 
   // 0 = ne pas toucher au réglage usine de la carte MPPT (poussé au chip seulement si > 0).
   uint16_t mppt_pwr_off_mv;
@@ -190,8 +188,6 @@ inline Settings getDefaultSettings(Settings &s) {
   strncpy(s.mesh_channels[0].region, "*", sizeof(s.mesh_channels[0].region));
 
   s.energy.poll_interval_ms = 30000;
-  s.energy.mppt_wdt_interval_ms = 90000;
-  s.energy.mppt_wdt_enabled = true;
   s.energy.mppt_pwr_off_mv = 11500;
   s.energy.mppt_pwr_on_mv = 12500;
   s.energy.relay_manual_timeout_ms = 86400000;

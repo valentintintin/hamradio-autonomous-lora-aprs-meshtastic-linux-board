@@ -9,7 +9,6 @@
 #include "hal/relay/RelayHal.h"
 #include "energy/MpptShutdownMonitor.h"
 #include "tasks/task_heartbeat.h"
-#include <Timer.h>
 
 extern TelemetryData telemetry;
 extern Settings settings;
@@ -69,19 +68,8 @@ void taskEnergy(void* params) {
     }
   }
 
-  Timer wdt_feed_timer(settings.energy.mppt_wdt_interval_ms);
-
   for (;;) {
     heartbeat(HB_ENERGY);
-
-    if (mppt.isInitialized() && settings.energy.mppt_wdt_enabled) {
-      wdt_feed_timer.setInterval(settings.energy.mppt_wdt_interval_ms, false);
-      if (wdt_feed_timer.hasExpired()) {
-        mppt.feedWatchdog(120);
-        wdt_feed_timer.restart();
-        LOG_T(TAG, "MPPT watchdog nourri");
-      }
-    }
 
     float voltage_mv = 0;
     getBatteryVoltageMv(voltage_mv);

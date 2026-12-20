@@ -57,6 +57,7 @@ public:
     return true;
   }
 
+  // Non utilisées : le watchdog de la carte est réservé à un autre usage.
   bool feedWatchdog(uint8_t timeout_s = 120) {
     if (!_initialized) {
       return false;

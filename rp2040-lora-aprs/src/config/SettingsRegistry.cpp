@@ -67,8 +67,6 @@ void SettingsRegistry::init(Settings& s) {
   }
 
   add("energy.poll_interval",     ST_UINT32, &s.energy.poll_interval_ms,     1000.0f, 600000.0f);
-  add("energy.mppt_wdt.interval", ST_UINT32, &s.energy.mppt_wdt_interval_ms, 10000.0f, 300000.0f);
-  add("energy.mppt_wdt.enabled",  ST_BOOL,   &s.energy.mppt_wdt_enabled);
   add("energy.mppt_pwr_off_mv", ST_UINT16, &s.energy.mppt_pwr_off_mv, 11000.0f, 13000.0f);
   add("energy.mppt_pwr_on_mv",  ST_UINT16, &s.energy.mppt_pwr_on_mv,  12000.0f, 13000.0f);
   add("energy.relay_manual_timeout_ms", ST_UINT32, &s.energy.relay_manual_timeout_ms, 0.0f, 604800000.0f);

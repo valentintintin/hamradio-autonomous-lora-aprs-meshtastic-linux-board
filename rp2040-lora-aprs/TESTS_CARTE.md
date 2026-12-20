@@ -1,0 +1,321 @@
+# Répéteur APRS/MeshCore : reste à faire et tests sur carte
+
+## Reste à faire
+
+### Dans le code
+- [x] Review du code touchant à FreeRtos (communication entre tâches, bloquages etc)
+- [ ] Fréquence CPU réduite pour consommer moins : à mesurer, tester le SSTV d'abord (48 ou 96 MHz)
+
+### Pour un déploiement sans encombres
+- [ ] Préparer un scénario de test avec le vrai matériel (voir ci-dessous)
+- [ ] Mettre des tests unitaires afin de pouvoir tester sans matériel (en place : `pio test -e native_test`, à étendre)
+
+
+## Tests sur carte avant de monter
+
+Conventions : `>` = commande tapée sur le CLI série (USB, 115200). Les mesures de tension/courant ne s'affichent qu'en
+`set system.log_level trace` (lignes `[SENSORS] INA Bat:…` et `MPPT Bat:…`) ou via `history`. Pour accélérer les tests
+d'énergie : `set energy.poll_interval 2000` et `set relay.N.debounce_ms 5000` (remettre ensuite). Un test marqué
+**(échec attendu)** vise un défaut repéré à la lecture du code : le confirmer sur carte, puis corriger.
+
+### Matériel nécessaire
+- Alimentation de labo réglable 0-15 V / 3 A avec limitation de courant (simule la batterie plomb 12 V) ; une seconde voie pour l'entrée panneau du MPPT/Victron
+- Multimètre + ampèremètre (calibres mA et A) ; idéalement un enregistreur de courant (wattmètre USB, ou shunt + oscilloscope) pour la consommation au repos et en émission
+- Oscilloscope ou analyseur logique (impulsions relais 150 ms, bus I2C)
+- 2 charges fictives 50 Ω ≥ 5 W (433 et 868) + atténuateurs 30-40 dB pour brancher un SDR derrière, ou antennes réelles dehors
+- SDR (RTL-SDR) avec `rtl_433` (trames WH65B), QSSTV/MMSSTV (SSTV), un décodeur CW ; mesure de fréquence/puissance relative
+- Second poste LoRa APRS 433 (tracker/iGate LoRa ou APRSdroid + TNC LoRa) pour émettre trames, messages, requêtes ; accès aprs.fi si un iGate voisin entend
+- Nœud MeshCore 868 + application compagnon (connexion admin) ; si possible un second répéteur MeshCore
+- Station météo WH65B alimentée
+- Toutes les cartes I2C (EEPROM, RTC, INA3221, MPPT, BME280, TCA9555) sur connecteurs démontables ; fils dupont, résistance 1 kΩ, pince crocodile
+- Câble VE.Direct ↔ UART (Serial1) si Victron ; carte MPPT MakePower si utilisée
+- Congélateur (−18 °C) ou bombe de froid, thermomètre
+- PC : terminal qui journalise avec horodatage (`picocom --logfile`), `scripts/dump_eeprom_csv.sh`, `scripts/send_sstv_image.sh`
+
+**Sécurité RF : ne jamais émettre sans antenne ou charge 50 Ω sur CHACUNE des deux radios** (433 : E22-400M33S ≈ 2 W à
+`radio.aprs.power 22` ; 868 : E22-900M30S ≈ 1 W). Le firmware émet tout seul (balises 90 s après le boot, advert MeshCore,
+relais, SSTV) : brancher les charges AVANT la première mise sous tension. Aucun test « antenne absente » n'est prévu : un PA
+qui émet à vide peut griller.
+
+### 1. Flash, premier démarrage, chargement de la config
+- [ ] Flash effacé (`pio run -t erase` puis upload) et EEPROM vierge : « Aucune config trouvée, défauts chargés », « Génération nouvelle identité », boot complet sans reboot
+- [ ] Flash effacé mais EEPROM avec une config : « Chargée depuis EEPROM (copie vers LittleFS) », `get aprs.callsign` = valeur d'avant
+- [ ] Boot normal : « Chargée depuis LittleFS », « CONFIG 82 paramètres, log=info, mode=full »
+- [ ] Log de boot complet : « EEPROM M24M01 OK », « Horloge RP2040 synchronisée… », « Init radio 868 OK », « Init radio 433 OK », « Repeater ID », « INA3221 OK », « MPPT charger OK » (ou repli), « BME280 OK », « Historique EEPROM: N slots », « Log événements EEPROM: N slots », « Création des tasks (mode=full) », « Watchdog matériel armé (8000 ms) », « Prêt. Tapez 'help'. »
+- [ ] Durée du boot chronométrée (attendu < 10 s : 2 s d'attente USB + 3 s de détection VE.Direct) ; aucune étape seule > 8 s
+- [ ] Démarrage sur l'alimentation seule, USB débranché : la carte tourne (balise reçue 90 s après), aucun blocage sur le port série
+- [ ] Après chaque flash d'un firmware dont `Settings` a changé : `defaults` → « Défauts chargés (non sauvé) », `save` → « Sauvegardé », `reboot`, `list` sans valeur absurde
+- [ ] Même « Repeater ID » MeshCore après `reboot`, après coupure d'alim, après `defaults`+`save`
+
+### 2. Commandes CLI générales
+- [ ] `help` → les 4 lignes d'aide ; `version` → « v0.1.0 / MC … | … | F4HVV » + Up/Heap ; `uptime` et `status` → secondes croissantes
+- [ ] `freemem` → « Heap: N » (noter la valeur de référence au boot + 5 min)
+- [ ] `list` → 82 clés avec valeurs et plages `[min..max]`
+- [ ] Commande inconnue `foo` → log W « Commande inconnue: foo (tapez 'help') » ; ligne vide ignorée ; espaces en tête tolérés (`   uptime`)
+- [ ] Ligne > 160 caractères → tronquée, pas de plantage ; fins de ligne CRLF (terminal Windows) acceptées
+- [ ] Coller 20 commandes d'un coup (`uptime` ×20) → 20 réponses, pas de reboot watchdog
+- [ ] `get` d'une clé inconnue → « Inconnue: x » ; `set aprs.comment` sans valeur → « Usage: set <key> <value> »
+- [ ] `reboot` → « Redémarrage... », redémarrage en ~0,1 s ; coller `reboot` deux fois → « Redémarrage déjà prévu »
+- [ ] `dfu` → le lecteur RPI-RP2 apparaît sur le PC ; sortie par reflash ou coupure d'alim (sur site : carte perdue jusqu'à une coupure, cf. §19)
+
+### 3. Réglages : saisie, validation, persistance
+- [ ] Chaîne : `set aprs.comment Digi test 1` → espaces conservés ; chaîne trop longue (40 car.) → tronquée à 31 sans écraser la clé suivante (`get aprs.altitude` inchangé)
+- [ ] `set aprs.callsign F4HVV-15ABC` → tronqué à 9 caractères (vérifier ce qui part en balise)
+- [ ] Flottant : `set aprs.latitude 45.1234` OK ; `91` → « Hors limites » ; `abc` → « Nombre invalide » ; `45,12` (virgule) → refusé
+- [ ] Entier : `set aprs.symbol #` → « Entier invalide » (il faut le code ASCII : `set aprs.symbol 35`) ; vérifier le symbole sur aprs.fi
+- [ ] Entier hors plage : `set aprs.interval.position 59999` et `set radio.aprs.sf 13` → « Hors limites » ; `-1` sur un uint32 → refusé
+- [ ] Booléen : `set aprs.digipeat off`/`on`/`0`/`1`/`TRUE` acceptés ; `oui` → « Booléen invalide 'oui' (true/false) »
+- [ ] Énumération : `set system.log_level debug` → « Log: debug » immédiat ; `verbose` → « Invalide 'verbose', choix: none/error/warn/info/debug/trace »
+- [ ] `set sstv.mode martin1` OK ; `set sstv.mode pd90` → liste des 8 modes
+- [ ] Clé inconnue `set foo 1` → « Inconnue: foo »
+- [ ] `set` sans `save` puis `reboot` → ancienne valeur ; avec `save` → nouvelle valeur conservée après reboot ET après coupure totale
+- [ ] `save` avec l'EEPROM débranchée → « Sauvegardé » (LittleFS seul), puis EEPROM rebranchée + `save` → copie EEPROM à jour (test §1 n° 2)
+- [ ] `set aprs.enabled false` ou `set mesh.enabled false` → « Reboot requis », rien ne change avant `save`+`reboot` ; valeur invalide (`maybe`) → refusée
+- [ ] Réglages croisés non vérifiés : `set relay.1.min_mv 12500` + `set relay.1.restore_mv 12000` accepté → observer le comportement (oscillation ?) puis décider d'une validation
+- [ ] `set energy.mppt_pwr_on_mv 12000` avec `mppt_pwr_off_mv 12500` (on < off) accepté → comportement de la carte MPPT à observer
+- [ ] `defaults` sans `save` puis `reboot` → config d'avant ; noter que `defaults` n'applique ni niveau de log ni radio ni seuils MPPT avant reboot
+
+### 4. Horloge (RTC RX8025T)
+- [ ] `clockdate 20/12/26 14:30:00` → « RTC: 20/12/2026 14:30:00 UTC », horodatage des logs à jour
+- [ ] Format faux `clockdate 2026-12-20` → « Usage: clockdate JJ/MM/AA HH:MM:SS » ; date impossible `31/02/26 25:00:00` → observer (aucune validation dans le code)
+- [ ] `reboot` puis coupure d'alim de 5 min → heure conservée (sauvegarde RTC), « Horloge RP2040 synchronisée depuis la puce RX8025T »
+- [ ] Sauvegarde RTC vidée (pile/supercap retirée, alim coupée) → « heure non fiable (VLF) » ; `wx` part sans horodatage ; `clockdate` efface le VLF
+- [ ] RTC débranchée au boot → « Puce RX8025T non détectée » ; rebranchée à chaud → synchronisée dans la minute (relance toutes les 60 s)
+- [ ] Dérive sur 72 h comparée à un PC NTP (attendu : quelques secondes)
+- [ ] `mesh clock` affiche la même heure ; `mesh time <epoch futur>` puis coupure d'alim totale de 5 min → l'heure est conservée (la RX8025T est écrite aussi : « Horloge RP2040 synchronisée depuis la puce RX8025T » au boot, heure = celle envoyée + temps écoulé)
+- [ ] Idem par l'appli MeshCore connectée en admin (`time <epoch>` ou `clock sync`) → RTC à jour après coupure ; `time` dans le passé → « clock cannot go backwards », RTC inchangée
+
+### 5. EEPROM : historique télémétrie et journal d'événements
+- [ ] `history` → en-tête « Historique: N/M records » + dernière ligne CSV ; `history 10` → 10 lignes ; valeurs bat_mV cohérentes avec le multimètre
+- [ ] `set system.telemetry_log_interval 10000` → un record toutes les ~10 s (`history 3`), puis remettre 300000
+- [ ] `set system.telemetry_log.enabled false` → plus aucun record ; `true` → reprise
+- [ ] `history clear` → « Historique effacé », compteur à 0, persistant après reboot
+- [ ] `./dump_eeprom_csv.sh /dev/ttyACM0 history 5` → CSV de 5 lignes ; dump complet chronométré (~10 s)
+- [ ] `eventlog 20` → événements produits pendant les tests (codes lisibles, horodatage UTC correct) ; `eventlog clear` ; `./dump_eeprom_csv.sh … eventlog`
+- [ ] `set system.event_log.enabled false` puis `relay 1 on` → aucun événement ajouté ; remettre `true`
+- [ ] Coupure d'alim → nombre de records identique au redémarrage (« Historique: N/M records »)
+- [ ] EEPROM absente au boot → « EEPROM non détectée », `history` → « Historique indisponible », `eventlog` → « Eventlog indisponible », reste du firmware normal
+- [ ] EEPROM débranchée à chaud → « Erreur écriture record » en W au prochain enregistrement, pas de blocage ; rebranchée → écritures reprises
+- [ ] Station météo éteinte ou muette > 3 × `weather.wh65b.interval` → les records suivants ont `temp_out` et `hum_out` vides dans `history` (sentinelle INT16_MIN / 0xFF en binaire) ; station rallumée → valeurs revenues
+- [ ] Après flash de ce firmware sur une carte déjà en service : « Historique initialisé » (l'historique repart à zéro, la zone a bougé) ; la capacité passe de 5166 à 5049 records
+- [ ] À distance (APRS/MeshCore) : `history` → dernier record seul ; `history 5` → « Distant: dernier seul » ; `history dump` → « Série uniquement » (idem `eventlog`)
+
+### 6. Mesures d'énergie et capteurs
+- [ ] INA3221 voie 1 (batterie) : tension à ±1 % du multimètre, courant à ±5 % de l'ampèremètre (shunt 33 mΩ) au repos, en TX 433, en TX 868
+- [ ] INA3221 voie 2 (panneau) et voie 3 (5 V carte) cohérentes avec le multimètre
+- [ ] Carte MPPT : tension/courant batterie et panneau (trace `MPPT Bat:`) cohérents avec le multimètre, panneau simulé par la seconde voie de l'alim
+- [ ] Victron branché avant le boot (MPPT absent) → « VE.Direct OK », V/I batterie, V/P panneau cohérents avec l'afficheur VictronConnect ; SOC repris si shunt Victron
+- [ ] Victron branché après le boot → non détecté jusqu'au prochain reboot (détection au boot seulement) : à savoir
+- [ ] MPPT et Victron tous deux présents → MPPT retenu ; aucun des deux → « repli sur l'INA3221 » ; rien du tout → « Aucun chargeur solaire détecté », statut APRS « UNK »
+- [ ] BME280 : température à ±1 °C du thermomètre, humidité plausible, pression ≈ pression station locale
+- [ ] BME280 absent → la trame `wx` part avec 0 °C/0 %/0 hPa ? (à vérifier : envoie-t-on des valeurs fausses)
+
+### 7. Relais (TCA9555, relais bistables)
+- [ ] `relay 1 on` / `relay 1 off` → « Relais 1=ON (manuel) », bascule au multimètre (continuité) ; idem relais 2, 3, 4 ; événement RELAY_MANUAL_SET
+- [ ] Oscilloscope sur une ligne set/reset : impulsion unique de 150 ms, ligne revenue au repos ensuite
+- [ ] `relay 0 on`, `relay 5 on`, `relay 1 toggle`, `relay 1` → message d'usage, aucun relais ne bouge
+- [ ] `relay 1 auto` → « Relais 1=auto », événement RELAY_MANUAL_CLEARED (data1=0), impulsion de confirmation dans l'état courant
+- [ ] `set energy.relay_manual_timeout_ms 60000`, `relay 1 off` → ~60 s après « override manuel expiré », RELAY_MANUAL_CLEARED data1=1, le relais rend la main à l'automatisme
+- [ ] `set energy.relay_manual_timeout_ms 0` (« 0 = jamais » selon Settings.h), `set relay.1.on_duration_ms 60000`, `relay 1 off` → doit rester OFF **(échec attendu : avec 0 le code ne pose aucun override, le relais se rallume au poll suivant)**
+- [ ] Sous-tension : alim 12,5 → 11,7 V → après debounce « Sous-tension (… <= 11750mV …) : coupure relais N » pour les 4 relais, LOW_VOLTAGE_CUTOFF avec la tension
+- [ ] Hystérésis : 11,9 V → reste coupé ; 12,1 V → « rallumage relais N », LOW_VOLTAGE_RESTORE
+- [ ] Creux plus court que le debounce (11,5 V pendant 3 s avec debounce 5 s) → aucune coupure
+- [ ] Relais éteint à la main puis sous-tension puis retour de la tension → reste éteint (seul ce que la sous-tension a coupé est rallumé)
+- [ ] `relay 1 on` pendant une sous-tension → reste ON jusqu'à expiration de l'override (priorité au manuel : risque pour la batterie à connaître)
+- [ ] Cycle périodique : `set relay.2.on_duration_ms 60000` + `set relay.2.off_duration_ms 120000` → 1 min ON / 2 min OFF, log « cycle périodique inversé »
+- [ ] Sous-tension pendant le cycle → coupure ; retour de la tension → le cycle repart en phase ON
+- [ ] `on_duration_ms` seul (off = 0) → « allumage jusqu'a cutoff », reste ON jusqu'à une sous-tension
+- [ ] `set relay.3.boot_on false`, `save`, coupure totale 10 s → au rallumage relais 3 OFF, les autres ON (multimètre)
+- [ ] Reboot à chaud (`reboot`) : un relais mis OFF reste OFF, aucune impulsion vers `boot_on`
+- [ ] Coupé par sous-tension, puis `reboot`, puis tension remontée → rallumé (le drapeau « coupé par sous-tension » survit au reboot à chaud)
+- [ ] TCA9555 absent → `relay 1 on` → « Relais: échec de l'impulsion (TCA9555 absent ou en erreur) », aucun événement, pas de log à chaque poll
+- [ ] Booléens de télémétrie APRS WiFi/Cam/Pi = états des relais 1/2/3
+
+### 8. APRS 433 MHz
+- [ ] 90 s après le boot : position, +5 s les 4 trames de paramètres télémétrie (PARM/UNIT/EQNS/BITS), +3 s la météo ; reçues par le second poste
+- [ ] Position sur aprs.fi : coordonnées, altitude, symbole, commentaire, chemin WIDE1-1
+- [ ] `beacon` → « Position envoyée » + trame reçue ; `wx` → « Météo envoyée », température/humidité/pression BME280 (+ vent/pluie si WH65B valide), horodatage seulement si RTC valide
+- [ ] `set aprs.interval.telemetry 60000` → trame T# chaque minute, numéro de séquence incrémenté, valeurs BattV/SolV/BattI/SolI/HumP justes, chemin `aprs.pathTelemetry`
+- [ ] `set aprs.interval.position 60000` et `aprs.interval.weather 60000` → pris en compte à chaud (≤ 10 s), sans reboot
+- [ ] Statut (lab) : 12,6 V → « OK » au premier passage ; 11,75 V → « LOW » ; 11,55 V → « CRIT » ; remontée 11,70 V → reste CRIT, 11,9 V → « OK » (hystérésis 5 %) ; une trame par transition
+- [ ] Statut inchangé → renvoyé au bout de `aprs.interval.status` (tester à 60000)
+- [ ] `send aprs >Test` → « Envoyé », trame `F4HVV-15>APRS,WIDE1-1:>Test` reçue ; `send aprs ` vide → « Échec envoi »
+- [ ] Coller 20 `send aprs >n` → les 16 premiers en file, ensuite « Échec envoi » et « Queue TX pleine » ; tout part ensuite dans l'ordre
+- [ ] Digipeater : trame du second poste en WIDE1-1 → répétée sous 0,1-0,5 s + temps d'antenne, chemin `F4HVV-15*`, log « Digipeat … »
+- [ ] Trame en WIDE2-2, trame sans chemin, trame déjà consommée (WIDE1*), trame avec notre indicatif en source → comportement conforme (seules les deux premières répétées si la lib le prévoit)
+- [ ] Même trame deux fois en < 30 s → répétée une fois ; après 30 s → répétée de nouveau
+- [ ] `set aprs.digipeat false` → plus rien répété ; `true` → reprise
+- [ ] Trame tierce partie (`}…`) → décision sur le chemin de l'enveloppe extérieure
+- [ ] Requête générale `?APRS?` → position envoyée ; seconde requête < 5 min → ignorée (anti-flood) mais digipeatée
+- [ ] Requête dirigée `:F4HVV-15 :?APRSP` → position ; `?WX` → météo ; `?PING` → message « PONG » ; non répétées
+- [ ] Message `:F4HVV-15 :version{12` → « ack12 » puis réponse avec la version ; sans `{id` → réponse sans ack
+- [ ] Message pour un autre indicatif → pas exécuté, digipeaté s'il a un chemin
+- [ ] Commande distante inconnue → réponse « Unknown: … » ; `help` à distance → aucune réponse
+- [ ] Commandes distantes : `get aprs.callsign`, `set aprs.comment X` (« … (non sauvé) »), `save`, `relay 2 off`, `uptime`, `freemem`, `beacon`, `wx`, `history`, `eventlog` → réponses reçues
+- [ ] `reboot` à distance → réponse reçue AVANT le redémarrage (délai 10 s)
+- [ ] `list` à distance (réponse > 100 car.) → tronquée proprement, pas de plantage ; réponse > 67 car. : vérifier ce que reçoit le poste
+- [ ] `set radio.aprs.freq 433.800` → balise suivante sur 433,800 au SDR ; retour 433.775
+- [ ] `set radio.aprs.power 10` puis `22` → ~12 dB d'écart au SDR (derrière atténuateur) ou au wattmètre
+- [ ] `set radio.aprs.sf 9` → plus rien reçu du second poste (SF12) ; retour à 12 → réception OK
+- [ ] `set radio.aprs.cad true` + second poste qui émet en continu → émission retardée puis forcée après le délai max ; remettre `false`
+- [ ] `set radio.aprs.int_thresh 10` → trafic normal toujours reçu ; consommation au repos mesurée (scrutation 50 ms) ; remettre 0
+- [ ] `set radio.aprs.agc_reset 60` → réception inchangée sur 1 h ; remettre 0
+- [ ] Fréquence porteuse au SDR à ±2 kHz de 433,775 MHz (TCXO)
+
+### 9. Météo WH65B (FSK 433,92 MHz)
+- [ ] 120 s après le boot : « WH65B T:… H:… V:… D:… R:… UV:… RSSI:… » ; valeurs = console de la station
+- [ ] Température extérieure dans `wx` et dans `history` (temp_out) = celle de la WH65B **(échec attendu : task_weather ne recopie ni température ni humidité, on émet 0 °C / 32 °F)**
+- [ ] Station éteinte → « Timeout 60000ms, aucun paquet WH65B », réception APRS reprise ensuite
+- [ ] Station éteinte 1 h → `wx` renvoie encore l'ancien vent (`is_valid` n'est jamais remis à faux) : décider d'une péremption
+- [ ] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)
+- [ ] `set weather.wh65b.enabled false` → plus de cycle ; `set weather.wh65b.interval 60000` et `weather.wh65b.timeout 5000` pris en compte
+- [ ] `set weather.resend.enabled true` → `rtl_433` voit chaque trame deux fois, la seconde ~5 s après, à ~10 dBm ; balise APRS suivante revenue à la puissance normale
+- [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR
+- [ ] Autres capteurs 433,92 voisins (thermomètres, télécommandes) → au pire « CRC invalide », pas de plantage
+
+### 10. SSTV et CW
+- [ ] `./send_sstv_image.sh /dev/ttyACM0 photo.jpg` → « OK, RGB888... » puis « Upload terminé, tapez 'image send' »
+- [ ] `image send` → « Transmission CW+SSTV programmée » ; SDR sur 437,000 : indicatif CW ×3, image robot36 décodée par QSSTV, CW ×3, « Transmission terminée », APRS repart
+- [ ] Chaque mode (`set sstv.mode` + `--mode`) : robot36, robot72, martin1, martin2, scottie1, scottie2, scottiedx, wrasse → image décodée, durée notée
+- [ ] `image 1000` → « Taille attendue robot36: 230400 octets (reçu: 1000) »
+- [ ] `image send` sans image → « Aucune image en attente » ; une seconde fois après une émission → idem (image effacée)
+- [ ] `image cancel` → « Upload annulé » ; upload interrompu (Ctrl-C du script) → « Timeout upload (inactivité), annulé » après 10 s, CLI utilisable
+- [ ] Upload ou `ota` pendant une émission → « Émission SSTV en cours »
+- [ ] `set sstv.cw_wpm 30`, `sstv.cw_repeats 1`, `sstv.power_dbm 10`, `sstv.freq_mhz 434.5` → visibles au SDR
+- [ ] `image send` reçu par message APRS → émission déclenchée
+- [ ] `aprs.enabled false` (+ `save` + `reboot`) → `image send`, `image cancel`, `image 100` → « Radio 433 désactivée (aprs.enabled=false) »
+- [ ] `image cancel` tapé pendant une émission SSTV → « Émission SSTV en cours » (et non « Upload annulé »), l'image continue d'être émise jusqu'au bout
+
+### 11. MeshCore 868 MHz
+- [ ] `mesh ver` → réponse ; `mesh get freq`/`bw`/`sf` → 869.618 / 62.5 / 8
+- [ ] `mesh advert` → le répéteur apparaît dans l'appli compagnon avec son nom
+- [ ] Relais : compagnon A → compagnon B hors de portée directe (atténuateurs ou distance) → message reçu via le répéteur ; latence mesurée
+- [ ] `mesh advert` tapé pendant que le trafic passe → pas de perte, pas de « Mesh occupé »
+- [ ] Connexion admin depuis l'appli (mot de passe) → `my version` → notre version ; `my history 5` → « Distant: dernier seul » ; `my reboot` → reboot 10 s plus tard
+- [ ] Connexion invité → les commandes `my …` refusées
+- [ ] `mesh password <nouveau>` → l'ancien mot de passe refusé, le nouveau accepté, conservé après reboot
+- [ ] `mesh set name …`, `mesh set lat …`, `mesh set tx …` → conservés après reboot
+- [ ] `mesh neighbors` → liste le second répéteur après son advert
+- [ ] `set mesh.channel.1.name #test` → « Channel '#test' [*] configured » ; message sur ce canal depuis l'appli → log debug « Received TXT … »
+- [ ] `set mesh.channel.1.name ` (valeur vide) → slot libéré ; `set mesh.channel.1.region …` pris en compte
+- [ ] `mesh.enabled false` (+ `save` + `reboot`) → `mesh ver` → « Radio 868 désactivée (mesh.enabled=false) », pas d'« Init radio 868 »
+
+### 11 bis. Copie de secours MeshCore en EEPROM (identité, prefs, régions)
+- [ ] Noter le « Repeater ID » du boot, `mesh get name`, `mesh get freq`, un `mesh set name test`, une région (`mesh region put x` + `mesh region save`) ; la copie est écrite après chaque enregistrement (log « Copie EEPROM MeshCore mise à jour »)
+- [ ] LittleFS effacé (effacement complet de la flash ou `picotool erase`, puis reflash ; pas `mesh erase`, volontaire, voir plus bas) puis reboot → LittleFS reformaté, « /identity/_main.id absent de LittleFS : restauré depuis l'EEPROM », **même Repeater ID**, même nom, mêmes réglages radio, mêmes régions ; événement MESHCORE_RESTORED dans `eventlog`
+- [ ] Modifier un réglage depuis l'appli MeshCore connectée en admin (nom, tx power) puis vider LittleFS → la modification est bien restaurée (la copie suit les enregistrements distants)
+- [ ] Idem après un `mesh set …` par APRS (`my`) ou par MeshCore à distance
+- [ ] Première mise à jour d'une carte existante (LittleFS déjà rempli, EEPROM vierge de copie) → « Copie EEPROM MeshCore mise à jour (3 bloc(s)) » au boot
+- [ ] `mesh erase` (USB) → nouvelle identité au boot suivant (la copie est effacée exprès)
+- [ ] Reboots répétés sans modification → aucune écriture EEPROM de la copie (pas de log « mise à jour »)
+- [ ] EEPROM débranchée pendant un `mesh set name x` → réglage pris en compte, pas de blocage de la tâche mesh ; EEPROM rebranchée + nouvelle modification → copie à jour
+- [ ] Coupure d'alim pendant l'écriture d'un `mesh set` (difficile : tenter 10 fois) → au boot, soit l'ancienne soit la nouvelle valeur, jamais une carte sans identité
+- [ ] Le journal d'événements et l'historique ne sont pas touchés par la copie (`history`, `eventlog` identiques avant/après une série de `mesh set`)
+
+### 12. Mises à jour (OTA série, DFU)
+- [ ] `ota <taille> <md5>` puis envoi du `.bin` brut (`stty raw` + `cat firmware.bin`) → « OK », « OTA OK, redémarrage », `version` = nouvelle version, réglages et identité conservés
+- [ ] MD5 faux → erreur Update, pas de reboot, ancien firmware intact
+- [ ] `ota 0` et taille > place libre LittleFS → erreur Update, CLI toujours vivant
+- [ ] Câble arraché à mi-transfert → « Timeout OTA, annulé » après 10 s, ancien firmware intact
+- [ ] Coupure d'alim pendant le reboot qui suit « OTA OK » → au rallumage, nouveau ou ancien firmware mais jamais une carte morte (garder le câble USB pour un reflash en BOOTSEL)
+- [ ] Image SSTV en attente avant l'OTA → supprimée (attendu)
+
+### 13. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
+- [ ] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâches aprs/beacon/weather/sstv ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent
+- [ ] `aprs.enabled false` : `history` continue de s'enrichir, `relay 1 off`/`on` agit, la coupure sous-tension fonctionne toujours (baisser l'alimentation sous `relay.N.min_mv`), l'historique garde ses valeurs batterie/solaire
+- [ ] `mesh.enabled false` : pas d'« Init radio 868 », pas de tâche mesh ; APRS, balises, météo OK ; `mesh ver` → « Radio 868 désactivée (mesh.enabled=false) »
+- [ ] Les deux à `false` : aucune radio, mais énergie, relais, capteurs, historiques, watchdog et CLI vivants ; télémétrie en CSV via `history`
+- [ ] `aprs.enabled false` : la station météo WH65B n'est plus reçue (433 coupée) et l'historique enregistre alors la sentinelle extérieure (voir §5)
+- [ ] Les deux à `true` (défaut) : comportement normal ; chaque combinaison tourne 30 min sans reboot watchdog (tâches absentes non surveillées)
+- [ ] `system.mode` n'existe plus : `get system.mode` → « Inconnue: system.mode »
+
+### 14. Pannes injectées et récupération
+- [ ] Au boot, chaque carte I2C absente tour à tour (EEPROM, RTC, INA3221, MPPT, BME280, TCA9555) → message W correspondant, le reste fonctionne, aucun reboot
+- [ ] À chaud, chaque carte débranchée 2 min puis rebranchée → logs W (« Erreur lecture INA3221 », « Erreur lecture chargeur solaire », « Erreur lecture BME280 »), pas de blocage, valeurs revenues après rebranchement
+- [ ] INA3221 et MPPT débranchés ensemble à chaud → « Impossible de lire la tension », aucune coupure ni rallumage de relais sur une tension fausse
+- [ ] Connecteur I2C entier débranché > 10 min → sondes ratées chaque minute, puis « Bus I2C muet depuis 600 s : reboot », I2C_DEAD_REBOOT (perdu si l'EEPROM est sur ce bus)
+- [ ] Bus toujours muet → au plus 3 reboots, puis « mode dégradé, plus de reboot » ; rebranché + 10 min sans problème → « compteur de reboots d'auto-réparation remis à zéro »
+- [ ] SDA (GP4) à la masse 30 s puis relâché → « Bus bloqué (SDA bas) : déblocage ÉCHOUÉ » tant que tenu, mesures revenues après (« Bus I2C débloqué à chaud » si libéré entre sonde et déblocage)
+- [ ] SCL (GP5) à la masse 30 s puis relâché → pas de blocage définitif, mesures revenues
+- [ ] SDA à la masse pendant le boot, relâché 30 s après → « déblocage ÉCHOUÉ » au boot ; les capteurs et relais restent-ils absents jusqu'au reboot suivant ? (probable : HAL non réinitialisés, plus de coupure sous-tension)
+- [ ] `reboot` en plein `history` (lectures EEPROM continues), 10 fois → boot correct, au pire « déblocage réussi »
+- [ ] NRESET radio 433 (GP21) brièvement à la masse → sous 60 s « Radio 2 hors RX : remise en réception » ou « muette : réinitialisée » ; puis vérifier qu'une trame du second poste est **réellement reçue** et que `beacon` part sur la bonne fréquence (la puce a perdu sa config : une simple remise en RX la laisserait sourde)
+- [ ] Idem radio 868 (NRESET GP10) → message relayé de nouveau après
+- [ ] NRESET 433 tenu à la masse → 3 réinitialisations en échec (~3 min), « irrécupérable : reboot », RADIO_DEAD_REBOOT ; MeshCore fonctionne entre-temps ; au plus 3 reboots
+- [ ] NRESET relâché après le mode dégradé → la radio revient au contrôle suivant
+- [ ] Radio en reset pendant le boot puis relâchée → « Init radio 433 FAIL » ; est-elle récupérée par le contrôle de santé ? (si le pilote ne se croit pas en RX, jamais contrôlée)
+- [ ] Victron débranché à chaud → après max(60 s, 2 × poll) « Erreur lecture chargeur solaire », tension MPPT à 0, relais pilotés par l'INA seul, aucune fausse coupure ; rebranché → reprise
+- [ ] Alerte MPPT : 3,3 V via 1 kΩ sur GP26 (MPPT présent) → « MPPT: extinction imminente détectée (GPIO) », MPPT_SHUTDOWN (0), statut APRS « ALERTE MPPT: extinction imminente » ; maintenue → une seule alerte
+- [ ] Même chose sans carte MPPT détectée → aucune réaction (broche ignorée)
+- [ ] Alim batterie sous le seuil `energy.mppt_pwr_off_mv` → alerte « (I2C) » de la carte avant sa coupure
+- [ ] `set energy.mppt_pwr_off_mv 11800` → la carte MPPT coupe bien vers 11,8 V (vérifier qu'elle a reçu la valeur) ; MPPT absent → « MPPT: non détecté/échec »
+- [ ] USB débranché/rebranché en fonctionnement → pas de plantage, logs revenus
+- [ ] Terminal ouvert mais figé (picocom suspendu) 5 min en log debug → pas de reboot watchdog (les tâches qui loguent ne doivent pas bloquer sur l'USB)
+
+### 15. Watchdog
+- [ ] Log « Watchdog matériel armé (8000 ms) » ; `eventlog` sans WDT_REBOOT après un boot normal
+- [ ] 6 `reboot` en moins de 5 min → jamais « Reboot cause par watchdog » (reset logiciel non compté)
+- [ ] `set system.watchdog false`, `save`, `reboot` → « Watchdog désactivé (settings.system.watchdog) » ; remettre `true`
+- [ ] Opérations longues légitimes sans reboot : `history` texte complet (~30 s), `eventlog` complet, SSTV scottiedx, OTA complet, `weather.wh65b.timeout 120000` + `resend_delay_ms 60000`
+- [ ] Tâche figée : aucune commande ne le permet → build de test avec une commande temporaire (`for(;;)` dans le CLI) : « Tâche CLI bloquée » après 20 s, reboot ≤ 8 s, « Reboot cause par watchdog (#1) », WDT_REBOOT
+- [ ] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche ; 5 min saines → « Uptime sain : watchdog réarmé »
+- [ ] Même build, blocage dans `setup()` → la boucle de reboot s'arrête après 5
+
+### 16. Alimentation : cas limites
+- [ ] Montée lente 0 → 13 V (0,1 V/s) → un seul démarrage propre, pas de boucle de reboot près du seuil ; noter la tension de démarrage
+- [ ] Descente lente 12,5 → 9 V → relais coupés à 11,75 V, carte MPPT coupée à son seuil, arrêt sans corruption (historique et config intacts au redémarrage)
+- [ ] Batterie vide puis soleil : batterie à 10,5 V (tout éteint), puis entrée panneau alimentée et batterie remontée → redémarrage au seuil `mppt_pwr_on_mv`, relais selon `boot_on` puis coupés si la tension retombe (pas d'oscillation ON/OFF)
+- [ ] 20 coupures d'alim juste après `save` → toujours une config valide au boot (LittleFS ou EEPROM), jamais de valeurs absurdes
+- [ ] 20 coupures d'alim pendant un upload d'image SSTV → LittleFS monte sans reformatage : même « Repeater ID », config chargée depuis LittleFS (un reformatage automatique ferait perdre l'identité MeshCore)
+- [ ] Alim limitée à 1 A à 11,5 V pendant une émission 433 pleine puissance → pas de reset (chute de tension mesurée à l'oscillo)
+- [ ] Émission 433 et 868 simultanées + impulsion relais → pas de brown-out
+- [ ] Commutation des charges réelles sur les relais (Pi, caméra) → pas de reset du RP2040
+- [ ] Froid : carte au congélateur 2 h, alimentée → démarrage à froid OK, RTC à l'heure, porteuses dans ±2 kHz, liaisons APRS et MeshCore OK, écritures EEPROM OK (attention à la condensation à la sortie)
+- [ ] Chaud : boîtier fermé au soleil → BME280 interne < 60 °C, pas de reboot
+
+### 17. Concurrence
+- [ ] SSTV en cours + trames APRS entrantes + `beacon` + `wx` → trames perdues pendant l'émission (attendu), balises en file parties après, pas de reboot
+- [ ] Cycle météo pendant une SSTV → « Radio 433 occupée (SSTV ?), cycle météo sauté »
+- [ ] `set radio.aprs.freq …` pendant une SSTV → « Radio occupée : réglage pris en compte au prochain reboot » ; vérifier la fréquence après la SSTV
+- [ ] SSTV + trafic MeshCore → le 868 relaie pendant l'émission 433 ; mesurer la désensibilisation du 868 quand le 433 émet à 2 W
+- [ ] `history` texte complet pendant le trafic APRS → APRS en attente du verrou pendant le dump (trames perdues ?), MeshCore non affecté, pas de reboot
+- [ ] `./dump_eeprom_csv.sh … history` pendant une sous-tension simulée → impulsions relais réussies (verrou I2C 500 ms) ou retentées au poll suivant
+- [ ] `set radio.aprs.power …` pendant une émission APRS → la trame en cours n'est pas coupée
+- [ ] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée
+- [ ] Commande APRS distante pendant une commande CLI longue → exécutée après, réponse correcte
+- [ ] `mesh …` pendant un relais MeshCore chargé → réponse sous 5 s, sinon « Mesh occupé, commande abandonnée » sans effet de bord
+- [ ] `reboot` distant pendant une SSTV → SSTV coupée par le reboot (attendu), boot propre
+
+### 18. Endurance
+- [ ] 72 h en mode full, antennes ou charges, trafic APRS du second poste (1 trame/min), trafic MeshCore, météo toutes les 10 min, logs enregistrés : `uptime` jamais remis à zéro
+- [ ] Après 72 h : `eventlog 50` sans WDT_REBOOT, RADIO_*, I2C_DEAD_REBOOT ; une nuit sans RADIO_RX_RESTARTED (sinon faux positif du contrôle de santé)
+- [ ] `freemem` relevé toutes les heures (script) → stable à ±1 Ko après la première heure (pas de fuite de tas)
+- [ ] Consommation au repos à 12 V (sans émission) : mode full, `int_thresh` 0 et 10, mode telemetry
+- [ ] Consommation en émission : 433 à 22 dBm (crête + durée d'une balise SF12), 868, SSTV complète → énergie par image
+- [ ] Bilan journalier (Ah/jour) comparé au panneau et à la batterie, nuits d'hiver comprises
+- [ ] Bouclage de l'historique : `telemetry_log_interval 10000` pendant 16 h (> 5411 records) → compteur plafonné, dump dans l'ordre, plus ancien écrasé ; remettre 300000
+- [ ] Usure EEPROM : l'en-tête est réécrit à chaque record ; à 5 min ≈ 105 000 écritures/an pour 1 M de cycles → ne jamais descendre sous 60 s en prod ; nombre d'événements sur 72 h faible
+- [ ] 100 `save` d'affilée → aucune « Erreur save »
+- [ ] Cycle périodique relais sur 72 h → nombre de bascules conforme, aucune ratée
+
+### 19. Sécurité de l'accès distant
+- [ ] N'importe quelle station APRS peut envoyer `set …`, `save`, `defaults`, `relay N off`, `reboot` à l'indicatif (`dfu` est refusée hors USB) : le confirmer sur table et décider d'un filtrage avant de monter
+- [ ] `dfu` par APRS (message à l'indicatif) et par MeshCore (`my dfu`) → « dfu refusée hors USB », la carte ne bascule pas en bootloader ; `reboot` à distance fonctionne toujours ; `dfu` en USB → lecteur RPI-RP2
+- [ ] Mot de passe admin MeshCore par défaut (« password ») → changé et testé
+
+### 20. Check-list avant de monter
+- [ ] Firmware final flashé, `version` et commit git notés
+- [ ] Si `Settings` a changé : `defaults` + `save` + `reboot`, puis réapplication de la config de prod (script de commandes `set`)
+- [ ] `aprs.callsign` (indicatif + SSID), `aprs.latitude`/`longitude`/`altitude`, `aprs.symbol`/`symbolTable`, `aprs.comment`, `aprs.path` WIDE1-1, `aprs.pathTelemetry`
+- [ ] `radio.aprs.freq` 433.775, `bw` 125, `sf` 12, `cr` 5, `power` adaptée (licence, consommation)
+- [ ] Intervalles `aprs.interval.position`/`telemetry`/`weather`/`status` de prod
+- [ ] MeshCore : `mesh get freq`/`bw`/`sf`/`tx`, nom, position, mot de passe admin et invité changés
+- [ ] Relais : `min_mv`/`restore_mv`/`debounce_ms`/`boot_on` adaptés à chaque charge, `energy.relay_manual_timeout_ms`, seuils `energy.mppt_pwr_off_mv`/`on_mv`
+- [ ] Météo : `weather.wh65b.enabled`, décision sur `weather.resend.enabled` ; SSTV : fréquence et puissance légales
+- [ ] `system.watchdog true`, `system.log_level info` (ou `warn`), `system.telemetry_log_interval 300000`, journaux activés, `aprs.enabled true`, `mesh.enabled true`
+- [ ] `clockdate` réglé en UTC depuis un PC NTP juste avant le départ
+- [ ] `history clear` + `eventlog clear` pour partir propre
+- [ ] `save`, coupure totale, rallumage : `list` identique à la config attendue
+- [ ] Sortie de `list` sauvegardée sur le PC (dans le dépôt), avec le `.bin` du firmware et le `Repeater ID`
+- [ ] Dernières 24 h de rodage avec la config finale : `eventlog` vide d'erreurs, `freemem` stable
+- [ ] Antennes branchées et ROS vérifié, connecteurs I2C et VE.Direct bloqués (colle/gaine), câble USB retiré et carte vérifiée sans USB

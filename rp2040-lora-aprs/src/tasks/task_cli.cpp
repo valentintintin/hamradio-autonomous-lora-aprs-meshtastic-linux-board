@@ -63,6 +63,10 @@ static void receiveImageBinary(uint32_t expected_bytes) {
 // "ota <taille> [md5]" puis <taille> octets bruts du .bin : Update les stocke dans LittleFS,
 // le bootloader du core les flashe au reboot. Même lecture par blocs que l'upload image.
 static void receiveOta(char* args) {
+  if (sstv_transmitter.isTransmitting()) {
+    Serial.println("Émission SSTV en cours");
+    return;
+  }
   char* md5 = nullptr;
   uint32_t size = (uint32_t)strtoul(args, &md5, 10);
   while (md5 && *md5 == ' ') {

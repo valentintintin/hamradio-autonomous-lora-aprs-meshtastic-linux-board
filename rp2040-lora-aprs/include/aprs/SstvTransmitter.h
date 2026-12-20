@@ -38,6 +38,7 @@ public:
   bool isUploadComplete() const { return _upload_complete; }
   uint32_t uploadWrittenBytes() const { return _upload_written_bytes; }
   void cancelUpload();
+  bool isTransmitting() const { return _transmitting; }
 
   // Arme un flag et rend la main immédiatement, ne bloque jamais.
   bool requestTransmit(Print* out);
@@ -56,4 +57,5 @@ private:
   bool _upload_complete = false;
 
   volatile bool _transmit_requested = false;
+  volatile bool _transmitting = false;  // l'image est lue pendant l'émission : ni upload ni suppression
 };

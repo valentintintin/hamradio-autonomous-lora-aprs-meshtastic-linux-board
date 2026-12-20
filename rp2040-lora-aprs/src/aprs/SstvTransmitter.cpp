@@ -40,6 +40,12 @@ uint32_t SstvTransmitter::expectedImageBytes() const {
 }
 
 bool SstvTransmitter::beginImageUpload(uint32_t announced_bytes, Print* out) {
+  if (_transmitting) {
+    if (out) {
+      out->println("Émission SSTV en cours");
+    }
+    return false;
+  }
   uint32_t expected = expectedImageBytes();
   if (announced_bytes != expected) {
     if (out) {
@@ -124,6 +130,7 @@ bool SstvTransmitter::consumeTransmitRequest() {
 }
 
 void SstvTransmitter::transmit() {
+  _transmitting = true;
   const SstvModeInfo& info = currentModeInfo();
   LOG_I(TAG, "Début transmission (mode=%s, %dx%d)", info.name, info.width, info.height);
 
@@ -145,5 +152,6 @@ void SstvTransmitter::transmit() {
   _upload_complete = false;
   _upload_written_bytes = 0;
 
+  _transmitting = false;
   LOG_I(TAG, "Transmission terminée");
 }

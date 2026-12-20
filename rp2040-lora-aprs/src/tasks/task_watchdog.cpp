@@ -68,7 +68,8 @@ static bool allTasksAlive() {
     LOG_E(TAG, "Tâche weather bloquée");
     return false;
   }
-  if (isTaskStale(HB_CLI, 10000)) {
+  // set radio.aprs.* : pause() jusqu'à 2 s + fin d'émission jusqu'à 10 s, en une seule commande.
+  if (isTaskStale(HB_CLI, 20000)) {
     LOG_E(TAG, "Tâche CLI bloquée");
     return false;
   }

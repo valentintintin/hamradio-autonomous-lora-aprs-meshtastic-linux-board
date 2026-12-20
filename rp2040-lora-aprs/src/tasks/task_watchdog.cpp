@@ -6,6 +6,7 @@
 #include "core/SelfHeal.h"
 #include "config/Settings.h"
 #include "hal/eeprom/EventLogHistory.h"
+#include "hal/i2c/I2CBus.h"
 #include "tasks/task_heartbeat.h"
 #include <hardware/structs/watchdog.h>
 #include <Timer.h>
@@ -18,6 +19,7 @@
 
 extern Settings settings;
 extern EventLogHistory event_log_history;
+extern I2CBus i2c_bus;
 
 #define TAG "WDT"
 #define WATCHDOG_TIMEOUT_MS         8000              // proche du max matériel RP2040 (~8.3s)
@@ -77,6 +79,35 @@ static bool allTasksAlive() {
   return true;
 }
 
+#define I2C_PROBE_PERIOD_MS 60000
+#define I2C_DEAD_MS         (10UL * 60UL * 1000UL)
+
+// Bus I2C muet alors que des composants y répondaient au boot : un esclave qui tient SDA bas
+// ne se voit pas autrement. Le reboot repasse par I2CBus::begin() (déblocage du bus).
+static void checkI2cBus() {
+  static unsigned long next_probe = 0;
+  static bool logged = false;
+  if (!i2c_bus.hasDetected()) {
+    return;
+  }
+  if ((long)(millis() - next_probe) >= 0) {
+    next_probe = millis() + I2C_PROBE_PERIOD_MS;
+    if (!i2c_bus.probe()) {
+      selfHealProblem();
+    }
+  }
+  if (i2c_bus.msSinceOk() < I2C_DEAD_MS) {
+    return;
+  }
+  selfHealProblem();
+  if (!logged) {
+    logged = true;
+    LOG_E(TAG, "Bus I2C muet depuis %lu s : reboot (limité à 3 consécutifs)", i2c_bus.msSinceOk() / 1000);
+    event_log_history.log(EVENT_I2C_DEAD_REBOOT, (int32_t)(i2c_bus.msSinceOk() / 1000));  // échoue si l'EEPROM est sur ce bus : sans conséquence
+  }
+  selfHealReboot();  // false une fois la limite atteinte : mode dégradé
+}
+
 uint32_t g_wdt_reboot_count = 0;
 bool g_wdt_disarmed_by_reboots = false;
 
@@ -126,6 +157,8 @@ void taskWatchdog(void* params) {
   bool healthy_uptime_reached = false;
   Timer rtc_retry_timer(60000);  // sans puce RTC, une tentative par minute seulement
 
+  i2c_bus.scan();  // relevé des composants qui répondent, une fois le boot terminé
+
   for (;;) {
     // Retenté ici tant que la puce RTC externe n'est pas détectée (glitch I2C
     // au boot, etc.), une fois par minute ; s'arrête de lui-même une fois isPresent() vrai.
@@ -139,6 +172,7 @@ void taskWatchdog(void* params) {
     }
 
     selfHealTick();
+    checkI2cBus();
 
     if (!wdt_armed) {
       // Une série transitoire de reboots ne doit pas laisser la carte sans

@@ -29,6 +29,7 @@ enum EventCode : uint16_t {
   EVENT_RADIO_RX_RESTARTED,        // data0 = radio (1=868 MeshCore, 2=433 APRS) : puce hors RX, remise en réception
   EVENT_RADIO_REINIT,              // data0 = radio : puce muette, reset matériel + reconfiguration
   EVENT_RADIO_DEAD_REBOOT,         // data0 = radio : 3 réinitialisations en échec, reboot
+  EVENT_I2C_DEAD_REBOOT,           // data0 = secondes sans réponse d'un composant I2C détecté au boot, reboot
 };
 
 inline const char* eventCodeName(uint16_t code) {
@@ -43,6 +44,7 @@ inline const char* eventCodeName(uint16_t code) {
     case EVENT_RADIO_RX_RESTARTED:        return "RADIO_RX_RESTARTED";
     case EVENT_RADIO_REINIT:              return "RADIO_REINIT";
     case EVENT_RADIO_DEAD_REBOOT:         return "RADIO_DEAD_REBOOT";
+    case EVENT_I2C_DEAD_REBOOT:           return "I2C_DEAD_REBOOT";
     default:                              return "?";
   }
 }

@@ -1,5 +1,3 @@
-// taskWeather attend 120 s au boot (WEATHER_BOOT_DELAY_MS, non réduit en natif) :
-// les tests qui la font tourner ne s'exécutent que si WEATHER_TASK_SLOW=1.
 #include <unity.h>
 #include <string.h>
 #include <stdlib.h>
@@ -71,10 +69,6 @@ static size_t fskTxCount() {
 
 static bool started = false;
 static bool slowGate() {
-  if (!getenv("WEATHER_TASK_SLOW")) {
-    TEST_IGNORE_MESSAGE("lent (120 s de délai de boot) : WEATHER_TASK_SLOW=1 pour l'exécuter");
-    return false;
-  }
   if (!started) {
     settings.weather.wh65b_enabled = true;
     settings.weather.wh65b_rx_timeout_ms = 300;
@@ -93,7 +87,7 @@ static void test_valid_frame_fills_telemetry() {
   uint8_t b[WH65B_PAYLOAD_LEN];
   frame(b, 600, 55);  // 20.0 C
   push(b);
-  TEST_ASSERT_TRUE_MESSAGE(waitValid(135000), "trame non prise en compte");
+  TEST_ASSERT_TRUE_MESSAGE(waitValid(5000), "trame non prise en compte");
   TEST_ASSERT_EQUAL(90, telemetry.weather_outside.wind_dir_deg);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 264 * 0.125f * 0.51f, telemetry.weather_outside.wind_avg_ms);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 10 * 0.51f, telemetry.weather_outside.wind_max_ms);

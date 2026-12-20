@@ -4,4 +4,4 @@
 // valides sans vérifier rp2040.getResetReason() == RP2040::WDT_RESET d'abord. scratch[4..7] réservés par
 // pico-sdk (watchdog_reboot()) — ne pas y toucher.
 #define SCRATCH_WDT_REBOOT_COUNT   0  // tasks/task_watchdog.cpp : compteur de reboots watchdog consécutifs
-#define SCRATCH_RELAY_STATE_MASK   1  // hal/relay/RelayHal.cpp   : bit i = état ON/OFF du relais i (0..RELAY_COUNT-1)
+#define SCRATCH_RELAY_STATE_MASK   1  // hal/relay/RelayHal.cpp   : bit i = état ON/OFF du relais i (0..RELAY_COUNT-1), bit 8+i = coupé par sous-tension

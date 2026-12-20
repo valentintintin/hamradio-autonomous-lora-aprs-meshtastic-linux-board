@@ -22,7 +22,7 @@ public:
   explicit RelayHal(Tca9555Hal& expander) : _expander(&expander), _initialized(false) {}
 
   bool begin();
-  bool setState(uint8_t index, bool on, uint32_t timeout_ms = 0);
+  bool setState(uint8_t index, bool on, uint32_t timeout_ms = 0, bool low_voltage_cut = false);
   bool getState(uint8_t index) const;
   bool isInitialized() const { return _initialized; }
 

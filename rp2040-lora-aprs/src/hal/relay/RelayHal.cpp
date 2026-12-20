@@ -18,13 +18,13 @@ bool RelayHal::begin() {
 
   uint32_t mask = watchdog_hw->scratch[SCRATCH_RELAY_STATE_MASK];
   for (uint8_t i = 0; i < RELAY_COUNT; i++) {
-    relays[i].setState((mask & (1u << i)) != 0);
+    relays[i].setState((mask & (1u << i)) != 0, 0, (mask & (1u << (8 + i))) != 0);
   }
 
   return _initialized;
 }
 
-bool RelayHal::setState(uint8_t index, bool on, uint32_t timeout_ms) {
+bool RelayHal::setState(uint8_t index, bool on, uint32_t timeout_ms, bool low_voltage_cut) {
   if (!_initialized || index >= RELAY_COUNT) {
     return false;
   }
@@ -34,7 +34,12 @@ bool RelayHal::setState(uint8_t index, bool on, uint32_t timeout_ms) {
   Tca9555GpioHal pin(*_expander, bit, /*asOutput=*/true);
   pin.pulse(true, RELAY_PULSE_MS);
 
-  relays[index].setState(on, timeout_ms);
+  relays[index].setState(on, timeout_ms, low_voltage_cut);
+  if (low_voltage_cut) {
+    watchdog_hw->scratch[SCRATCH_RELAY_STATE_MASK] |= 1u << (8 + index);
+  } else {
+    watchdog_hw->scratch[SCRATCH_RELAY_STATE_MASK] &= ~(1u << (8 + index));
+  }
 
   if (on) {
     watchdog_hw->scratch[SCRATCH_RELAY_STATE_MASK] |= 1u << index;
@@ -53,7 +58,7 @@ void RelayHal::update(float voltage_mv) {
   for (uint8_t i = 0; i < RELAY_COUNT; i++) {
     bool wanted = relays[i].getState();
     if (relays[i].update(voltage_mv, wanted)) {
-      setState(i, wanted);
+      setState(i, wanted, 0, relays[i].isLowVoltageCut());
     }
   }
 }

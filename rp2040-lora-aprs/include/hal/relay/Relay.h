@@ -13,10 +13,12 @@ public:
 
   bool update(float voltage_mv, bool &wantedState);
 
-  void setState(bool on, uint32_t timeout_ms = 0);
+  // low_voltage_cut : vrai seulement quand la coupure vient de la sous-tension (hystérésis).
+  void setState(bool on, uint32_t timeout_ms = 0, bool low_voltage_cut = false);
 
   bool isManualOverride() const { return _manual_override; }
   bool getState() const { return _state; }
+  bool isLowVoltageCut() const { return _low_voltage_cut; }
   uint8_t getIndex() const { return _index; }
 
 private:
@@ -28,11 +30,10 @@ private:
   ThresholdDebounce _cutoff_debounce;
 
   Timer _periodic_timer;
-  bool _periodic_should_reset = false;
+  bool _low_voltage_cut = false; // seul cas où la tension rallume le relais
 
   bool _manual_override = false;
   Timer _manual_override_timer;
 
-  bool isInVoltageRange(float voltage_mv, bool relayState);
   bool updatePeriodic(bool &relayState);
 };

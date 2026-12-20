@@ -14,7 +14,6 @@ enum LogLevel : uint8_t {
 
 extern LogLevel g_log_level;
 inline time_t currentTime = 0;
-inline tm *timeinfo;
 
 inline const char* logLevelPrefix(LogLevel lvl) {
   switch (lvl) {
@@ -28,21 +27,22 @@ inline const char* logLevelPrefix(LogLevel lvl) {
 }
 
 // Basé sur millis() et non l'heure RTC : dépendre de rtc_clock créerait un cycle d'include (Log.h est inclus partout, y compris par le code RTC).
-inline const char* logUptime() {
-  static char buf[32];
-  timeinfo = localtime(&currentTime);
-  const auto n = strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", timeinfo);
+// Tampon fourni par l'appelant et gmtime_r : réentrant (plusieurs tâches sur 2 cœurs).
+inline const char* logUptime(char* buf, size_t len) {
+  tm tmv;
+  gmtime_r(&currentTime, &tmv);
+  const auto n = strftime(buf, len, "%Y-%m-%dT%H:%M:%S", &tmv);
   const unsigned long ms = millis();
   const unsigned int hh = ms / 3600000UL;
   const unsigned int mm = (ms / 60000UL) % 60;
   const unsigned int ss = (ms / 1000UL) % 60;
-  snprintf(buf + n, sizeof(buf) - n, " up %02u:%02u:%02u", hh, mm, ss);
+  snprintf(buf + n, len - n, " up %02u:%02u:%02u", hh, mm, ss);
   return buf;
 }
 
 #ifdef NATIVE_BUILD
 void nativeLogTee(const char* prefix, const char* uptime, const char* tag, const char* fmt, ...);
-#define NATIVE_LOG_TEE(lvl, tag, fmt, ...) nativeLogTee(logLevelPrefix(lvl), logUptime(), tag, fmt, ##__VA_ARGS__);
+#define NATIVE_LOG_TEE(lvl, tag, fmt, ...) nativeLogTee(logLevelPrefix(lvl), logUptime(_ts, sizeof(_ts)), tag, fmt, ##__VA_ARGS__);
 #else
 #define NATIVE_LOG_TEE(lvl, tag, fmt, ...)
 #endif
@@ -50,7 +50,8 @@ void nativeLogTee(const char* prefix, const char* uptime, const char* tag, const
 #define LOG_MSG(lvl, tag, fmt, ...) \
   do { \
     if ((lvl) <= g_log_level) { \
-      Serial.printf("%s [%s] [%-8s] " fmt "\n", logLevelPrefix(lvl), logUptime(), tag, ##__VA_ARGS__); \
+      char _ts[32]; \
+      Serial.printf("%s [%s] [%-8s] " fmt "\n", logLevelPrefix(lvl), logUptime(_ts, sizeof(_ts)), tag, ##__VA_ARGS__); \
       NATIVE_LOG_TEE(lvl, tag, fmt, ##__VA_ARGS__) \
     } \
   } while(0)

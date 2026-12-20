@@ -18,11 +18,15 @@ bool RelayHal::begin() {
   bool output_ok = _expander->writeOutputPort(TCA9555_RELAY_PORT, 0x00);
   _initialized = output_ok && _expander->writeConfigPort(TCA9555_RELAY_PORT, 0x00);
 
+  if (!_initialized) {
+    return false;  // expandeur absent : le scratch ne dit rien de l'état réel, retenté plus tard par la tâche énergie
+  }
+
   // Relais bistables : le scratch n'est valide qu'après un reset logiciel/watchdog. Après une
   // coupure totale il vaut 0 alors que les relais gardent leur position : on impose boot_on.
   const auto reason = rp2040.getResetReason();
   const bool warm = reason == RP2040::WDT_RESET || reason == RP2040::SOFT_RESET;
-  if (_initialized && !warm) {
+  if (!warm) {
     for (uint8_t i = 0; i < RELAY_COUNT; i++) {
       setState(i, settings.relay[i].boot_on);
     }

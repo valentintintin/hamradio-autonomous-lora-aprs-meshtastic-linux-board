@@ -159,6 +159,13 @@ static void test_begin_failure_not_initialized() {
   TEST_ASSERT_FALSE(hal->begin());
   TEST_ASSERT_FALSE(hal->setState(0, true));
   hal->update(5000);  // ne doit rien faire
+
+  // Récupération tardive à froid : boot_on appliqué (scratch non lu à l'échec)
+  settings.relay[0].boot_on = true;
+  SCRATCH = 0;
+  setPresent(true);
+  TEST_ASSERT_TRUE(hal->begin());
+  TEST_ASSERT_TRUE(hal->getState(0));
 }
 
 static void test_update_low_voltage_cut_then_restore_pulses_and_flags() {

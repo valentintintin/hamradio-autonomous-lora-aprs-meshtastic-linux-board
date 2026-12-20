@@ -55,6 +55,19 @@ extern SettingsManager settings_manager;
 extern SettingsRegistry settings_registry;
 extern SstvTransmitter sstv_transmitter;
 
+// Radio 868 initialisée ? Sinon BUSY peut rester bloqué : randomByte() attendrait ~1 s par commande SPI
+// (identité > 8 s, reboots watchdog en boucle). Source d'aléa sans radio dans ce cas.
+static bool g_mesh_radio_ok = false;
+
+class HwRng : public mesh::RNG {
+public:
+  void random(uint8_t* dest, size_t sz) override {
+    for (size_t i = 0; i < sz; i++) {
+      dest[i] = rp2040.hwrand32() & 0xFF;
+    }
+  }
+};
+
 void bootInitCore() {
   Serial.begin(115200);
   delay(2000); // laisse le temps à l'USB CDC de s'énumérer avant les premiers logs
@@ -109,7 +122,8 @@ void bootInitRadios() {
   uint8_t mode = settings.system.mode;
 
   if (modeHasMeshcore(mode)) {
-    if (!mesh_radio_init()) {
+    g_mesh_radio_ok = mesh_radio_init();
+    if (!g_mesh_radio_ok) {
       LOG_E("RADIO", "Init radio 868 FAIL");
     } else {
       LOG_I("RADIO", "Init radio 868 OK");
@@ -130,7 +144,7 @@ void bootSeedRng() {
   if (!modeHasMeshcore(settings.system.mode)) {
     return;
   }
-  fast_rng.begin(radio_get_rng_seed());
+  fast_rng.begin(g_mesh_radio_ok ? radio_get_rng_seed() : (long)(rp2040.hwrand32() >> 1));
 }
 
 void bootInitIdentity() {
@@ -143,10 +157,12 @@ void bootInitIdentity() {
 
   if (!store.load("_main", the_mesh.self_id)) {
     LOG_W("MESH", "Génération nouvelle identité");
-    the_mesh.self_id = radio_new_identity();
+    HwRng hw_rng;
+    auto newIdentity = [&]() { return g_mesh_radio_ok ? radio_new_identity() : mesh::LocalIdentity(&hw_rng); };
+    the_mesh.self_id = newIdentity();
     int count = 0;
     while (count < 10 && (the_mesh.self_id.pub_key[0] == 0x00 || the_mesh.self_id.pub_key[0] == 0xFF)) {  // 0x00/0xFF réservés par le protocole MeshCore, à éviter
-      the_mesh.self_id = radio_new_identity();
+      the_mesh.self_id = newIdentity();
       count++;
     }
     store.save("_main", the_mesh.self_id);

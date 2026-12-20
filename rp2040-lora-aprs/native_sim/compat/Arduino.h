@@ -218,6 +218,7 @@ public:
   void wdt_begin(uint32_t timeout_ms);
   void wdt_reset();
   uint32_t getFreeHeap();
+  uint32_t hwrand32() { return (uint32_t)random(); }
   void reboot();
   void rebootToBootloader();
 

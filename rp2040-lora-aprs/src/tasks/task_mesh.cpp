@@ -9,9 +9,11 @@ extern MyMesh the_mesh;
 
 #define TAG "MESH-TSK"
 
-// Cf. commentaire équivalent dans task_aprs.cpp : plafond bien en dessous du
-// seuil "bloquée" du watchdog (90s).
-#define MESH_TASK_MAX_WAIT_MS 60000
+// MeshCore programme des envois et traitements différés (retransmission,
+// file RX retardée calcRxDelay, nouvel essai CAD, échantillonnage du noise
+// floor) que rien ne réveille : le plafond doit rester court. Une interruption
+// radio réveille la tâche immédiatement.
+#define MESH_TASK_MAX_WAIT_MS 20
 
 void taskMeshLoop(void* params) {
   (void)params;

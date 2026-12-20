@@ -103,14 +103,35 @@ namespace {
 // récursif: plus permissif qu'un vrai mutex non-récursif, jamais moins sûr.
 struct NativeSem {
   std::recursive_timed_mutex m;
+  // Sémaphore binaire (give possible depuis un autre thread que le take)
+  bool binary = false;
+  bool given = false;
+  std::mutex bm;
+  std::condition_variable bcv;
 };
 }
 
 SemaphoreHandle_t xSemaphoreCreateMutex() { return new NativeSem(); }
 SemaphoreHandle_t xSemaphoreCreateRecursiveMutex() { return new NativeSem(); }
+SemaphoreHandle_t xSemaphoreCreateBinary() {
+  auto* s = new NativeSem();
+  s->binary = true;
+  return s;
+}
 
 BaseType_t xSemaphoreTake(SemaphoreHandle_t sem, TickType_t timeout) {
   auto* s = static_cast<NativeSem*>(sem);
+  if (s->binary) {
+    std::unique_lock<std::mutex> lock(s->bm);
+    auto ready = [s] { return s->given; };
+    if (timeout == portMAX_DELAY) {
+      s->bcv.wait(lock, ready);
+    } else if (!s->bcv.wait_for(lock, std::chrono::milliseconds(timeout), ready)) {
+      return pdFALSE;
+    }
+    s->given = false;
+    return pdTRUE;
+  }
   if (timeout == portMAX_DELAY) {
     s->m.lock();
     return pdTRUE;
@@ -119,7 +140,16 @@ BaseType_t xSemaphoreTake(SemaphoreHandle_t sem, TickType_t timeout) {
 }
 
 BaseType_t xSemaphoreGive(SemaphoreHandle_t sem) {
-  static_cast<NativeSem*>(sem)->m.unlock();
+  auto* s = static_cast<NativeSem*>(sem);
+  if (s->binary) {
+    {
+      std::lock_guard<std::mutex> lock(s->bm);
+      s->given = true;
+    }
+    s->bcv.notify_one();
+    return pdTRUE;
+  }
+  s->m.unlock();
   return pdTRUE;
 }
 

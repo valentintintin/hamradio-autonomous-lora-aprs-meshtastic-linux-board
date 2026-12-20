@@ -16,7 +16,6 @@
 #include "core/Reboot.h"
 #endif
 
-extern MyMesh the_mesh;
 extern CommandHandler command_handler;
 extern SstvTransmitter sstv_transmitter;
 
@@ -143,8 +142,12 @@ void taskCli(void* params) {
         if (*cmd != '\0') {
           if (strncmp(cmd, "mesh ", 5) == 0) {
             reply_buf[0] = '\0';
-            the_mesh.handleCommand(0, cmd + 5, reply_buf);
-            if (reply_buf[0]) {
+            MeshCmdResult r = meshRunCommand(cmd + 5, reply_buf, sizeof(reply_buf));
+            if (r == MESH_CMD_INACTIVE) {
+              Serial.printf("  -> MeshCore inactif\n");
+            } else if (r == MESH_CMD_BUSY) {
+              Serial.printf("  -> Mesh occupé, commande abandonnée\n");
+            } else if (reply_buf[0]) {
               Serial.printf("  -> %s\n", reply_buf);
             }
             LOG_D(TAG, "MeshCore: %s", cmd + 5);

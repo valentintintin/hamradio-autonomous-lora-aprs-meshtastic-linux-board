@@ -34,3 +34,8 @@ void taskWeather(void* params);
 void taskCli(void* params);
 void taskWatchdog(void* params);
 void taskSstv(void* params);
+
+// Exécute une commande MeshCore dans la tâche mesh (MeshCore n'est pas thread-safe).
+// INACTIVE : pas de tâche mesh ; BUSY : pas de réponse en 5 s (reply non modifié).
+enum MeshCmdResult { MESH_CMD_OK, MESH_CMD_INACTIVE, MESH_CMD_BUSY };
+MeshCmdResult meshRunCommand(const char* cmd, char* reply, size_t reply_size);

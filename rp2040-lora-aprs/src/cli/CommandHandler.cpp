@@ -244,7 +244,7 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
 
     // If meshcore channel have changed, we need to recompute the hash
     if (strncmp(key, "mesh.channel.", 13) == 0 && modeHasMeshcore(settings.system.mode)) {
-      the_mesh.loadChannelsFromSettings();
+      the_mesh.requestChannelReload();
     }
   } else {
     if (!settings_registry.find(key)) {

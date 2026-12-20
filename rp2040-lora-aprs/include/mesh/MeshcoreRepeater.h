@@ -33,6 +33,15 @@ public:
 
     void loadChannelsFromSettings();
 
+    // Rechargement différé : appliqué par la tâche mesh (MeshCore non thread-safe).
+    void requestChannelReload() { _reload_channels = true; }
+    void requestChannelReloadApply() {
+        if (_reload_channels) {
+            _reload_channels = false;
+            loadChannelsFromSettings();
+        }
+    }
+
 protected:
     int searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) override;
     void onGroupDataRecv(mesh::Packet* packet, uint8_t type, const mesh::GroupChannel& channel, uint8_t* data,
@@ -43,4 +52,5 @@ private:
     bool getKeyFromRegion(const char* region_name, TransportKey& scope);
 
     MeshcoreChannelRegion channels[MAX_GROUP_CHANNELS] = {};
+    volatile bool _reload_channels = false;
 };

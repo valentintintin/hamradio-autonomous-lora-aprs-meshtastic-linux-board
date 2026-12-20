@@ -26,6 +26,14 @@ public:
 
     void handleCommand(uint32_t sender_timestamp, char* command, char* reply);
 
+    // Points d'enregistrement de MeshCore (CLI, app, commande distante : tous passent par la tâche mesh) :
+    // la copie EEPROM est mise à jour juste après chacun d'eux.
+    void savePrefs() override;
+    bool saveRegions() override;
+    void saveIdentity(const mesh::LocalIdentity& new_id) override;
+    // Effacement volontaire (`mesh erase`) : la copie EEPROM est effacée aussi, le répéteur repart à neuf.
+    bool formatFileSystem() override;
+
     // Concaténation à la compilation (littéraux) : nôtre puis celui de MeshCore.
     // Sert aussi à la commande "version" du CommandHandler (une seule source).
     const char* getFirmwareVer() override { return APP_VERSION " / MC " FIRMWARE_VERSION; }

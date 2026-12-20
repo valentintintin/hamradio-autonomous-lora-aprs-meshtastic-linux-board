@@ -7,9 +7,10 @@
 
 #include "target.h"
 
-// Plan mémoire EEPROM (128KB) : [0,1024) Settings · [1024,114688) TelemetryHistory
-// · [114688=EVENT_LOG_ADDR, 131072) EventLogHistory. Les tailles réservées
-// doivent rester cohérentes avec TELEMETRY_HISTORY_RESERVED_TAIL_BYTES.
+// Plan mémoire EEPROM (128KB) : [0,1024) Settings · [1024,3584) copie de secours MeshCore
+// (MeshcoreBackup.h) · [3584,114688) TelemetryHistory · [114688=EVENT_LOG_ADDR, 131072) EventLogHistory.
+// Les tailles réservées doivent rester cohérentes avec TELEMETRY_HISTORY_RESERVED_TAIL_BYTES
+// (static_assert dans TelemetryHistory.h).
 
 #define EVENT_LOG_MAGIC            0x45564C47  // "EVLG"
 #define EVENT_LOG_VERSION          1
@@ -30,6 +31,7 @@ enum EventCode : uint16_t {
   EVENT_RADIO_REINIT,              // data0 = radio : puce muette, reset matériel + reconfiguration
   EVENT_RADIO_DEAD_REBOOT,         // data0 = radio : 3 réinitialisations en échec, reboot
   EVENT_I2C_DEAD_REBOOT,           // data0 = secondes sans réponse d'un composant I2C détecté au boot, reboot
+  EVENT_MESHCORE_RESTORED,         // data0 = nb de fichiers MeshCore (identité, prefs, régions) recréés depuis l'EEPROM au boot
 };
 
 inline const char* eventCodeName(uint16_t code) {
@@ -45,6 +47,7 @@ inline const char* eventCodeName(uint16_t code) {
     case EVENT_RADIO_REINIT:              return "RADIO_REINIT";
     case EVENT_RADIO_DEAD_REBOOT:         return "RADIO_DEAD_REBOOT";
     case EVENT_I2C_DEAD_REBOOT:           return "I2C_DEAD_REBOOT";
+    case EVENT_MESHCORE_RESTORED:         return "MESHCORE_RESTORED";
     default:                              return "?";
   }
 }

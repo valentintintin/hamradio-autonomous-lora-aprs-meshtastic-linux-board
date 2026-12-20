@@ -22,6 +22,7 @@
 #include "hal/chargers/ChargeControllerHal.h"
 #include "hal/eeprom/TelemetryHistory.h"
 #include "hal/eeprom/EventLogHistory.h"
+#include "hal/eeprom/MeshcoreBackup.h"
 #include "hal/gpio/Tca9555Hal.h"
 #include "hal/relay/RelayHal.h"
 #include "hal/relay/Relay.h"
@@ -61,6 +62,7 @@ Bme280Hal bme280(i2c_bus);
 VictronHal victron(Serial1);
 InaChargerHal ina_charger(ina3221);
 M24M01Hal eeprom(i2c_bus);
+MeshcoreBackup meshcore_backup(eeprom);
 
 // Un seul des trois (MPPT I2C / Victron VE.Direct / repli INA3221) est retenu ;
 // déterminé au boot (bootInitSensors), nullptr si aucun détecté.

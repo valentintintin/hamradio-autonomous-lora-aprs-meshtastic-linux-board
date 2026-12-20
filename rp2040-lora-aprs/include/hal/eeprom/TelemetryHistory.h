@@ -3,21 +3,31 @@
 #include "M24M01Hal.h"
 #include "hal/Telemetry.h"
 #include "EepromRing.h"
+#include "EventLogHistory.h"
+#include "MeshcoreBackup.h"
 #include "core/Log.h"
 #include <stdint.h>
 
 #include "target.h"
 
-// ~5166 records à 22 bytes/record dans les ~111KB disponibles, soit ~18 jours
-// d'historique à 5min/record. Plan mémoire EEPROM : cf. hal/eeprom/EventLogHistory.h.
+// ~5049 records à 22 bytes/record dans les ~110KB disponibles, soit ~17,5 jours
+// d'historique à 5min/record (la copie MeshCore, 2560 octets, en a pris 117 = ~9,75 h).
+// Plan mémoire EEPROM : cf. hal/eeprom/EventLogHistory.h.
 
 #define TELEMETRY_HISTORY_MAGIC     0x54454C48  // "TELH"
 #define TELEMETRY_HISTORY_VERSION   1
 
-#define TELEMETRY_HISTORY_ADDR      1024
+// Juste après la copie MeshCore. Un changement d'adresse invalide l'ancien en-tête : l'historique repart à zéro.
+#define TELEMETRY_HISTORY_ADDR      (MESHCORE_BACKUP_ADDR + MESHCORE_BACKUP_BYTES)
 
 // Doit rester cohérent avec EVENT_LOG_RESERVED_BYTES (hal/eeprom/EventLogHistory.h).
 #define TELEMETRY_HISTORY_RESERVED_TAIL_BYTES (16 * 1024)
+
+static_assert(M24M01_SIZE_BYTES - TELEMETRY_HISTORY_RESERVED_TAIL_BYTES == EVENT_LOG_ADDR,
+              "l'historique de télémétrie doit finir où commence le journal d'événements");
+static_assert(TELEMETRY_HISTORY_ADDR >= MESHCORE_BACKUP_ADDR + MESHCORE_BACKUP_BYTES,
+              "l'historique de télémétrie chevauche la copie MeshCore");
+static_assert(TELEMETRY_HISTORY_ADDR + sizeof(EepromRingHeader) + 22 < EVENT_LOG_ADDR, "aucune place pour l'historique");
 
 // Type compact dédié au stockage : EnergyData (Telemetry.h) est en float
 // (8 bytes/champ), ferait passer TelemetryRecord de 22 à 30 bytes et créerait

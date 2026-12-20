@@ -5,6 +5,7 @@
 #include "SimSettingsJson.h"
 #include "hal/eeprom/TelemetryHistory.h"
 #include "hal/eeprom/EventLogHistory.h"
+#include "hal/eeprom/MeshcoreBackup.h"
 #include <ArduinoJson.h>
 #include <cstdio>
 #include <cstring>
@@ -15,9 +16,9 @@
 // et EventLogHistory.h — à garder synchronisé si ce plan mémoire change.
 namespace {
 
-enum class Zone { Settings, TelemetryHeader, TelemetryRecord, EventLogHeader, EventLogRecord };
+enum class Zone { Settings, Meshcore, TelemetryHeader, TelemetryRecord, EventLogHeader, EventLogRecord };
 
-constexpr uint32_t kTelemetryAddr = 1024;
+constexpr uint32_t kTelemetryAddr = TELEMETRY_HISTORY_ADDR;
 constexpr uint32_t kTelemetryHdrSize = 12;
 constexpr uint32_t kTelemetryRecSize = 22;
 constexpr uint32_t kEventLogAddr = 114688;
@@ -32,9 +33,13 @@ Zone locateZone(uint32_t address, std::string& path) {
   std::string dir = eepromDir();
   char buf[48];
 
-  if (address < kTelemetryAddr) {
+  if (address < MESHCORE_BACKUP_ADDR) {
     path = dir + "/settings.json";
     return Zone::Settings;
+  }
+  if (address < kTelemetryAddr) {
+    path = dir + "/meshcore_backup.bin";  // octets bruts de toute la zone
+    return Zone::Meshcore;
   }
   if (address < kEventLogAddr) {
     if (address == kTelemetryAddr) {
@@ -197,6 +202,14 @@ bool M24M01Hal::read(uint32_t address, uint8_t* data, size_t len) {
   std::string path;
   Zone zone = locateZone(address, path);
 
+  if (zone == Zone::Meshcore) {
+    std::string raw;
+    readFileToString(path, raw);
+    raw.resize(MESHCORE_BACKUP_BYTES, '\xFF');
+    memcpy(data, raw.data() + (address - MESHCORE_BACKUP_ADDR), len);
+    return address + len <= kTelemetryAddr;
+  }
+
   std::string json;
   if (!readFileToString(path, json)) {
     memset(data, 0xFF, len);  // 0xFF = état "vierge" d'une EEPROM jamais écrite, comme le vrai chip
@@ -235,6 +248,17 @@ bool M24M01Hal::write(uint32_t address, const uint8_t* data, size_t len) {
 
   std::string path;
   Zone zone = locateZone(address, path);
+
+  if (zone == Zone::Meshcore) {
+    if (address + len > kTelemetryAddr) {
+      return false;
+    }
+    std::string raw;
+    readFileToString(path, raw);
+    raw.resize(MESHCORE_BACKUP_BYTES, '\xFF');
+    memcpy(&raw[address - MESHCORE_BACKUP_ADDR], data, len);
+    return writeStringToFile(path, raw);
+  }
 
   std::string json;
   switch (zone) {

@@ -4,9 +4,13 @@
 #include <base64.hpp>
 
 #include "core/Log.h"
+
+#include "hal/eeprom/MeshcoreBackup.h"
+#include <LittleFS.h>
 #include <target.h>
 
 extern CommandHandler command_handler;
+extern MeshcoreBackup meshcore_backup;
 
 #define PUBLIC_GROUP_PSK                "izOH6cXN6mrJ5e26oRXNcg=="
 
@@ -36,6 +40,30 @@ void MeshcoreRepeater::handleCommand(const uint32_t sender_timestamp, char* comm
   if ((strncmp(cmd, "time ", 5) == 0 || strncmp(cmd, "clock sync", 10) == 0) && strstr(reply, "OK - clock set")) {
     externalRtc.writeTime(rtc_clock.getCurrentTime());
   }
+}
+
+void MeshcoreRepeater::savePrefs() {
+  MyMesh::savePrefs();
+  meshcore_backup.sync(LittleFS);
+}
+
+bool MeshcoreRepeater::saveRegions() {
+  const bool ok = MyMesh::saveRegions();
+  meshcore_backup.sync(LittleFS);
+  return ok;
+}
+
+void MeshcoreRepeater::saveIdentity(const mesh::LocalIdentity& new_id) {
+  MyMesh::saveIdentity(new_id);
+  meshcore_backup.sync(LittleFS);
+}
+
+bool MeshcoreRepeater::formatFileSystem() {
+  const bool ok = MyMesh::formatFileSystem();
+  if (ok) {
+    meshcore_backup.invalidate();
+  }
+  return ok;
 }
 
 int MeshcoreRepeater::searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) {

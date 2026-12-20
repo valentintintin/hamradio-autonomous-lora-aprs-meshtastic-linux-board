@@ -37,8 +37,9 @@ public:
     i = _ved.read(VE_PANEL_VOLTAGE);
     telemetry.solar_mppt.voltage_mv = (float)i;
 
-    i = _ved.read(VE_PANEL_POWER) / i;
-    telemetry.solar_mppt.current_ma = (float)i;
+    // Courant panneau = puissance (W) * 1e6 / tension (mV) ; 0 la nuit (tension nulle).
+    int32_t pv_mv = i;
+    telemetry.solar_mppt.current_ma = pv_mv > 0 ? _ved.read(VE_PANEL_POWER) * 1e6f / pv_mv : 0;
 
     i = _ved.read(VE_STATE_OF_OPERATION);
     telemetry.mppt_status = i;

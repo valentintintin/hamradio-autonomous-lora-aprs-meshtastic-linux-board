@@ -76,34 +76,47 @@ static bool allTasksAlive() {
   return true;
 }
 
+uint32_t g_wdt_reboot_count = 0;
+bool g_wdt_disarmed_by_reboots = false;
+
+// Appelée tout en tête de setup() : un blocage pendant le boot doit aussi
+// être rattrapé. Ni log ni EEPROM ici, pas encore prêts (repris par taskWatchdog).
+void watchdogEarlyInit() {
+  uint32_t count = watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT];
+  if (rp2040.getResetReason() == RP2040::WDT_RESET) {
+    count++;
+  } else {
+    count = 0;
+  }
+  watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = count;
+  g_wdt_reboot_count = count;
+  // Au-delà du max, on n'arme pas : sinon un blocage récurrent dans setup() boucle à l'infini.
+  g_wdt_disarmed_by_reboots = count > WATCHDOG_MAX_CONSECUTIVE_REBOOTS;
+  if (!g_wdt_disarmed_by_reboots) {
+    rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
+  }
+}
+
 void taskWatchdog(void* params) {
   (void)params;
 
-  bool wdt_armed = settings.system.watchdog_enabled;
-  bool disarmed_by_reboots = false;  // désarmé pour trop de reboots (réarmable), pas par réglage
+  // Armement et comptabilité des reboots déjà faits en tête de setup() (watchdogEarlyInit).
+  bool wdt_armed = settings.system.watchdog_enabled && !g_wdt_disarmed_by_reboots;
+  bool disarmed_by_reboots = settings.system.watchdog_enabled && g_wdt_disarmed_by_reboots;
 
-  if (!wdt_armed) {
+  if (!settings.system.watchdog_enabled) {
     LOG_I(TAG, "Watchdog désactivé (settings.system.watchdog)");
   } else {
-    uint32_t reboot_count = watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT];
-    if (rp2040.getResetReason() == RP2040::WDT_RESET) {
-      reboot_count++;
-      LOG_E(TAG, "Reboot cause par watchdog (#%lu)", (unsigned long)reboot_count);
-      event_log_history.log(EVENT_WATCHDOG_REBOOT, (int32_t)reboot_count);
-    } else {
-      reboot_count = 0;
+    if (g_wdt_reboot_count > 0) {
+      LOG_E(TAG, "Reboot cause par watchdog (#%lu)", (unsigned long)g_wdt_reboot_count);
+      event_log_history.log(EVENT_WATCHDOG_REBOOT, (int32_t)g_wdt_reboot_count);
     }
-    watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = reboot_count;
-
-    if (reboot_count > WATCHDOG_MAX_CONSECUTIVE_REBOOTS) {
+    if (disarmed_by_reboots) {
       LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : watchdog désarmé pour ce cycle, "
                  "l'appareil reste up en mode dégradé plutôt que de boucler indéfiniment",
-                 (unsigned long)reboot_count);
-      event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)reboot_count);
-      wdt_armed = false;
-      disarmed_by_reboots = true;
+                 (unsigned long)g_wdt_reboot_count);
+      event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)g_wdt_reboot_count);
     } else {
-      rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
       LOG_I(TAG, "Watchdog matériel armé (%d ms)", WATCHDOG_TIMEOUT_MS);
     }
   }

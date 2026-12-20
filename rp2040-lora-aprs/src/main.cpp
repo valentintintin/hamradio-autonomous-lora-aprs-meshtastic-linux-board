@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <LittleFS.h>
+#include <hardware/watchdog.h>
 
 #include "target.h"
 #include "tasks/tasks.h"
@@ -88,21 +89,29 @@ CommandHandler command_handler;
 
 AprsEventHandler aprs_event_handler;
 
+// Chaque étape boot* doit tenir dans WATCHDOG_TIMEOUT_MS, pas le boot entier.
+#define BOOT_STEP(call) do { call; rp2040.wdt_reset(); } while (0)
+
 void setup() {
-  bootInitCore();
-  bootInitEeprom();
-  bootInitRtc();
+  watchdogEarlyInit();
+  BOOT_STEP(bootInitCore());
+  BOOT_STEP(bootInitEeprom());
+  BOOT_STEP(bootInitRtc());
   // bootLoadConfig() doit précéder bootInitRadios (et suivantes) : avant
   // elle, settings.system.mode vaut encore sa valeur zéro-init, pas le mode
   // réellement configuré.
-  bootLoadConfig();
-  bootInitRadios();
-  bootSeedRng();
-  bootInitIdentity();
-  bootInitSensors();
-  bootInitRelays();
-  bootInitMeshAndAprs();
-  bootCreateTasks();
+  BOOT_STEP(bootLoadConfig());
+  // Réglage "watchdog off" connu seulement ici : on désarme ce qui a été armé en tête de setup().
+  if (!settings.system.watchdog_enabled) {
+    watchdog_disable();
+  }
+  BOOT_STEP(bootInitRadios());
+  BOOT_STEP(bootSeedRng());
+  BOOT_STEP(bootInitIdentity());
+  BOOT_STEP(bootInitSensors());
+  BOOT_STEP(bootInitRelays());
+  BOOT_STEP(bootInitMeshAndAprs());
+  BOOT_STEP(bootCreateTasks());
 
   board.onBootComplete();
 }

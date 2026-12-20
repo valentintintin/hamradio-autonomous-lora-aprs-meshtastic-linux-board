@@ -33,6 +33,9 @@ void taskEnergy(void* params);
 void taskWeather(void* params);
 void taskCli(void* params);
 void taskWatchdog(void* params);
+void watchdogEarlyInit();
+extern uint32_t g_wdt_reboot_count;
+extern bool g_wdt_disarmed_by_reboots;
 void taskSstv(void* params);
 
 // Exécute une commande MeshCore dans la tâche mesh (MeshCore n'est pas thread-safe).

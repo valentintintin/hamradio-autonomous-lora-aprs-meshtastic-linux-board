@@ -18,6 +18,7 @@
 #include "hal/chargers/MpptChargerHal.h"
 #include "hal/sensors/Bme280Hal.h"
 #include "hal/chargers/VictronHal.h"
+#include "hal/chargers/InaChargerHal.h"
 #include "hal/chargers/ChargeControllerHal.h"
 #include "hal/eeprom/M24M01Hal.h"
 #include "hal/eeprom/TelemetryHistory.h"
@@ -44,6 +45,7 @@ extern Ina3221Hal ina3221;
 extern MpptChargerHal mppt;
 extern Bme280Hal bme280;
 extern VictronHal victron;
+extern InaChargerHal ina_charger;
 extern M24M01Hal eeprom;
 extern ChargeControllerHal* active_charger;
 extern TelemetryHistory telemetry_history;
@@ -195,13 +197,16 @@ void bootInitSensors() {
     LOG_W("VICTRON", "VE.Direct non détecté");
   }
 
-  // Un seul chargeur actif à la fois : MPPT prioritaire sur Victron.
+  // Un seul chargeur actif à la fois : MPPT, puis Victron, puis repli sur l'INA3221.
   if (mppt.isInitialized()) {
     active_charger = &mppt;
   } else if (victron.isInitialized()) {
     active_charger = &victron;
+  } else if (ina_charger.isInitialized()) {
+    active_charger = &ina_charger;
+    LOG_W("I2C", "Ni MPPT ni Victron : repli sur l'INA3221");
   } else {
-    LOG_W("I2C", "Aucun chargeur solaire détecté (ni MPPT, ni Victron)");
+    LOG_W("I2C", "Aucun chargeur solaire détecté (ni MPPT, ni Victron, ni INA3221)");
   }
 }
 

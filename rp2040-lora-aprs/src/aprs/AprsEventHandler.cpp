@@ -4,6 +4,7 @@
 #include <stdio.h>
 
 #include "hal/relay/RelayHal.h"
+#include "hal/chargers/ChargeControllerHal.h"
 
 #define TAG "APRS-EVT"
 
@@ -12,6 +13,7 @@ extern CommandHandler command_handler;
 extern Settings settings;
 extern AprsEngine aprs_engine;
 extern RelayHal relay_hal;
+extern ChargeControllerHal* active_charger;
 
 void AprsEventHandler::onAprsMessageReceived(const char* from, const char* message) {
   char cmd_buf[128];
@@ -105,9 +107,21 @@ void AprsEventHandler::fillWeatherData(aprs::Weather& weather) {
 }
 
 void AprsEventHandler::fillStatusText(char* buf, size_t len) {
-  const char* state = "OK";
+  float soc;
+  if (!active_charger || !active_charger->getSoc(telemetry, soc)) {
+    snprintf(buf, len, "UNK");  // aucune mesure : ne pas afficher OK à tort
+    return;
+  }
 
-  // TODO gérer le statut ?
+  // shortcut: seuils codés en dur, à passer en réglages si la batterie change.
+  const float low = 30.0f, crit = 15.0f;
+  const float margin = 5.0f;  // hystérésis : évite de rebasculer (et d'émettre) autour d'un seuil
 
-  snprintf(buf, len, "%s Up=%lus", state, telemetry.uptime_s);
+  static int level = 0;  // 0 OK, 1 LOW, 2 CRIT
+  int worse = soc < crit ? 2 : soc < low ? 1 : 0;
+  int better = soc < crit + margin ? 2 : soc < low + margin ? 1 : 0;
+  level = worse > level ? worse : (better < level ? better : level);
+
+  // Texte volontairement sans valeur qui varie : il ne change qu'aux transitions.
+  snprintf(buf, len, "%s", level == 2 ? "CRIT" : level == 1 ? "LOW" : "OK");
 }

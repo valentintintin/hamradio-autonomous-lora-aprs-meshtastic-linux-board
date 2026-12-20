@@ -54,6 +54,15 @@ public:
 
   bool isInitialized() const override { return _initialized; }
 
+  // SOC mesuré par le Victron (VE_SOC, absent sur un MPPT seul : victron_soc reste à 0).
+  bool getSoc(const TelemetryData& telemetry, float& soc_pct) const override {
+    if (telemetry.victron_soc <= 0) {
+      return false;
+    }
+    soc_pct = telemetry.victron_soc;
+    return true;
+  }
+
 private:
   VEDirect _ved;
   bool _initialized;

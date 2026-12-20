@@ -17,6 +17,7 @@
 #include "hal/chargers/MpptChargerHal.h"
 #include "hal/sensors/Bme280Hal.h"
 #include "hal/chargers/VictronHal.h"
+#include "hal/chargers/InaChargerHal.h"
 #include "hal/chargers/ChargeControllerHal.h"
 #include "hal/eeprom/TelemetryHistory.h"
 #include "hal/eeprom/EventLogHistory.h"
@@ -52,9 +53,10 @@ Ina3221Hal ina3221(i2c_bus);
 MpptChargerHal mppt(i2c_bus);
 Bme280Hal bme280(i2c_bus);
 VictronHal victron(Serial1);
+InaChargerHal ina_charger(ina3221);
 M24M01Hal eeprom(i2c_bus);
 
-// Un seul des deux (MPPT I2C / Victron VE.Direct) est réellement présent ;
+// Un seul des trois (MPPT I2C / Victron VE.Direct / repli INA3221) est retenu ;
 // déterminé au boot (bootInitSensors), nullptr si aucun détecté.
 ChargeControllerHal* active_charger = nullptr;
 

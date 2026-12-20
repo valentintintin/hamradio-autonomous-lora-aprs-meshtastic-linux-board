@@ -3,6 +3,7 @@
 #include "hal/i2c/I2CBus.h"
 #include "hal/Telemetry.h"
 #include "ChargeControllerHal.h"
+#include "LeadAcidSoc.h"
 #include <mpptChg.h>
 
 // MakePower MPPT Charger, I2C addr 0x12.
@@ -143,6 +144,15 @@ public:
   }
 
   bool isInitialized() const override { return _initialized; }
+
+  // Pas de SOC sur la carte MakePower : estimé depuis la tension batterie (plomb 12 V).
+  bool getSoc(const TelemetryData& telemetry, float& soc_pct) const override {
+    if (telemetry.battery_mppt.voltage_mv <= 0) {
+      return false;
+    }
+    soc_pct = leadAcidSocFromMv(telemetry.battery_mppt.voltage_mv);
+    return true;
+  }
 
 private:
   I2CBus* _bus;

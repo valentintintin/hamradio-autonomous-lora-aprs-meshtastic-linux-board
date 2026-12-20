@@ -292,8 +292,8 @@ static void test_float_nan_rejected() {
 // ---------- booléens ----------
 
 static void test_bool_strict() {
-  const char* yes[] = {"true", "TRUE", "True", "1", "on", "ON"};
-  const char* no[] = {"false", "FALSE", "0", "off", "Off"};
+  const char* yes[] = {"true", "TRUE", "True", "1", "on", "ON", "true ", "on  "};
+  const char* no[] = {"false", "FALSE", "0", "off", "Off", "false ", "0 "};
   for (const char* v : yes) {
     s.aprs.digipeaterEnabled = false;
     TEST_ASSERT_TRUE_MESSAGE(reg.set("aprs.digipeat", v), v);

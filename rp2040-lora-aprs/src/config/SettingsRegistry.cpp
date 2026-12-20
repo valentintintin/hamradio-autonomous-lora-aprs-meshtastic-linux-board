@@ -239,6 +239,12 @@ static bool parseFloat(const char* s, float& out, Print* p) {
   return true;
 }
 
+// Mot exact, insensible à la casse, espaces de fin tolérés comme pour les entiers.
+static bool isWord(const char* v, const char* w) {
+  const size_t n = strlen(w);
+  return strncasecmp(v, w, n) == 0 && endsClean(v + n);
+}
+
 bool SettingsRegistry::set(const char* key, const char* value) {
   return set(key, value, nullptr);
 }
@@ -305,9 +311,9 @@ bool SettingsRegistry::set(const char* key, const char* value, Print* out) {
     case ST_BOOL: {
       // une valeur non reconnue ne doit pas passer silencieusement à false
       bool bv;
-      if (strcasecmp(value, "true") == 0 || strcasecmp(value, "1") == 0 || strcasecmp(value, "on") == 0) {
+      if (isWord(value, "true") || isWord(value, "1") || isWord(value, "on")) {
         bv = true;
-      } else if (strcasecmp(value, "false") == 0 || strcasecmp(value, "0") == 0 || strcasecmp(value, "off") == 0) {
+      } else if (isWord(value, "false") || isWord(value, "0") || isWord(value, "off")) {
         bv = false;
       } else {
         if (out) {

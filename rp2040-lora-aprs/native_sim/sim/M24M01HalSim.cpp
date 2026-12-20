@@ -19,7 +19,7 @@ enum class Zone { Settings, TelemetryHeader, TelemetryRecord, EventLogHeader, Ev
 
 constexpr uint32_t kTelemetryAddr = 1024;
 constexpr uint32_t kTelemetryHdrSize = 12;
-constexpr uint32_t kTelemetryRecSize = 21;
+constexpr uint32_t kTelemetryRecSize = 22;
 constexpr uint32_t kEventLogAddr = 114688;
 constexpr uint32_t kEventLogHdrSize = 12;
 constexpr uint32_t kEventLogRecSize = 26;

@@ -71,7 +71,7 @@ static void writeHeader(uint32_t magic, uint16_t version, uint16_t widx, uint16_
 // native_sim/sim/M24M01HalSim.cpp recopie ces constantes en dur : le simulateur se désynchroniserait en silence.
 static void test_layout_constants() {
   TEST_ASSERT_EQUAL(12, sizeof(EepromRingHeader));
-  TEST_ASSERT_EQUAL(22, sizeof(TelemetryRecord));  // le commentaire de TelemetryHistory.h dit 21, M24M01HalSim.cpp aussi
+  TEST_ASSERT_EQUAL(22, sizeof(TelemetryRecord));
   TEST_ASSERT_EQUAL(26, sizeof(EventLogRecord));
   TEST_ASSERT_EQUAL(8, sizeof(EepromDumpHeader));
   TEST_ASSERT_EQUAL_UINT32(1024, TELEMETRY_HISTORY_ADDR);

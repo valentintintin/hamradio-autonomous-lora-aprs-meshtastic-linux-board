@@ -8,7 +8,7 @@
 
 #include "target.h"
 
-// ~5411 records à 21 bytes/record dans les ~111KB disponibles, soit ~18 jours
+// ~5166 records à 22 bytes/record dans les ~111KB disponibles, soit ~18 jours
 // d'historique à 5min/record. Plan mémoire EEPROM : cf. hal/eeprom/EventLogHistory.h.
 
 #define TELEMETRY_HISTORY_MAGIC     0x54454C48  // "TELH"
@@ -20,7 +20,7 @@
 #define TELEMETRY_HISTORY_RESERVED_TAIL_BYTES (16 * 1024)
 
 // Type compact dédié au stockage : EnergyData (Telemetry.h) est en float
-// (8 bytes/champ), ferait passer TelemetryRecord de 21 à 29 bytes et créerait
+// (8 bytes/champ), ferait passer TelemetryRecord de 22 à 30 bytes et créerait
 // un mismatch de type avec le "%d" de dump().
 struct __attribute__((packed)) CompactEnergyData {
   int16_t voltage_mv;
@@ -40,6 +40,8 @@ struct __attribute__((packed)) TelemetryRecord {
   CompactWeatherData weather_outside;
   uint32_t uptime_s;
 };
+
+static_assert(sizeof(TelemetryRecord) == 22, "layout EEPROM : cf. kTelemetryRecSize dans native_sim/sim/M24M01HalSim.cpp");
 
 using TelemetryHistoryHeader = EepromRingHeader;
 

@@ -26,6 +26,8 @@ extern IExternalRtc& externalRtc;
 
 bool mesh_radio_init();
 bool aprs_radio_init();
+void mesh_radio_health_check(bool (*reinit)());  // depuis la tâche mesh ; reinit = mesh_radio_reinit() + réglages MeshCore
+bool mesh_radio_reinit();
 void aprs_radio_health_check();  // à appeler sous le verrou radio 433
 mesh::LocalIdentity radio_new_identity();
 long radio_get_rng_seed();

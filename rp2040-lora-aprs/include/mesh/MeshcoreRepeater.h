@@ -33,6 +33,14 @@ public:
 
     void loadChannelsFromSettings();
 
+    // Réapplique les réglages radio MeshCore (mêmes appels que MyMesh::begin) après une réinitialisation de la puce.
+    void applyRadioPrefs() {
+        NodePrefs* p = getNodePrefs();
+        radio_driver.setParams(p->freq, p->bw, p->sf, p->cr);
+        radio_driver.setTxPower(p->tx_power_dbm);
+        radio_driver.setRxBoostedGainMode(p->rx_boosted_gain);
+    }
+
     // Rechargement différé : appliqué par la tâche mesh (MeshCore non thread-safe).
     void requestChannelReload() { _reload_channels = true; }
     void requestChannelReloadApply() {

@@ -46,6 +46,19 @@ bool mesh_radio_init() {
   return mesh_radio_hw.std_init(NULL); // NULL = skip l'init SPI interne à std_init, déjà faite ci-dessus
 }
 
+// SPI1 déjà initialisé au boot : on refait seulement la config puce (std_init = reset matériel via begin()).
+bool mesh_radio_reinit() {
+  if (!mesh_radio_hw.std_init(NULL)) {
+    return false;
+  }
+  mesh_radio_driver.begin();
+  return true;
+}
+
+void mesh_radio_health_check(bool (*reinit)()) {
+  sx126xHealthCheck(RADIO_ID_MESH, mesh_radio_hw, mesh_radio_driver, reinit);
+}
+
 bool aprs_radio_init() {
   SPI.setSCK(P_APRS_SCLK);
   SPI.setTX(P_APRS_MOSI);

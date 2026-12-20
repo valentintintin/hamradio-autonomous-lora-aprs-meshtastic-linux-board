@@ -20,6 +20,8 @@ extern IExternalRtc& externalRtc;
 
 bool mesh_radio_init();
 bool aprs_radio_init();
+void mesh_radio_health_check(bool (*reinit)());
+bool mesh_radio_reinit();
 void aprs_radio_health_check();
 mesh::LocalIdentity radio_new_identity();
 long radio_get_rng_seed();

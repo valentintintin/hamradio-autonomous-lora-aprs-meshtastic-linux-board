@@ -2,6 +2,7 @@
 #include "target.h"
 #include "core/Log.h"
 #include "core/RadioActivityNotify.h"
+#include "core/RadioHealth.h"
 #include "mesh/MeshcoreRepeater.h"
 #include "tasks/task_heartbeat.h"
 #include <semphr.h>
@@ -48,10 +49,20 @@ MeshCmdResult meshRunCommand(const char* cmd, char* reply, size_t reply_size) {
   return MESH_CMD_OK;
 }
 
+// Puce réinitialisée avec les defines de compilation : on remet les réglages MeshCore (prefs).
+static bool meshRadioReinit() {
+  if (!mesh_radio_reinit()) {
+    return false;
+  }
+  the_mesh.applyRadioPrefs();
+  return true;
+}
+
 void taskMeshLoop(void* params) {
   (void)params;
   LOG_D(TAG, "Task démarrée");
   g_mesh_task_handle = xTaskGetCurrentTaskHandle();
+  unsigned long next_health_check = millis() + RADIO_HEALTH_PERIOD_MS;
 
   for (;;) {
     heartbeat(HB_MESH);
@@ -65,6 +76,13 @@ void taskMeshLoop(void* params) {
 
     the_mesh.requestChannelReloadApply();
     the_mesh.loop();
+
+    // Même tâche que MeshCore : pas de course avec ses accès radio. Le contrôle lui-même
+    // ignore la radio hors RX (émission, CAD...).
+    if ((long)(millis() - next_health_check) >= 0) {
+      next_health_check = millis() + RADIO_HEALTH_PERIOD_MS;
+      mesh_radio_health_check(meshRadioReinit);
+    }
 
     // Le tick peut être manqué vu qu'on dort entre deux appels — sans gravité,
     // on a une vraie RTC en secours.

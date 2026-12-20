@@ -32,6 +32,8 @@ bool aprs_radio_init() {
   return true;
 }
 
+void mesh_radio_health_check(bool (*)()) {}
+bool mesh_radio_reinit() { return true; }
 void aprs_radio_health_check() {}  // pas de puce SX126x en simulateur
 
 mesh::LocalIdentity radio_new_identity() {

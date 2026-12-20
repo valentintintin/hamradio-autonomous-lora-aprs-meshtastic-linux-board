@@ -14,6 +14,11 @@ extern Settings settings;
 
 #define TAG "WEATHER"
 
+// Garde l'ancienne valeur si le capteur ne la fournit pas (NaN).
+static void setIfPresent(float& dst, float v) {
+  if (!isnan(v)) dst = v;
+}
+
 #ifdef NATIVE_BUILD
 #define WEATHER_BOOT_DELAY_MS 0
 #else
@@ -41,7 +46,8 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
     LOG_W(TAG, "CRC invalide");
     return false;
   }
-  if (data.temperature_C >= 70 || data.temperature_C <= -30) {
+  // NaN : toutes les comparaisons sont fausses, test explicite. WH65B : -40 °C.
+  if (isnan(data.temperature_C) || data.temperature_C >= 70 || data.temperature_C < -40) {
     LOG_W(TAG, "Température hors limites: %.1f", data.temperature_C);
     return false;
   }
@@ -49,11 +55,11 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
   telemetry.weather_outside.is_valid = true;
   telemetry.weather_outside.base.temperature_c = data.temperature_C;
   telemetry.weather_outside.base.humidity = (float)data.humidity;
-  telemetry.weather_outside.wind_avg_ms = data.wind_avg_m_s;
-  telemetry.weather_outside.wind_max_ms = data.wind_max_m_s;
+  setIfPresent(telemetry.weather_outside.wind_avg_ms, data.wind_avg_m_s);
+  setIfPresent(telemetry.weather_outside.wind_max_ms, data.wind_max_m_s);
   telemetry.weather_outside.wind_dir_deg = data.wind_dir_deg;
   telemetry.weather_outside.rain_mm = data.rainfall_mm;
-  telemetry.weather_outside.light_lux = data.light_lux;
+  setIfPresent(telemetry.weather_outside.light_lux, data.light_lux);
   telemetry.weather_outside.uv_index = data.uvi;
 
   LOG_I(TAG, "WH65B T:%.1fC H:%d%% V:%.1fm/s D:%d R:%.1fmm UV:%d RSSI:%.0f",

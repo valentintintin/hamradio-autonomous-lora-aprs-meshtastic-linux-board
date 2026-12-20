@@ -113,7 +113,7 @@ static void test_bad_crc_and_out_of_range_rejected() {
   push(b);
   frame(b, 1150, 55);  // 75 C : hors limites (>= 70)
   push(b);
-  frame(b, 50, 55);    // -35 C : hors limites (<= -30)
+  frame(b, 2047, 55);  // température absente (NaN) : rejetée
   push(b);
   delay(2000);
   TEST_ASSERT_FALSE(telemetry.weather_outside.is_valid);
@@ -123,9 +123,10 @@ static void test_bad_crc_and_out_of_range_rejected() {
   delay(1000);
   TEST_ASSERT_FALSE(telemetry.weather_outside.is_valid);
 
-  frame(b, 700, 55);   // 30 C : accepté
+  frame(b, 50, 55);    // -35 C : accepté (WH65B mesure jusqu'à -40 C)
   push(b);
   TEST_ASSERT_TRUE(waitValid(3000));
+  TEST_ASSERT_FLOAT_WITHIN(0.01f, -35.0f, telemetry.weather_outside.base.temperature_c);
 }
 
 static void test_relay_only_valid_frames_when_enabled() {

@@ -29,6 +29,7 @@ AprsDispatcher::AprsDispatcher(mesh::Radio& radio, mesh::MillisecondClock& ms)
 {
   memset(_tx_pool, 0, sizeof(_tx_pool));
   _pool_mutex = xSemaphoreCreateMutex();
+  _radio_mutex = xSemaphoreCreateRecursiveMutex();
 }
 
 void AprsDispatcher::begin() {
@@ -64,7 +65,10 @@ void AprsDispatcher::endSend(bool completed) {
   _outbound_active = false;
 }
 
-void AprsDispatcher::pause() {
+bool AprsDispatcher::pause(TickType_t wait) {
+  if (xSemaphoreTakeRecursive(_radio_mutex, wait) != pdTRUE) {
+    return false;
+  }
   _paused = true;
   LOG_D(TAG, "Pause demandée");
 
@@ -80,6 +84,7 @@ void AprsDispatcher::pause() {
     LOG_W(TAG, "Timeout attente fin TX, forcé");
     endSend(false);
   }
+  return true;
 }
 
 void AprsDispatcher::resume() {
@@ -89,14 +94,24 @@ void AprsDispatcher::resume() {
   _next_floor_calib_time = 0;  // réapplique CAD/seuil tout de suite (begin() remet le CAD à off)
   _paused = false;
   LOG_D(TAG, "Reprise");
+  xSemaphoreGiveRecursive(_radio_mutex);
   // Réveille la tâche, qui dormait sans limite pendant la pause (handle nul = assert fatal).
   if (g_aprs_task_handle) {
     xTaskNotifyGive(g_aprs_task_handle);
   }
 }
 
+// Ne jamais bloquer dans loop() : un SSTV de 2 min ferait dépasser le heartbeat watchdog.
+struct RadioTryLock {
+  SemaphoreHandle_t sem;
+  bool ok;
+  explicit RadioTryLock(SemaphoreHandle_t s) : sem(s), ok(xSemaphoreTakeRecursive(s, 0) == pdTRUE) {}
+  ~RadioTryLock() { if (ok) xSemaphoreGiveRecursive(sem); }
+};
+
 void AprsDispatcher::loop() {
-  if (_paused) {
+  RadioTryLock radio_lock(_radio_mutex);
+  if (!radio_lock.ok || _paused) {
     return;
   }
 

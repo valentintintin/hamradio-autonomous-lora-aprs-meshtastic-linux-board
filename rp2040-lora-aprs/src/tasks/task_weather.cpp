@@ -68,7 +68,9 @@ void taskWeather(void* params) {
     if (settings.weather.wh65b_enabled) {
       LOG_T(TAG, "Début cycle FSK");
 
-      aprs_dispatcher.pause();
+      if (!aprs_dispatcher.pause(pdMS_TO_TICKS(1000))) {
+        LOG_W(TAG, "Radio 433 occupée (SSTV ?), cycle météo sauté");
+      } else {
       bool ok = radio_433_hw.switchToFskWh65bWeather();
       if (ok) {
         uint8_t raw[WH65B_PAYLOAD_LEN];
@@ -87,6 +89,7 @@ void taskWeather(void* params) {
       // puissance normale après le resend_power_dbm ci-dessus.
       radio_433_hw.switchToLora();
       aprs_dispatcher.resume();
+      }
 
       LOG_T(TAG, "Fin cycle, retour APRS");
     }

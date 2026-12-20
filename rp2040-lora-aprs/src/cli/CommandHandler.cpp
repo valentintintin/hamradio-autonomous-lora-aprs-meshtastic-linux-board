@@ -231,11 +231,14 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
 
     // pause()/resume() : un re-begin() du modem à froid pourrait corrompre un paquet en cours d'émission.
     if (strncmp(key, "radio.aprs.", 11) == 0 && modeHasAprs(settings.system.mode)) {
-      aprs_dispatcher.pause();
-      bool ok = radio_433_hw.switchToLora();
-      aprs_dispatcher.resume();
-      if (!ok) {
-        out.printf("Radio: échec reconfig\n");
+      if (aprs_dispatcher.pause(pdMS_TO_TICKS(2000))) {
+        bool ok = radio_433_hw.switchToLora();
+        aprs_dispatcher.resume();
+        if (!ok) {
+          out.printf("Radio: échec reconfig\n");
+        }
+      } else {
+        out.printf("Radio occupée : réglage pris en compte au prochain reboot\n");
       }
     }
 

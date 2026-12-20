@@ -44,9 +44,11 @@ public:
 
   void setRxCallback(AprsRxCallback* cb) { _rx_callback = cb; }
 
-  // pause() attend la fin d'un TX en cours puis coupe la réception (laisse
-  // la radio à une autre tâche, ex: FSK WH65B) ; resume() relance en LoRa.
-  void pause();
+  // pause() prend la radio en exclusivité jusqu'à resume() (appelées par paire,
+  // dans la même tâche) : attend la fin d'un TX en cours puis coupe la réception
+  // (laisse la radio à une autre tâche, ex: FSK WH65B) ; resume() relance en LoRa.
+  // Renvoie false (rien changé) si la radio n'a pas été obtenue avant `wait`.
+  bool pause(TickType_t wait = portMAX_DELAY);
   void resume();
   bool isPaused() const { return _paused; }
 
@@ -70,6 +72,9 @@ private:
   // contre deux producteurs choisissant le même slot libre.
   AprsQueuedPacket _tx_pool[APRS_TX_QUEUE_SIZE];
   SemaphoreHandle_t _pool_mutex;
+  // Radio 433 : tenu par loop() le temps d'un passage, et par pause()..resume().
+  // Récursif : pause() peut être appelée depuis la tâche APRS (commande reçue, dans loop()).
+  SemaphoreHandle_t _radio_mutex;
 
   uint8_t _outbound_data[APRS_MAX_PACKET_SIZE];
   uint8_t _outbound_len;

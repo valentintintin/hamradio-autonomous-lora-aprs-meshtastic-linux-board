@@ -74,6 +74,7 @@ void taskWatchdog(void* params) {
   (void)params;
 
   bool wdt_armed = settings.system.watchdog_enabled;
+  bool disarmed_by_reboots = false;  // désarmé pour trop de reboots (réarmable), pas par réglage
 
   if (!wdt_armed) {
     LOG_I(TAG, "Watchdog désactivé (settings.system.watchdog)");
@@ -94,6 +95,7 @@ void taskWatchdog(void* params) {
                  (unsigned long)reboot_count);
       event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)reboot_count);
       wdt_armed = false;
+      disarmed_by_reboots = true;
     } else {
       rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
       LOG_I(TAG, "Watchdog matériel armé (%d ms)", WATCHDOG_TIMEOUT_MS);
@@ -117,7 +119,20 @@ void taskWatchdog(void* params) {
     }
 
     if (!wdt_armed) {
-      // rien à nourrir, mais la boucle continue (retry RTC ci-dessus)
+      // Une série transitoire de reboots ne doit pas laisser la carte sans
+      // protection pendant des mois : réarmement après un uptime sain continu.
+      if (disarmed_by_reboots) {
+        if (!allTasksAlive()) {
+          healthy_uptime_timer.restart();
+        } else if (healthy_uptime_timer.hasExpired()) {
+          rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
+          wdt_armed = true;
+          disarmed_by_reboots = false;
+          healthy_uptime_reached = true;
+          watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = 0;
+          LOG_I(TAG, "Uptime sain : watchdog réarmé (%d ms)", WATCHDOG_TIMEOUT_MS);
+        }
+      }
     } else if (allTasksAlive()) {
       rp2040.wdt_reset();
 

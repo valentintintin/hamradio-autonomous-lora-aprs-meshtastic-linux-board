@@ -307,15 +307,19 @@ void AprsEngine::handleDigipeat(aprs::PacketLite& pkt) {
   encodeAndSend(written, AprsPriority::Digipeat, delay);
 }
 
-void AprsEngine::handleQuery(const aprs::PacketLite& pkt) {
+// Répond aux queries APRS (?APRS, ?WX, ?PING). Retourne true si la query nous
+// est adressée : elle est alors consommée et ne doit pas être digipeatée.
+// Les queries générales et celles destinées à d'autres stations retournent
+// false pour continuer à se propager via les digipeaters.
+bool AprsEngine::handleQuery(const aprs::PacketLite& pkt) {
   aprs::Query query;
   if (!aprs::decodeQuery(pkt, query)) {
-    return;
+    return false;
   }
 
   bool directed = query.destination[0] != '\0';
   if (directed && strcasecmp(query.destination, settings.aprs.callsign) != 0) {
-    return;
+    return false;
   }
 
   if (!directed) {
@@ -323,7 +327,7 @@ void AprsEngine::handleQuery(const aprs::PacketLite& pkt) {
     if (_last_general_query_reply_ms != 0 &&
         (now - _last_general_query_reply_ms) < APRS_GENERAL_QUERY_MIN_INTERVAL_MS) {
       LOG_T(TAG, "Query générale %s ignorée (anti-flood)", query.type);
-      return;
+      return false;
     }
     _last_general_query_reply_ms = now;
   }
@@ -341,6 +345,7 @@ void AprsEngine::handleQuery(const aprs::PacketLite& pkt) {
   } else {
     LOG_D(TAG, "Query %s non supportée", query.type);
   }
+  return directed;
 }
 
 void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rssi, float snr) {
@@ -395,7 +400,11 @@ void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rs
       return;
     }
   } else if (_rx_pkt.type == aprs::PacketType::Query) {
-    handleQuery(_rx_pkt); // on ne devrait pas return ici ?
+    // Une query dirigée vers nous est consommée ; les générales et celles
+    // destinées à d'autres stations restent digipeatées.
+    if (handleQuery(_rx_pkt)) {
+      return;
+    }
   }
 
   handleDigipeat(_rx_pkt);

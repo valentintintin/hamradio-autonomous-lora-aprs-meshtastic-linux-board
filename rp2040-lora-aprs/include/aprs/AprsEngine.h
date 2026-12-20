@@ -64,6 +64,7 @@ private:
 
   bool encodeAndSend(size_t size, AprsPriority priority, uint32_t delay_ms = 0);
 
-  void handleQuery(const aprs::PacketLite& pkt);
+  // true si la query nous est adressée (consommée, à ne pas digipeater)
+  bool handleQuery(const aprs::PacketLite& pkt);
   void handleDigipeat(aprs::PacketLite& pkt);
 };

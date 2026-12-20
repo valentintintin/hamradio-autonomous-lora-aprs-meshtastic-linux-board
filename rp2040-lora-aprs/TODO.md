@@ -8,7 +8,6 @@
 - APRS : gérer un texte de statut ?
 - APRS position : rajouter les propriétés de l'antenne (gain, puissance etc)
 - APRS télémétries : voir si les valeurs sont dans la plage sinon prévoir params
-- APRS Recu : en cas de qurery on repeat, c'est voulu ?
 - Utiliser le CAD hardware ?
 - APRS dedup : pourquoi has sans destination SSID ?
 - APRS dedup : refaire la fonction remember pour mieux la comprendre

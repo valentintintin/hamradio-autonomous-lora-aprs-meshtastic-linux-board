@@ -135,17 +135,16 @@ static void test_upload_refused_while_transmitting() {
 }
 
 static void test_cancel_does_not_delete_image_while_transmitting() {
-  TEST_IGNORE_MESSAGE("BUG: SstvTransmitter::cancelUpload (SstvTransmitter.cpp:93) et CommandHandler 'image cancel' (CommandHandler.cpp:445) ne testent pas _transmitting : supprime l'image relue par l'émission");
   completeUpload();
   TxGuard g;
-  sstv_transmitter.cancelUpload();
+  bool cancelled = sstv_transmitter.cancelUpload();
   bool exists = LittleFS.exists(SSTV_IMAGE_PATH);
   g.release();
+  TEST_ASSERT_FALSE(cancelled);
   TEST_ASSERT_TRUE(exists);
 }
 
 static void test_send_request_refused_while_transmitting() {
-  TEST_IGNORE_MESSAGE("BUG: SstvTransmitter::requestTransmit (SstvTransmitter.cpp:105) accepte 'image send' pendant l'émission (_upload_complete encore vrai) : une 2e transmit() sans image démarre ensuite");
   completeUpload();
   TxGuard g;
   bool accepted = sstv_transmitter.requestTransmit(nullptr);

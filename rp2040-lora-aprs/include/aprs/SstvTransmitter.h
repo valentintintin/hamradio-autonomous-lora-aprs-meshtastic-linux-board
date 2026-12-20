@@ -37,7 +37,8 @@ public:
   bool writeImageChunk(const uint8_t* data, size_t len);
   bool isUploadComplete() const { return _upload_complete; }
   uint32_t uploadWrittenBytes() const { return _upload_written_bytes; }
-  void cancelUpload();
+  // false (rien supprimé) si une émission est en cours.
+  bool cancelUpload();
   bool isTransmitting() const { return _transmitting; }
 
   // Arme un flag et rend la main immédiatement, ne bloque jamais.

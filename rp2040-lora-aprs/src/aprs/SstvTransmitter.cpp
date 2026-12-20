@@ -97,17 +97,29 @@ bool SstvTransmitter::writeImageChunk(const uint8_t* data, size_t len) {
   return true;
 }
 
-void SstvTransmitter::cancelUpload() {
+bool SstvTransmitter::cancelUpload() {
+  // L'image est relue par transmit() : ne pas la supprimer pendant l'émission.
+  if (_transmitting) {
+    return false;
+  }
   if (_upload_open) {
     _upload_file.close();
     _upload_open = false;
   }
   _upload_complete = false;
   _upload_written_bytes = 0;
+  _transmit_requested = false;
   LittleFS.remove(SSTV_IMAGE_PATH);
+  return true;
 }
 
 bool SstvTransmitter::requestTransmit(Print* out) {
+  if (_transmitting) {
+    if (out) {
+      out->println("Émission SSTV en cours");
+    }
+    return false;
+  }
   if (!_upload_complete) {
     if (out) {
       out->println("Aucune image en attente");

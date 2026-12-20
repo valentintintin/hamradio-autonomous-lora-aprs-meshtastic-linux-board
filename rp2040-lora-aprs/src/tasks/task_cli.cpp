@@ -136,6 +136,9 @@ void taskCli(void* params) {
         continue;
       }
       if (c == '\n') {
+        // Un script peut enchaîner plusieurs commandes lentes dans le même tour
+        // de boucle : un heartbeat par ligne (avant et après) évite le faux reboot.
+        heartbeat(HB_CLI);
         line[line_len] = '\0';
 
         char* cmd = line;
@@ -174,6 +177,7 @@ void taskCli(void* params) {
           }
         }
 
+        heartbeat(HB_CLI);
         line_len = 0;
       } else if (line_len < sizeof(line) - 1) {
         line[line_len++] = c;

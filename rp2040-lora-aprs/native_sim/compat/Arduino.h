@@ -141,6 +141,7 @@ public:
 class SerialClass : public Stream {
 public:
   void begin(unsigned long) {}
+  bool setFIFOSize(size_t) { return true; }
   int available() override;
   int read() override;
   int peek() override;
@@ -158,8 +159,9 @@ public:
 };
 
 extern SerialClass Serial;
-extern SerialClass Serial1;
+extern SerialClass& Serial1;  // flux VE.Direct simulé (cf. arduino_compat.cpp), pas le stdin
 typedef SerialClass HardwareSerial;
+typedef SerialClass SerialUART;
 
 unsigned long millis();
 unsigned long micros();

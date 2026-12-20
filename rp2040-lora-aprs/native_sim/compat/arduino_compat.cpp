@@ -1,4 +1,8 @@
 #include "Arduino.h"
+#include "SimWorld.h"
+
+#include <mutex>
+#include <string>
 
 #include <chrono>
 #include <cstdlib>
@@ -8,7 +12,6 @@
 #include <unordered_map>
 
 SerialClass Serial;
-SerialClass Serial1;
 RP2040 rp2040;
 
 static const std::chrono::steady_clock::time_point g_boot_time = std::chrono::steady_clock::now();
@@ -59,6 +62,48 @@ long random(long min, long max) {
   }
   return min + (long)(::random() % (max - min));
 }
+
+// Serial1 = liaison VE.Direct : un bloc texte valide par seconde généré depuis SimWorld
+// quand le Victron simulé est présent (sinon aucun octet).
+namespace {
+class SimVictronSerial : public SerialClass {
+public:
+  int available() override { fill(); return (int)(_out.size() - _pos); }
+  int read() override { fill(); return _pos < _out.size() ? (unsigned char)_out[_pos++] : -1; }
+  int peek() override { fill(); return _pos < _out.size() ? (unsigned char)_out[_pos] : -1; }
+  size_t readBytes(uint8_t* buf, size_t len) override {
+    size_t n = 0;
+    int c;
+    while (n < len && (c = read()) >= 0) buf[n++] = (uint8_t)c;
+    return n;
+  }
+
+private:
+  void fill() {
+    if (_pos < _out.size()) return;
+    auto& w = SimWorld::instance();
+    std::lock_guard<std::mutex> lock(w.mutex);
+    if (!w.victron_present || (_started && millis() - _last < 1000)) return;
+    _started = true;
+    _last = millis();
+    char b[256];
+    const float ppv_w = w.mppt_solar_mv * w.mppt_solar_ma / 1e6f;
+    int n = snprintf(b, sizeof(b), "\r\nPID\t0xA042\r\nV\t%d\r\nI\t%d\r\nVPV\t%d\r\nPPV\t%d\r\nCS\t%d\r\nSOC\t%d\r\nChecksum\t",
+      (int)w.mppt_battery_mv, (int)w.mppt_battery_ma, (int)w.mppt_solar_mv, (int)ppv_w, w.victron_state, (int)(w.victron_soc_pct * 10.0f));
+    uint8_t sum = 0;
+    for (int i = 0; i < n; i++) sum += (uint8_t)b[i];
+    b[n++] = (char)(uint8_t)(256 - sum);
+    _out.assign(b, n);
+    _pos = 0;
+  }
+
+  std::string _out;
+  size_t _pos = 0;
+  bool _started = false;
+  unsigned long _last = 0;
+} g_sim_serial1;
+}
+SerialClass& Serial1 = g_sim_serial1;
 
 namespace {
 constexpr size_t kSerialBufCap = 4096;

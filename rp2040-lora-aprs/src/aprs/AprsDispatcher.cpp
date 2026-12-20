@@ -89,6 +89,10 @@ void AprsDispatcher::resume() {
   _next_floor_calib_time = 0;  // réapplique CAD/seuil tout de suite (begin() remet le CAD à off)
   _paused = false;
   LOG_D(TAG, "Reprise");
+  // Réveille la tâche, qui dormait sans limite pendant la pause (handle nul = assert fatal).
+  if (g_aprs_task_handle) {
+    xTaskNotifyGive(g_aprs_task_handle);
+  }
 }
 
 void AprsDispatcher::loop() {
@@ -278,6 +282,10 @@ unsigned long AprsDispatcher::futureMillis(int millis_from_now) const {
 // Contrairement à mesh::Dispatcher (qui tourne en polling), la tâche dort entre
 // deux événements : on ne la réveille pour le travail périodique que s'il est activé.
 uint32_t AprsDispatcher::msUntilNextAction(unsigned long now) const {
+  // Pause : loop() sort tout de suite, inutile de tourner à vide (resume() réveille la tâche).
+  if (_paused) {
+    return 0xFFFFFFFFu;
+  }
   uint32_t wait = msUntilNextTxAction(now);
 
   if (getAGCResetInterval() > 0) {

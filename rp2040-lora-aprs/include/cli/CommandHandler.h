@@ -11,8 +11,6 @@ public:
   bool execute(const char* input, Print& out, bool isLocal = true);
   bool execute(const char* input, char* outBuf, size_t outLen, bool isLocal = false);
 
-  bool isPrivilegedCommand(const char* cmd);
-
 private:
   void cmdGet(const char* key, Print& out);
   void cmdSet(const char* key, const char* value, Print& out);

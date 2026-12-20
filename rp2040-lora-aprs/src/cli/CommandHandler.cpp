@@ -187,23 +187,6 @@ bool CommandHandler::execute(const char* input, char* outBuf, size_t outLen, boo
   return execute(input, sp, isLocal);
 }
 
-bool CommandHandler::isPrivilegedCommand(const char* cmd)
-{
-  return strncmp(cmd, "set ", 4) == 0 ||
-         strncmp(cmd, "clockdate ", 10) == 0 ||
-         strcmp(cmd, "save") == 0 ||
-         strcmp(cmd, "reboot") == 0 ||
-         strcmp(cmd, "dfu") == 0 ||
-         strcmp(cmd, "defaults") == 0 ||
-         strcmp(cmd, "history clear") == 0 ||
-         strcmp(cmd, "eventlog clear") == 0 ||
-         strncmp(cmd, "send aprs ", 10) == 0 ||
-         strcmp(cmd, "beacon") == 0 ||
-         strcmp(cmd, "wx") == 0 ||
-         strcmp(cmd, "image send") == 0 ||
-         strncmp(cmd, "relay ", 6) == 0;
-}
-
 void CommandHandler::cmdGet(const char* key, Print& out) {
   char val[64];
   if (settings_registry.get(key, val, sizeof(val))) {

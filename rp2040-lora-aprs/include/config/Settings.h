@@ -103,7 +103,7 @@ struct EnergySettings {
 };
 
 struct SystemSettings {
-  char admin_password[16];
+  char _reserved[16];  // ancien mot de passe APRS, gardé pour ne pas décaler la structure sauvegardée (sinon réglages remis aux défauts)
   bool watchdog_enabled;
   uint32_t telemetry_log_interval_ms;
   bool telemetry_log_enabled;
@@ -197,7 +197,6 @@ inline Settings getDefaultSettings(Settings &s) {
   s.energy.mppt_pwr_on_mv = 12500;
   s.energy.relay_manual_timeout_ms = 86400000;
 
-  strncpy(s.system.admin_password, "hvv", sizeof(s.system.admin_password));
   s.system.watchdog_enabled = false;
   s.system.telemetry_log_interval_ms = 300000;
   s.system.telemetry_log_enabled = true;

@@ -26,22 +26,6 @@ void AprsEventHandler::onAprsMessageReceived(const char* from, const char* messa
     cmd++;
   }
 
-  size_t pwd_len = strlen(settings.system.admin_password);
-  bool authenticated = pwd_len > 0 &&
-    strncmp(cmd, settings.system.admin_password, pwd_len) == 0 &&
-    (cmd[pwd_len] == ' ' || cmd[pwd_len] == '\0');
-
-  if (authenticated) {
-    cmd += pwd_len;
-    while (*cmd == ' ') {
-      cmd++;
-    }
-  } else if (command_handler.isPrivilegedCommand(cmd)) {
-    LOG_W(TAG, "MSG de %s refusé (commande privilégiée sans mot de passe)", from);
-    aprs_engine.sendMessage(from, "Unauthorized");
-    return;
-  }
-
   char reply[CLI_RADIO_REPLY_MAX_LEN];
   reply[0] = '\0';
   bool recognized = command_handler.execute(cmd, reply, sizeof(reply));

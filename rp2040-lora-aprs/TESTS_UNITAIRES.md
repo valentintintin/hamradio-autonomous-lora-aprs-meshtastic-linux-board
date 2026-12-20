@@ -26,3 +26,9 @@ l'instant que les tests de ce lot ; les autres tests (un dossier `test/test_<zon
 | Test | But | Résultat attendu |
 |---|---|---|
 | `test_telemetry_outside_invalid_records_sentinel` | station extérieure muette (`is_valid` faux) | enregistrement avec température `INT16_MIN` et humidité `0xFF` ; intérieur conservé ; dump CSV avec champs vides |
+
+## test_misc_mesh
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_time_command_writes_external_rtc` | commande MeshCore `time <epoch>` | « OK - clock set », horloge interne ET RX8025T (simulée) à l'heure reçue |
+| `test_time_command_refused_leaves_external_rtc` | `time` dans le passé | pas de « OK - clock set », puce RTC non écrite |

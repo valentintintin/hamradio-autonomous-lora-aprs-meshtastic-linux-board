@@ -9,6 +9,7 @@
 #include "tasks/task_heartbeat.h"
 #include "target.h"
 #include "cli/CommandHandler.h"
+#include "ExternalRtcSim.h"
 
 extern MeshcoreRepeater the_mesh;
 extern Settings settings;
@@ -265,6 +266,31 @@ static void test_mesh_loop_heartbeat_period() {
   }
 }
 
+// `time` reçue par MeshCore : l'horloge interne ET la puce RX8025T doivent être mises à jour.
+static void test_time_command_writes_external_rtc() {
+  auto& chip = static_cast<ExternalRtcSim&>(externalRtc);
+  rtc_clock.setCurrentTime(1700000000);
+  chip.last_written = 0;
+  char cmd[40], reply[160] = {};
+  const uint32_t target = 1800000000;
+  snprintf(cmd, sizeof(cmd), "time %lu", (unsigned long)target);
+  the_mesh.handleCommand(0, cmd, reply);
+  TEST_ASSERT_NOT_NULL(strstr(reply, "OK - clock set"));
+  TEST_ASSERT_TRUE(rtc_clock.getCurrentTime() >= target);
+  TEST_ASSERT_TRUE(chip.last_written >= target && chip.last_written < target + 5);
+}
+
+// Heure refusée (horloge qui reculerait) : la puce ne doit pas être touchée.
+static void test_time_command_refused_leaves_external_rtc() {
+  auto& chip = static_cast<ExternalRtcSim&>(externalRtc);
+  rtc_clock.setCurrentTime(1800000000);
+  chip.last_written = 0;
+  char reply[160] = {};
+  the_mesh.handleCommand(0, (char*)"time 1700000000", reply);
+  TEST_ASSERT_NULL(strstr(reply, "OK - clock set"));
+  TEST_ASSERT_EQUAL_UINT32(0, chip.last_written);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_channel_hash_lookup);
@@ -280,6 +306,8 @@ int main() {
   RUN_TEST(test_command_my_reply_is_bounded);
   RUN_TEST(test_command_not_my_goes_to_meshcore);
   RUN_TEST(test_apply_radio_prefs);
+  RUN_TEST(test_time_command_writes_external_rtc);
+  RUN_TEST(test_time_command_refused_leaves_external_rtc);
   RUN_TEST(test_run_command_inactive);
   RUN_TEST(test_run_command_busy_then_recovers);
   RUN_TEST(test_run_command_ok_fast_and_truncates_reply);

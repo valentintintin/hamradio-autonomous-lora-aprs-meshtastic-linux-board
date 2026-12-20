@@ -4,6 +4,7 @@
 #include <base64.hpp>
 
 #include "core/Log.h"
+#include <target.h>
 
 extern CommandHandler command_handler;
 
@@ -29,7 +30,12 @@ void MeshcoreRepeater::handleCommand(const uint32_t sender_timestamp, char* comm
     return;
   }
 
-  return MyMesh::handleCommand(sender_timestamp, command, reply);
+  MyMesh::handleCommand(sender_timestamp, command, reply);
+
+  // MeshCore ne met à jour que l'horloge interne : sans la puce RX8025T, l'heure reçue serait perdue à la coupure.
+  if ((strncmp(cmd, "time ", 5) == 0 || strncmp(cmd, "clock sync", 10) == 0) && strstr(reply, "OK - clock set")) {
+    externalRtc.writeTime(rtc_clock.getCurrentTime());
+  }
 }
 
 int MeshcoreRepeater::searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) {

@@ -11,5 +11,6 @@ public:
     *outUnixTime = (uint32_t)time(nullptr);
     return true;
   }
-  bool writeTime(uint32_t) override { return true; }
+  bool writeTime(uint32_t t) override { last_written = t; return true; }
+  uint32_t last_written = 0;  // dernière heure écrite dans la puce simulée (0 = jamais)
 };

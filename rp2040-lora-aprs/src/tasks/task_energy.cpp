@@ -78,6 +78,6 @@ void taskEnergy(void* params) {
 
     mppt_shutdown_monitor.update();
 
-    vTaskDelay(pdMS_TO_TICKS(settings.energy.poll_interval_ms));
+    sleepWithHeartbeat(HB_ENERGY, settings.energy.poll_interval_ms);
   }
 }

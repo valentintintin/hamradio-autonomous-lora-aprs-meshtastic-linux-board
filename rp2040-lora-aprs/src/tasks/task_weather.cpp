@@ -94,6 +94,6 @@ void taskWeather(void* params) {
       LOG_T(TAG, "Fin cycle, retour APRS");
     }
 
-    vTaskDelay(pdMS_TO_TICKS(settings.weather.wh65b_interval_ms));
+    sleepWithHeartbeat(HB_WEATHER, settings.weather.wh65b_interval_ms);
   }
 }

@@ -47,19 +47,24 @@ static bool allTasksAlive() {
     LOG_E(TAG, "Tâche APRS bloquée");
     return false;
   }
-  if (isTaskStale(HB_BEACON, 30000)) {
+  // 60 s : un dump d'historique (~13 s) tient le verrou AprsEngine.
+  if (isTaskStale(HB_BEACON, 60000)) {
     LOG_E(TAG, "Tâche beacon bloquée");
     return false;
   }
-  if (isTaskStale(HB_SENSORS, settings.energy.poll_interval_ms + 15000)) {
+  // Seuils fixes : les tâches à intervalle réglable dorment par tranches de 5 s
+  // avec heartbeat (sleepWithHeartbeat), donc indépendants de l'intervalle courant.
+  // Pire cas sensors/energy : lectures I2C + attente de verrou bus.
+  if (isTaskStale(HB_SENSORS, 30000)) {
     LOG_E(TAG, "Tâche sensors bloquée");
     return false;
   }
-  if (isTaskStale(HB_ENERGY, settings.energy.poll_interval_ms + 15000)) {
+  if (isTaskStale(HB_ENERGY, 30000)) {
     LOG_E(TAG, "Tâche energy bloquée");
     return false;
   }
-  if (isTaskStale(HB_WEATHER, settings.weather.wh65b_interval_ms + settings.weather.wh65b_rx_timeout_ms + 30000)) {
+  // Un cycle : écoute FSK + délai de renvoi + attente de fin d'émission de pause() (15 s) + 30 s de marge.
+  if (isTaskStale(HB_WEATHER, settings.weather.wh65b_rx_timeout_ms + settings.weather.resend_delay_ms + 15000 + 30000)) {
     LOG_E(TAG, "Tâche weather bloquée");
     return false;
   }

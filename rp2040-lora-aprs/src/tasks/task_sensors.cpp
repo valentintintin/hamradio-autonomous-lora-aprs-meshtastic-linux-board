@@ -64,6 +64,6 @@ void taskSensors(void* params) {
       telemetry.battery_mppt.voltage_mv, telemetry.battery_mppt.current_ma,
       telemetry.solar_mppt.voltage_mv, telemetry.solar_mppt.current_ma);
 
-    vTaskDelay(pdMS_TO_TICKS(settings.energy.poll_interval_ms));
+    sleepWithHeartbeat(HB_SENSORS, settings.energy.poll_interval_ms);
   }
 }

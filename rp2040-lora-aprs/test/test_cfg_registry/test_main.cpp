@@ -284,7 +284,6 @@ static void test_float_inf_rejected() {
 
 // strtof accepte "nan" et validate() ne rejette pas NaN (les deux comparaisons sont fausses).
 static void test_float_nan_rejected() {
-  TEST_IGNORE_MESSAGE("BUG: SettingsRegistry.cpp:validate (l.~125) accepte NaN : 'set aprs.latitude nan' passe (value<min et value>max faux), latitude NaN ensuite beaconnée");
   TEST_ASSERT_FALSE(reg.set("aprs.latitude", "nan"));
   TEST_ASSERT_FALSE(reg.set("radio.aprs.freq", "NaN"));
   TEST_ASSERT_FALSE(std::isnan(s.aprs.latitude));

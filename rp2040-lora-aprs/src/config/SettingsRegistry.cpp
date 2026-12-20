@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <cmath>
 
 static const EnumNameEntry LOG_LEVEL_NAMES[] = {
   { "none",  LOG_NONE },
@@ -129,7 +130,8 @@ bool SettingsRegistry::validate(const SettingEntry* e, float value, Print* out) 
   if (!e->hasRange) {
     return true;
   }
-  if (value < e->min || value > e->max) {
+  // !(>=min && <=max) plutôt que (<min || >max) : rejette aussi NaN
+  if (!(value >= e->min && value <= e->max)) {
     if (out) {
       out->printf("Hors limites: %.4g [%.4g,%.4g]\n", value, e->min, e->max);
     }
@@ -227,7 +229,7 @@ static bool parseInt(const char* s, long long lo, long long hi, long long& out, 
 static bool parseFloat(const char* s, float& out, Print* p) {
   char* end;
   out = strtof(s, &end);
-  if (end == s || !endsClean(end)) {
+  if (end == s || !endsClean(end) || !std::isfinite(out)) {
     if (p) {
       p->printf("Nombre invalide '%s'\n", s);
     }

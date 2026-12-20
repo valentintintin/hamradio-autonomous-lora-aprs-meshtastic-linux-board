@@ -3,6 +3,7 @@
 #include "M24M01Hal.h"
 #include "EepromDumpHeader.h"
 #include "core/Log.h"
+#include "core/LockGuard.h"
 #include "tasks/task_heartbeat.h"
 #include <stdint.h>
 
@@ -23,7 +24,8 @@ class EepromRing {
 public:
   EepromRing(M24M01Hal& eeprom, uint32_t addr, uint32_t region_end, uint32_t magic, uint16_t version,
              const char* label)
-    : _eeprom(&eeprom), _addr(addr), _region_end(region_end), _magic(magic), _version(version), _label(label)
+    : _eeprom(&eeprom), _addr(addr), _region_end(region_end), _magic(magic), _version(version), _label(label),
+      _mutex(xSemaphoreCreateMutex())
   {
   }
 
@@ -90,6 +92,7 @@ public:
   }
 
   bool clear() {
+    LockGuard lock(_mutex);
     _write_index = 0;
     _count = 0;
     return saveHeader();
@@ -101,6 +104,7 @@ public:
 
 protected:
   bool append(const Record& rec) {
+    LockGuard lock(_mutex);  // appelée par watchdog, énergie, CLI, APRS, mesh
     if (!_initialized || !_enabled) {
       return false;
     }
@@ -136,6 +140,7 @@ private:
   uint32_t _magic;
   uint16_t _version;
   const char* _label;
+  SemaphoreHandle_t _mutex;
 
   bool _initialized = false;
   bool _enabled = true;

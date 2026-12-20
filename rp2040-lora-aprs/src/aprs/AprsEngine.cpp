@@ -407,5 +407,13 @@ void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rs
     }
   }
 
+  if (_rx_pkt.viaThirdParty) {
+    // On digipeate l'enveloppe externe telle quelle : son path décide, pas celui de la trame intérieure.
+    aprs::PacketLite outer;
+    if (aprs::decode(_rx_pkt.raw, outer, false)) {
+      handleDigipeat(outer);
+    }
+    return;
+  }
   handleDigipeat(_rx_pkt);
 }

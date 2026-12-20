@@ -28,8 +28,31 @@ static void test_ranges_are_coherent() {
   }
 }
 
+// Une valeur booléenne non reconnue est refusée, la valeur précédente est conservée.
+static void test_bool_parsing() {
+  static Settings s;
+  getDefaultSettings(s);
+  static SettingsRegistry reg;
+  reg.init(s);
+
+  char buf[16];
+  TEST_ASSERT_TRUE(reg.set("system.watchdog", "TRUE"));
+  TEST_ASSERT_TRUE(reg.get("system.watchdog", buf, sizeof(buf)));
+  TEST_ASSERT_EQUAL_STRING("true", buf);
+
+  TEST_ASSERT_TRUE(reg.set("system.watchdog", "off"));
+  TEST_ASSERT_TRUE(reg.get("system.watchdog", buf, sizeof(buf)));
+  TEST_ASSERT_EQUAL_STRING("false", buf);
+
+  TEST_ASSERT_TRUE(reg.set("system.watchdog", "TRUE"));
+  TEST_ASSERT_FALSE(reg.set("system.watchdog", "yes"));
+  TEST_ASSERT_TRUE(reg.get("system.watchdog", buf, sizeof(buf)));
+  TEST_ASSERT_EQUAL_STRING("true", buf);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_ranges_are_coherent);
+  RUN_TEST(test_bool_parsing);
   return UNITY_END();
 }

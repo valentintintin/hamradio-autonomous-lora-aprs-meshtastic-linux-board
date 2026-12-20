@@ -297,9 +297,22 @@ bool SettingsRegistry::set(const char* key, const char* value, Print* out) {
       *(uint32_t*)e->ptr = (uint32_t)uv;
       break;
     }
-    case ST_BOOL:
-      *(bool*)e->ptr = (strcmp(value, "true") == 0 || strcmp(value, "1") == 0 || strcmp(value, "on") == 0);
+    case ST_BOOL: {
+      // une valeur non reconnue ne doit pas passer silencieusement à false
+      bool bv;
+      if (strcasecmp(value, "true") == 0 || strcasecmp(value, "1") == 0 || strcasecmp(value, "on") == 0) {
+        bv = true;
+      } else if (strcasecmp(value, "false") == 0 || strcasecmp(value, "0") == 0 || strcasecmp(value, "off") == 0) {
+        bv = false;
+      } else {
+        if (out) {
+          out->printf("Booléen invalide '%s' (true/false)\n", value);
+        }
+        return false;
+      }
+      *(bool*)e->ptr = bv;
       break;
+    }
     case ST_ENUM8: {
       for (uint8_t i = 0; i < e->enumTableCount; i++) {
         if (strcmp(e->enumTable[i].name, value) == 0) {

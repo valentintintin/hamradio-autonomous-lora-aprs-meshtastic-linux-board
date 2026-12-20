@@ -3,6 +3,8 @@
 #include "core/LockGuard.h"
 #include "core/RadioActivityNotify.h"
 #include "config/Settings.h"
+#include "core/RadioHealth.h"
+#include "target.h"
 #include <string.h>
 
 #define TAG "APRS-DSP"
@@ -21,7 +23,7 @@ AprsDispatcher::AprsDispatcher(mesh::Radio& radio, mesh::MillisecondClock& ms)
   : _radio(&radio), _ms(&ms), _rx_callback(nullptr),
     _outbound_active(false), _outbound_len(0),
     _cad_busy_start(0), _next_tx_time(0),
-    _next_floor_calib_time(0), _next_agc_reset_time(0),
+    _next_floor_calib_time(0), _next_agc_reset_time(0), _next_health_check_time(0),
     _radio_nonrx_start(0), _prev_isrecv_mode(true), _err_flags(0),
     _paused(false),
     _total_air_time_tx(0), _total_air_time_rx(0),
@@ -37,6 +39,7 @@ void AprsDispatcher::begin() {
   _n_sent = _n_recv = 0;
   _err_flags = 0;
   _radio_nonrx_start = _ms->getMillis();
+  _next_health_check_time = futureMillis(RADIO_HEALTH_PERIOD_MS);
 
   _radio->begin();
   _prev_isrecv_mode = _radio->isInRecvMode();
@@ -121,6 +124,11 @@ void AprsDispatcher::loop() {
     _next_floor_calib_time = futureMillis(NOISE_FLOOR_CALIB_INTERVAL);
   }
   _radio->loop();
+
+  if (millisHasNowPassed(_next_health_check_time)) {
+    _next_health_check_time = futureMillis(RADIO_HEALTH_PERIOD_MS);
+    aprs_radio_health_check();
+  }
 
   // radio "bloquée" hors RX
   bool is_recv = _radio->isInRecvMode();
@@ -302,6 +310,10 @@ uint32_t AprsDispatcher::msUntilNextAction(unsigned long now) const {
     return 0xFFFFFFFFu;
   }
   uint32_t wait = msUntilNextTxAction(now);
+
+  long health = (long)(_next_health_check_time - now);
+  uint32_t health_wait = health > 0 ? (uint32_t)health : 0;
+  if (health_wait < wait) wait = health_wait;
 
   if (getAGCResetInterval() > 0) {
     long remaining = (long)(_next_agc_reset_time - now);

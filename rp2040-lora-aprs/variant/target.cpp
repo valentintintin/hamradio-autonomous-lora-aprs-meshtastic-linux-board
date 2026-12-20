@@ -6,6 +6,7 @@
 #include "Radio433HwReal.h"
 #include "ExternalRtcReal.h"
 #include "hal/i2c/I2CBus.h"
+#include "RadioHealthSx126x.h"
 
 extern I2CBus i2c_bus;
 
@@ -82,6 +83,19 @@ bool aprs_radio_init() {
   radio_433_sx1262.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
 
   return true;
+}
+
+static bool aprs_radio_reinit() {
+  // Même séquence que la reprise après pause (AprsDispatcher::resume) : begin() = reset matériel.
+  if (!radio_433_hw.switchToLora()) {
+    return false;
+  }
+  aprs_radio_driver.begin();
+  return true;
+}
+
+void aprs_radio_health_check() {
+  sx126xHealthCheck(RADIO_ID_APRS, radio_433_sx1262, aprs_radio_driver, aprs_radio_reinit);
 }
 
 mesh::LocalIdentity radio_new_identity() {

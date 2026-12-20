@@ -26,6 +26,9 @@ enum EventCode : uint16_t {
   EVENT_LOW_VOLTAGE_RESTORE,       // data0 = numéro de relais (1..RELAY_COUNT), data1 = tension mV
   EVENT_RELAY_MANUAL_SET,          // data0 = numéro de relais (1..RELAY_COUNT), data1 = 1 (on) / 0 (off)
   EVENT_RELAY_MANUAL_CLEARED,      // data0 = numéro de relais (1..RELAY_COUNT) — "relay N auto"
+  EVENT_RADIO_RX_RESTARTED,        // data0 = radio (1=868 MeshCore, 2=433 APRS) : puce hors RX, remise en réception
+  EVENT_RADIO_REINIT,              // data0 = radio : puce muette, reset matériel + reconfiguration
+  EVENT_RADIO_DEAD_REBOOT,         // data0 = radio : 3 réinitialisations en échec, reboot
 };
 
 inline const char* eventCodeName(uint16_t code) {
@@ -37,6 +40,9 @@ inline const char* eventCodeName(uint16_t code) {
     case EVENT_LOW_VOLTAGE_RESTORE:       return "LOW_VOLTAGE_RESTORE";
     case EVENT_RELAY_MANUAL_SET:          return "RELAY_MANUAL_SET";
     case EVENT_RELAY_MANUAL_CLEARED:      return "RELAY_MANUAL_CLEARED";
+    case EVENT_RADIO_RX_RESTARTED:        return "RADIO_RX_RESTARTED";
+    case EVENT_RADIO_REINIT:              return "RADIO_REINIT";
+    case EVENT_RADIO_DEAD_REBOOT:         return "RADIO_DEAD_REBOOT";
     default:                              return "?";
   }
 }

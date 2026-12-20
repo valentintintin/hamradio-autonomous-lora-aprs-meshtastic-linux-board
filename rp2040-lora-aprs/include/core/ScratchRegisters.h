@@ -5,3 +5,4 @@
 // pico-sdk (watchdog_reboot()) — ne pas y toucher.
 #define SCRATCH_WDT_REBOOT_COUNT   0  // tasks/task_watchdog.cpp : compteur de reboots watchdog consécutifs
 #define SCRATCH_RELAY_STATE_MASK   1  // hal/relay/RelayHal.cpp   : bit i = état ON/OFF du relais i (0..RELAY_COUNT-1), bit 8+i = coupé par sous-tension
+#define SCRATCH_SELFHEAL_REBOOT_COUNT 2  // core/SelfHeal.cpp     : compteur de reboots d'auto-réparation consécutifs (radio sourde, bus I2C mort)

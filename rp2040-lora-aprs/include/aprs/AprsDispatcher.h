@@ -86,6 +86,7 @@ private:
   unsigned long _next_tx_time;
   unsigned long _next_floor_calib_time;
   unsigned long _next_agc_reset_time;
+  unsigned long _next_health_check_time;
   unsigned long _radio_nonrx_start;
   bool _prev_isrecv_mode;
   uint16_t _err_flags;

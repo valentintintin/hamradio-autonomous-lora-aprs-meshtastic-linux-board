@@ -3,6 +3,7 @@
 #include "core/Log.h"
 #include "core/Boot.h"
 #include "core/ScratchRegisters.h"
+#include "core/SelfHeal.h"
 #include "config/Settings.h"
 #include "hal/eeprom/EventLogHistory.h"
 #include "tasks/task_heartbeat.h"
@@ -136,6 +137,8 @@ void taskWatchdog(void* params) {
     } else {
       currentTime = rtc_clock.getCurrentTime();
     }
+
+    selfHealTick();
 
     if (!wdt_armed) {
       // Une série transitoire de reboots ne doit pas laisser la carte sans

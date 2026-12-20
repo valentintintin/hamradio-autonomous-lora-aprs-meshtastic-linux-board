@@ -28,7 +28,12 @@ void rebootTask(void*) {
 }  // namespace
 
 RebootResult requestReboot(bool dfu, uint32_t delayMs) {
-  if (reboot_pending) {
+  // Prise de "pending" atomique : deux tâches (cœurs SMP) ne créent pas deux reboots.
+  taskENTER_CRITICAL();
+  const bool already = reboot_pending;
+  reboot_pending = true;
+  taskEXIT_CRITICAL();
+  if (already) {
     return RebootResult::AlreadyPending;
   }
 
@@ -36,9 +41,9 @@ RebootResult requestReboot(bool dfu, uint32_t delayMs) {
   reboot_dfu = dfu;
   reboot_delay_ms = delayMs;
   if (xTaskCreate(rebootTask, "reboot", REBOOT_TASK_STACK_WORDS, nullptr, REBOOT_TASK_PRIORITY, nullptr) != pdTRUE) {
+    reboot_pending = false;
     return RebootResult::Failed;
   }
 
-  reboot_pending = true;
   return RebootResult::Scheduled;
 }

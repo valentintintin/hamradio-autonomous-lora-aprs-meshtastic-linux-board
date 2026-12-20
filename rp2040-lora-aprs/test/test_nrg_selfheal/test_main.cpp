@@ -46,6 +46,15 @@ static void test_reboot_already_pending_rolls_back_counter() {
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, HEAL, "un reboot refusé ne doit pas consommer le quota");
 }
 
+// Une demande concurrente déjà en cours ne doit pas annuler l'incrément de la gagnante.
+static void test_pending_refusal_keeps_winner_increment() {
+  HEAL = 1;
+  TEST_ASSERT_TRUE(selfHealReboot());
+  TEST_ASSERT_EQUAL_UINT32(2, HEAL);
+  TEST_ASSERT_FALSE(selfHealReboot());
+  TEST_ASSERT_EQUAL_UINT32(2, HEAL);
+}
+
 static void test_tick_does_not_reset_before_ten_minutes() {
   HEAL = 2;
   selfHealProblem();
@@ -119,6 +128,7 @@ int main() {
   RUN_TEST(test_cold_boot_ignores_stale_counter);
   RUN_TEST(test_reboot_limit_is_three);
   RUN_TEST(test_reboot_already_pending_rolls_back_counter);
+  RUN_TEST(test_pending_refusal_keeps_winner_increment);
   RUN_TEST(test_tick_does_not_reset_before_ten_minutes);
   RUN_TEST(test_three_failed_reinits_trigger_one_reboot);
   RUN_TEST(test_success_resets_failure_streak);

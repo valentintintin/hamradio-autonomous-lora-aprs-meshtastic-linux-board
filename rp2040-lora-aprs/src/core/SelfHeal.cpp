@@ -3,6 +3,8 @@
 #include "core/Reboot.h"
 #include "core/ScratchRegisters.h"
 #include <Arduino.h>
+#include <FreeRTOS.h>
+#include <task.h>
 #include <hardware/structs/watchdog.h>
 
 #define TAG "SELFHEAL"
@@ -25,8 +27,15 @@ static uint32_t loadCount() {
 }
 
 bool selfHealReboot() {
+  // Lecture + incrément atomiques (deux tâches) ; avant le reboot, qui peut survenir tout de suite.
+  taskENTER_CRITICAL();
   uint32_t n = loadCount();
-  if (n >= SELFHEAL_MAX_REBOOTS) {
+  const bool allowed = n < SELFHEAL_MAX_REBOOTS;
+  if (allowed) {
+    watchdog_hw->scratch[SCRATCH_SELFHEAL_REBOOT_COUNT] = n + 1;
+  }
+  taskEXIT_CRITICAL();
+  if (!allowed) {
     static bool warned = false;
     if (!warned) {
       warned = true;
@@ -34,9 +43,11 @@ bool selfHealReboot() {
     }
     return false;
   }
-  watchdog_hw->scratch[SCRATCH_SELFHEAL_REBOOT_COUNT] = n + 1;  // avant : le reboot peut survenir tout de suite
   if (requestReboot(false, REBOOT_DELAY_LOCAL_MS) != RebootResult::Scheduled) {
-    watchdog_hw->scratch[SCRATCH_SELFHEAL_REBOOT_COUNT] = n;
+    // Annule seulement notre incrément : celui d'une demande concurrente reste acquis.
+    taskENTER_CRITICAL();
+    watchdog_hw->scratch[SCRATCH_SELFHEAL_REBOOT_COUNT]--;
+    taskEXIT_CRITICAL();
     return false;
   }
   return true;

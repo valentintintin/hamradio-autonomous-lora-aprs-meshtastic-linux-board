@@ -160,3 +160,7 @@ BaseType_t xSemaphoreTakeRecursive(SemaphoreHandle_t sem, TickType_t timeout) {
 BaseType_t xSemaphoreGiveRecursive(SemaphoreHandle_t sem) {
   return xSemaphoreGive(sem);
 }
+
+static std::recursive_mutex g_critical;
+void taskENTER_CRITICAL() { g_critical.lock(); }
+void taskEXIT_CRITICAL() { g_critical.unlock(); }

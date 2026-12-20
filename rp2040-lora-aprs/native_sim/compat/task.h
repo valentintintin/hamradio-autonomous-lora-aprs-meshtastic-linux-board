@@ -19,3 +19,7 @@ uint32_t ulTaskNotifyTake(BaseType_t xClearCountOnExit, TickType_t xTicksToWait)
 BaseType_t xTaskNotifyGive(TaskHandle_t xTaskToNotify);
 
 void vTaskNotifyGiveFromISR(TaskHandle_t xTaskToNotify, BaseType_t* pxHigherPriorityTaskWoken);
+
+// Section critique : verrou global (tâches natives = threads).
+void taskENTER_CRITICAL();
+void taskEXIT_CRITICAL();

@@ -160,6 +160,8 @@ public:
     return (state & ~STATE_INT_READY) == STATE_RX;
   }
 
+  bool isTxPending() const { return state == STATE_TX_WAIT || state == (STATE_TX_WAIT | STATE_INT_READY); }
+
   void loop() override {
     if (state == STATE_RX && _num_floor_samples < NUM_NOISE_FLOOR_SAMPLES) {
       if (!isReceivingPacket()) {

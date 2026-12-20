@@ -8,19 +8,16 @@
 // `reinit` : reset matériel + reconfiguration complète + begin() du wrapper.
 template <class Driver>
 void sx126xHealthCheck(RadioId id, CustomSX1262& hw, Driver& drv, bool (*reinit)()) {
-  // Hors RX (émission, CAD, pause, resetAGC...) : la radio n'est pas censée écouter.
-  if (!drv.isInRecvMode()) {
+  // Seule une émission en cours explique que la puce ne soit pas en RX. Le reste (IDLE après
+  // un échec d'émission, init ratée au boot, reset de la puce...) doit être détecté et réparé.
+  if (drv.isTxPending()) {
     return;
   }
   RadioChipState st = radioChipState(hw.getStatus());
-  if (st == RadioChipState::Rx) {
+  if (st == RadioChipState::Rx && drv.isInRecvMode()) {
     radioHealthOk(id);
     return;
   }
-  // L'état logiciel du wrapper reste RX : seule la puce est à remettre en réception.
-  if (st == RadioChipState::NotRx && hw.startReceive() == RADIOLIB_ERR_NONE) {
-    radioHealthRearmed(id);
-    return;
-  }
+  // Pas en RX, ou puce répondant en STDBY après reset (config perdue) : reset + reconfiguration complète.
   radioHealthReinit(id, reinit());
 }

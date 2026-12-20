@@ -47,6 +47,8 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
   }
 
   telemetry.weather_outside.is_valid = true;
+  telemetry.weather_outside.base.temperature_c = data.temperature_C;
+  telemetry.weather_outside.base.humidity = (float)data.humidity;
   telemetry.weather_outside.wind_avg_ms = data.wind_avg_m_s;
   telemetry.weather_outside.wind_max_ms = data.wind_max_m_s;
   telemetry.weather_outside.wind_dir_deg = data.wind_dir_deg;

@@ -99,7 +99,6 @@ static void test_valid_frame_fills_telemetry() {
 // AprsEventHandler::fillWeatherData lit weather_outside.base.* : si la tâche ne les
 // renseigne pas, l'APRS annonce 32 F / 0 % dès que la station est valide.
 static void test_valid_frame_stores_temperature_and_humidity() {
-  TEST_IGNORE_MESSAGE("BUG: task_weather.cpp:45-52 ne copie jamais temperature_C/humidity dans telemetry.weather_outside.base");
   if (!slowGate()) return;
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 20.0f, telemetry.weather_outside.base.temperature_c);
   TEST_ASSERT_FLOAT_WITHIN(0.01f, 55.0f, telemetry.weather_outside.base.humidity);

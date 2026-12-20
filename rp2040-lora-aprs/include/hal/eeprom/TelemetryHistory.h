@@ -78,6 +78,7 @@ public:
 
     TelemetryRecord rec{};
     for (uint16_t i = start; i < getCount(); i++) {
+      heartbeat(HB_CLI);  // idem EepromRing::dumpBinary
       if (readRecord(i, rec)) {
         out.printf("%lu,%d,%d,%d,%d,%.1f,%d,%.1f,%d,%lu\n",
           (unsigned long)rec.timestamp,

@@ -83,6 +83,7 @@ public:
 
     EventLogRecord rec{};
     for (uint16_t i = start; i < getCount(); i++) {
+      heartbeat(HB_CLI);  // idem EepromRing::dumpBinary
       if (readRecord(i, rec)) {
         out.printf("%lu,%s,%ld,%ld,%ld,%ld,%ld\n",
         (unsigned long)rec.timestamp, eventCodeName(rec.code),

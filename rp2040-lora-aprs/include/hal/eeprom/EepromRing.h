@@ -3,6 +3,7 @@
 #include "M24M01Hal.h"
 #include "EepromDumpHeader.h"
 #include "core/Log.h"
+#include "tasks/task_heartbeat.h"
 #include <stdint.h>
 
 // En-tête persistant d'un tampon circulaire EEPROM. Format partagé par
@@ -81,6 +82,7 @@ public:
 
     Record rec{};
     for (uint16_t i = start; i < _count; i++) {
+      heartbeat(HB_CLI);  // dump long (~13 s) : appelé seulement depuis le CLI ou une commande distante
       if (readRecord(i, rec)) {
         out.write((const uint8_t*)&rec, sizeof(rec));
       }

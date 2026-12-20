@@ -17,11 +17,11 @@
 #define TASK_STACK_MESH         4096
 #define TASK_STACK_APRS         4096
 #define TASK_STACK_BEACON       2048
-#define TASK_STACK_SENSORS      1024
-#define TASK_STACK_ENERGY       512
+#define TASK_STACK_SENSORS      2048
+#define TASK_STACK_ENERGY       2048
 #define TASK_STACK_WEATHER      2048
 #define TASK_STACK_CLI          2048
-#define TASK_STACK_WATCHDOG     512
+#define TASK_STACK_WATCHDOG     2048
 #define TASK_STACK_SSTV         2048
 
 // Task functions

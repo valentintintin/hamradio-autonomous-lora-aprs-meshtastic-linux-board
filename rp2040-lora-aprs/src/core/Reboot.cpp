@@ -5,7 +5,7 @@
 
 namespace {
 
-constexpr uint32_t REBOOT_TASK_STACK_WORDS = 512;
+constexpr uint32_t REBOOT_TASK_STACK_WORDS = 2048;
 constexpr uint32_t REBOOT_TASK_PRIORITY = 1;
 
 bool reboot_dfu = false;

@@ -6,6 +6,7 @@
 #include "aprs/SstvTransmitter.h"
 #include "aprs/AprsDispatcher.h"
 #include "core/StringPrint.h"
+#include "cli/CommandHandler.h"
 
 extern SstvTransmitter sstv_transmitter;
 extern AprsDispatcher aprs_dispatcher;
@@ -144,6 +145,18 @@ static void test_cancel_does_not_delete_image_while_transmitting() {
   TEST_ASSERT_TRUE(exists);
 }
 
+// La CLI ne doit pas annoncer « Upload annulé » quand l'annulation est refusée.
+static void test_cli_cancel_says_transmission_in_progress() {
+  settings.system.aprs_enabled = true;
+  completeUpload();
+  CommandHandler cli;
+  TxGuard g;
+  StringPrint sp(outbuf, sizeof(outbuf));
+  cli.execute("image cancel", sp, true);
+  g.release();
+  TEST_ASSERT_EQUAL_STRING("Émission SSTV en cours\n", outbuf);
+}
+
 static void test_send_request_refused_while_transmitting() {
   completeUpload();
   TxGuard g;
@@ -163,6 +176,7 @@ int main() {
   RUN_TEST(test_transmit_request_flow);
   RUN_TEST(test_upload_refused_while_transmitting);
   RUN_TEST(test_cancel_does_not_delete_image_while_transmitting);
+  RUN_TEST(test_cli_cancel_says_transmission_in_progress);
   RUN_TEST(test_send_request_refused_while_transmitting);
   int r = UNITY_END();
   fflush(stdout);

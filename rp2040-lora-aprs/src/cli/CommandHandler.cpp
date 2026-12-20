@@ -294,6 +294,14 @@ void CommandHandler::cmdSetClockDate(const char* value, Print& out) {
   if (year < 100) {
     year += 2000;
   }
+  static const uint8_t kDaysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+  const int maxDay = (month == 2 && leap) ? 29 : (month >= 1 && month <= 12 ? kDaysInMonth[month - 1] : 0);
+  if (year < 2000 || year > 2099 || day < 1 || day > maxDay || hour < 0 || hour > 23 ||
+      minute < 0 || minute > 59 || second < 0 || second > 59) {
+    out.println("Usage: clockdate JJ/MM/AA HH:MM:SS");
+    return;
+  }
 
   DateTime dt(year, month, day, hour, minute, second);
   rtc_clock.setCurrentTime(dt.unixtime());

@@ -379,11 +379,14 @@ static void test_clockdate_missing_fields_usage() {
 
 // Un mois 13 ou une heure 25 ne doit pas fausser l'horloge : toutes les dates des logs et paquets en dépendent.
 static void test_clockdate_rejects_out_of_range() {
-  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp cmdSetClockDate (~l.255) ne valide pas les champs : 'clockdate 45/13/26 25:61:61' règle la RTC (et l'EEPROM RTC) sur une date absurde au lieu d'afficher l'usage");
   rtc_clock.setCurrentTime(1700000000);
   std::string o = run("clockdate 45/13/26 25:61:61");
   TEST_ASSERT_TRUE(o.find("Usage") != std::string::npos);
   TEST_ASSERT_TRUE(rtc_clock.getCurrentTime() < 1700000100);
+  // 29/02 : bissextile seulement en 2028, pas en 2027
+  TEST_ASSERT_TRUE(run("clockdate 29/02/27 10:00:00").find("Usage") != std::string::npos);
+  TEST_ASSERT_TRUE(run("clockdate 31/04/27 10:00:00").find("Usage") != std::string::npos);
+  TEST_ASSERT_TRUE(run("clockdate 29/02/28 10:00:00").find("RTC:") != std::string::npos);
 }
 
 // ---------- history / eventlog ----------

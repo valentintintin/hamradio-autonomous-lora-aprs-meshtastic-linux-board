@@ -102,12 +102,16 @@ void taskWatchdog(void* params) {
 
   Timer healthy_uptime_timer(WATCHDOG_HEALTHY_UPTIME_MS);
   bool healthy_uptime_reached = false;
+  Timer rtc_retry_timer(60000);  // sans puce RTC, une tentative par minute seulement
 
   for (;;) {
     // Retenté ici tant que la puce RTC externe n'est pas détectée (glitch I2C
-    // au boot, etc.) ; s'arrête de lui-même une fois isPresent() vrai.
+    // au boot, etc.), une fois par minute ; s'arrête de lui-même une fois isPresent() vrai.
     if (!externalRtc.isPresent()) {
-      bootInitRtc();
+      if (rtc_retry_timer.hasExpired()) {
+        rtc_retry_timer.restart();
+        bootInitRtc();
+      }
     } else {
       currentTime = rtc_clock.getCurrentTime();
     }

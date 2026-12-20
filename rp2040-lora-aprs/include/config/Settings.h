@@ -60,6 +60,8 @@ struct RadioSettings {
   uint8_t aprs_cr;
   int8_t aprs_tx_power;
   bool aprs_cad_enabled;
+  uint8_t aprs_interference_threshold;   // dB au-dessus du noise floor, 0 = désactivé (cf. MeshCore int.thresh)
+  uint16_t aprs_agc_reset_interval_s;    // 0 = désactivé (cf. MeshCore agc.reset.interval)
 };
 
 struct WeatherSettings {
@@ -164,6 +166,8 @@ inline Settings getDefaultSettings(Settings &s) {
   s.radio.aprs_cr = 5;
   s.radio.aprs_tx_power = 22;
   s.radio.aprs_cad_enabled = false;
+  s.radio.aprs_interference_threshold = 0;
+  s.radio.aprs_agc_reset_interval_s = 0;
 
   s.weather.wh65b_enabled = true;
   s.weather.wh65b_interval_ms = 600000;

@@ -2,14 +2,27 @@
 #include "core/Log.h"
 #include "core/LockGuard.h"
 #include "core/RadioActivityNotify.h"
+#include "config/Settings.h"
 #include <string.h>
 
 #define TAG "APRS-DSP"
+
+extern Settings settings;
+
+// Comme mesh::Dispatcher (NOISE_FLOOR_CALIB_INTERVAL) : recalibre le noise floor
+// et relit les réglages CAD/interférence à chaud.
+#define NOISE_FLOOR_CALIB_INTERVAL  2000
+// Période de polling quand le seuil d'interférence est actif (coûte de l'énergie).
+#define NOISE_FLOOR_SAMPLE_MS       50
+// Radio restée hors RX au-delà de ce délai => ERR_EVENT_STARTRX_TIMEOUT.
+#define RADIO_NONRX_TIMEOUT_MS      8000
 
 AprsDispatcher::AprsDispatcher(mesh::Radio& radio, mesh::MillisecondClock& ms)
   : _radio(&radio), _ms(&ms), _rx_callback(nullptr),
     _outbound_active(false), _outbound_len(0),
     _cad_busy_start(0), _next_tx_time(0),
+    _next_floor_calib_time(0), _next_agc_reset_time(0),
+    _radio_nonrx_start(0), _prev_isrecv_mode(true), _err_flags(0),
     _paused(false),
     _total_air_time_tx(0), _total_air_time_rx(0),
     _n_sent(0), _n_recv(0)
@@ -21,8 +34,23 @@ AprsDispatcher::AprsDispatcher(mesh::Radio& radio, mesh::MillisecondClock& ms)
 void AprsDispatcher::begin() {
   _next_tx_time = _ms->getMillis();
   _n_sent = _n_recv = 0;
+  _err_flags = 0;
+  _radio_nonrx_start = _ms->getMillis();
 
   _radio->begin();
+  _prev_isrecv_mode = _radio->isInRecvMode();
+}
+
+int AprsDispatcher::getInterferenceThreshold() const {
+  return settings.radio.aprs_interference_threshold;
+}
+
+bool AprsDispatcher::getCADEnabled() const {
+  return settings.radio.aprs_cad_enabled;
+}
+
+int AprsDispatcher::getAGCResetInterval() const {
+  return (int)settings.radio.aprs_agc_reset_interval_s * 1000;
 }
 
 // completed=false (timeout) : le TX n'est ni compté ni chronométré.
@@ -56,6 +84,9 @@ void AprsDispatcher::pause() {
 
 void AprsDispatcher::resume() {
   _radio->begin();
+  _prev_isrecv_mode = _radio->isInRecvMode();
+  _radio_nonrx_start = _ms->getMillis();
+  _next_floor_calib_time = 0;  // réapplique CAD/seuil tout de suite (begin() remet le CAD à off)
   _paused = false;
   LOG_D(TAG, "Reprise");
 }
@@ -65,7 +96,27 @@ void AprsDispatcher::loop() {
     return;
   }
 
+  if (millisHasNowPassed(_next_floor_calib_time)) {
+    _radio->triggerNoiseFloorCalibrate(getInterferenceThreshold());
+    _radio->setCADEnabled(getCADEnabled());
+    _next_floor_calib_time = futureMillis(NOISE_FLOOR_CALIB_INTERVAL);
+  }
   _radio->loop();
+
+  // radio "bloquée" hors RX
+  bool is_recv = _radio->isInRecvMode();
+  if (is_recv != _prev_isrecv_mode) {
+    _prev_isrecv_mode = is_recv;
+    if (!is_recv) {
+      _radio_nonrx_start = _ms->getMillis();
+    }
+  }
+  if (!is_recv && _ms->getMillis() - _radio_nonrx_start > RADIO_NONRX_TIMEOUT_MS) {
+    if (!(_err_flags & ERR_EVENT_STARTRX_TIMEOUT)) {
+      LOG_W(TAG, "Radio hors RX depuis plus de %d ms", RADIO_NONRX_TIMEOUT_MS);
+    }
+    _err_flags |= ERR_EVENT_STARTRX_TIMEOUT;
+  }
 
   if (_outbound_active) {
     if (_radio->isSendComplete()) {
@@ -76,6 +127,13 @@ void AprsDispatcher::loop() {
     } else {
       return;
     }
+    // retour en réception
+    _next_agc_reset_time = futureMillis(getAGCResetInterval());
+  }
+
+  if (getAGCResetInterval() > 0 && millisHasNowPassed(_next_agc_reset_time)) {
+    _radio->resetAGC();
+    _next_agc_reset_time = futureMillis(getAGCResetInterval());
   }
 
   checkRecv();
@@ -111,7 +169,8 @@ void AprsDispatcher::checkSend() {
       _cad_busy_start = _ms->getMillis();
     }
     if (_ms->getMillis() - _cad_busy_start > getCADFailMaxDuration()) {
-      // channel busy trop longtemps : on force l'envoi
+      // channel busy trop longtemps (radio peut-être dans un mauvais état) : on force l'envoi
+      _err_flags |= ERR_EVENT_CAD_TIMEOUT;
     } else {
       _next_tx_time = futureMillis(getCADFailRetryDelay());
       return;
@@ -216,7 +275,24 @@ unsigned long AprsDispatcher::futureMillis(int millis_from_now) const {
   return _ms->getMillis() + millis_from_now;
 }
 
+// Contrairement à mesh::Dispatcher (qui tourne en polling), la tâche dort entre
+// deux événements : on ne la réveille pour le travail périodique que s'il est activé.
 uint32_t AprsDispatcher::msUntilNextAction(unsigned long now) const {
+  uint32_t wait = msUntilNextTxAction(now);
+
+  if (getAGCResetInterval() > 0) {
+    long remaining = (long)(_next_agc_reset_time - now);
+    uint32_t agc = remaining > 0 ? (uint32_t)remaining : 0;
+    if (agc < wait) wait = agc;
+  }
+  // Seuil d'interférence : le noise floor s'échantillonne à chaque loop(), il faut un polling rapide.
+  if (getInterferenceThreshold() != 0 && wait > NOISE_FLOOR_SAMPLE_MS) {
+    wait = NOISE_FLOOR_SAMPLE_MS;
+  }
+  return wait;
+}
+
+uint32_t AprsDispatcher::msUntilNextTxAction(unsigned long now) const {
   if (_outbound_active) {
     long remaining = (long)(_outbound_expiry - now);
     return remaining > 0 ? (uint32_t)remaining : 0;

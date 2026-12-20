@@ -40,6 +40,8 @@ void SettingsRegistry::init(Settings& s) {
   add("radio.aprs.cr",       ST_UINT8,  &s.radio.aprs_cr,       5.0f, 8.0f);
   add("radio.aprs.power",    ST_INT8,   &s.radio.aprs_tx_power, -9.0f, 22.0f);
   add("radio.aprs.cad",      ST_BOOL,   &s.radio.aprs_cad_enabled);
+  add("radio.aprs.int_thresh", ST_UINT8, &s.radio.aprs_interference_threshold, 0.0f, 60.0f);
+  add("radio.aprs.agc_reset",  ST_UINT16, &s.radio.aprs_agc_reset_interval_s,  0.0f, 1020.0f);
 
   add("weather.wh65b.enabled",  ST_BOOL,   &s.weather.wh65b_enabled);
   add("weather.wh65b.interval", ST_UINT32, &s.weather.wh65b_interval_ms,  60000.0f, 3600000.0f);

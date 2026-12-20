@@ -57,6 +57,9 @@ public:
 
   uint32_t msUntilNextAction(unsigned long now) const;
 
+  uint16_t getErrFlags() const { return _err_flags; }
+  void resetErrFlags() { _err_flags = 0; }
+
 private:
   mesh::Radio* _radio;
   mesh::MillisecondClock* _ms;
@@ -76,6 +79,11 @@ private:
 
   unsigned long _cad_busy_start;
   unsigned long _next_tx_time;
+  unsigned long _next_floor_calib_time;
+  unsigned long _next_agc_reset_time;
+  unsigned long _radio_nonrx_start;
+  bool _prev_isrecv_mode;
+  uint16_t _err_flags;
 
   volatile bool _paused;
 
@@ -87,6 +95,12 @@ private:
   void checkRecv();
   void checkSend();
   void endSend(bool completed);
+  uint32_t msUntilNextTxAction(unsigned long now) const;
+
+  // Mêmes valeurs/rôles que mesh::Dispatcher (qui lit ses prefs MeshCore, nous settings).
+  int getInterferenceThreshold() const;
+  bool getCADEnabled() const;
+  int getAGCResetInterval() const;  // ms, 0 = désactivé
 
   uint32_t getCADFailRetryDelay() const { return 200; }
   uint32_t getCADFailMaxDuration() const { return 4000; }

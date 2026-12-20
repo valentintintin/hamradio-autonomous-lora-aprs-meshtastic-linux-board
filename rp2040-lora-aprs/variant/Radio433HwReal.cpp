@@ -105,8 +105,6 @@ bool Radio433HwReal::switchToLora() {
   _hw.setPreambleMillis(pm.preambleMillis);
   _hw.setMaxPayloadMillis(pm.payloadMillis);
 
-  aprs_radio_driver.setCADEnabled(settings.radio.aprs_cad_enabled);
-
   LOG_D(TAG, "Retour LoRa OK");
   return true;
 }

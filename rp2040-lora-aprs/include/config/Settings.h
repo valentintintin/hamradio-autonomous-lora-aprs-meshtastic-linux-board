@@ -124,7 +124,7 @@ struct Settings {
   MeshChannelSettings mesh_channels[MAX_GROUP_CHANNELS];
 
   // L'état ON/OFF courant n'est pas ici (non persisté) : il vit dans RelayHal, restauré seulement
-  // par un reset à chaud ; une vraie coupure secteur repart à "éteint" sans conséquence sur le relais bistable.
+  // par un reset à chaud ; un démarrage à froid applique boot_on.
   // TODO renommer les variables car on s'y perd
   struct Relay {
     // debounce_ms : la tension doit rester du côté opposé à la décision courante pendant ce délai avant bascule.
@@ -133,6 +133,7 @@ struct Settings {
     uint32_t debounce_ms;
     uint32_t off_duration_ms;
     uint32_t on_duration_ms;
+    bool boot_on; // position imposée au démarrage à froid (les relais bistables gardent la leur)
   };
   Relay relay[RELAY_COUNT];
 };
@@ -205,6 +206,7 @@ inline Settings getDefaultSettings(Settings &s) {
     relay.debounce_ms = 10000;
     relay.off_duration_ms = 0;
     relay.on_duration_ms = 0;
+    relay.boot_on = true;
   }
 
   return s;

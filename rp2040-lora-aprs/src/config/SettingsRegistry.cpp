@@ -83,21 +83,25 @@ void SettingsRegistry::init(Settings& s) {
   add("relay.1.debounce_ms", ST_UINT32, &s.relay[0].debounce_ms,        0.0f, 600000.0f);
   add("relay.1.off_duration_ms",  ST_UINT32, &s.relay[0].off_duration_ms,     0.0f, 604800000.0f);
   add("relay.1.on_duration_ms", ST_UINT32, &s.relay[0].on_duration_ms, 0.0f, 604800000.0f);
+  add("relay.1.boot_on",   ST_BOOL,   &s.relay[0].boot_on);
   add("relay.2.min_mv",      ST_UINT16, &s.relay[1].min_voltage_mv,     11000.0f, 13000.0f);
   add("relay.2.restore_mv",  ST_UINT16, &s.relay[1].restore_voltage_mv, 11000, 13000.0f);
   add("relay.2.debounce_ms", ST_UINT32, &s.relay[1].debounce_ms,        0.0f, 600000.0f);
   add("relay.2.off_duration_ms",  ST_UINT32, &s.relay[1].off_duration_ms,     0.0f, 604800000.0f);
   add("relay.2.on_duration_ms", ST_UINT32, &s.relay[1].on_duration_ms, 0.0f, 604800000.0f);
+  add("relay.2.boot_on",   ST_BOOL,   &s.relay[1].boot_on);
   add("relay.3.min_mv",      ST_UINT16, &s.relay[2].min_voltage_mv,     11000.0f, 13000.0f);
   add("relay.3.restore_mv",  ST_UINT16, &s.relay[2].restore_voltage_mv, 11000.0f, 13000.0f);
   add("relay.3.debounce_ms", ST_UINT32, &s.relay[2].debounce_ms,        0.0f, 600000.0f);
   add("relay.3.off_duration_ms",  ST_UINT32, &s.relay[2].off_duration_ms,     0.0f, 604800000.0f);
   add("relay.3.on_duration_ms", ST_UINT32, &s.relay[2].on_duration_ms, 0.0f, 604800000.0f);
+  add("relay.3.boot_on",   ST_BOOL,   &s.relay[2].boot_on);
   add("relay.4.min_mv",      ST_UINT16, &s.relay[3].min_voltage_mv,     11000.0f, 13000.0f);
   add("relay.4.restore_mv",  ST_UINT16, &s.relay[3].restore_voltage_mv, 11000.0f, 13000.0f);
   add("relay.4.debounce_ms", ST_UINT32, &s.relay[3].debounce_ms,        0.0f, 600000.0f);
   add("relay.4.off_duration_ms",  ST_UINT32, &s.relay[3].off_duration_ms,     0.0f, 604800000.0f);
   add("relay.4.on_duration_ms", ST_UINT32, &s.relay[3].on_duration_ms, 0.0f, 604800000.0f);
+  add("relay.4.boot_on",   ST_BOOL,   &s.relay[3].boot_on);
 }
 
 void SettingsRegistry::add(const char* key, SettingType type, void* ptr, uint8_t maxLen) {

@@ -1,6 +1,8 @@
 #include "hal/relay/RelayHal.h"
 #include "hal/gpio/Tca9555GpioHal.h"
 #include "core/ScratchRegisters.h"
+
+extern Settings settings;
 #include <Arduino.h>
 #include <hardware/structs/watchdog.h>
 
@@ -15,6 +17,17 @@ bool RelayHal::begin() {
   // retour possible.
   bool output_ok = _expander->writeOutputPort(TCA9555_RELAY_PORT, 0x00);
   _initialized = output_ok && _expander->writeConfigPort(TCA9555_RELAY_PORT, 0x00);
+
+  // Relais bistables : le scratch n'est valide qu'après un reset logiciel/watchdog. Après une
+  // coupure totale il vaut 0 alors que les relais gardent leur position : on impose boot_on.
+  const auto reason = rp2040.getResetReason();
+  const bool warm = reason == RP2040::WDT_RESET || reason == RP2040::SOFT_RESET;
+  if (_initialized && !warm) {
+    for (uint8_t i = 0; i < RELAY_COUNT; i++) {
+      setState(i, settings.relay[i].boot_on);
+    }
+    return _initialized;
+  }
 
   uint32_t mask = watchdog_hw->scratch[SCRATCH_RELAY_STATE_MASK];
   for (uint8_t i = 0; i < RELAY_COUNT; i++) {

@@ -1,8 +1,8 @@
 #pragma once
 
 // Une trame APRS RF n'authentifie pas son callsign source (trivialement
-// usurpable) : les commandes qui modifient l'état exigent le mot de passe
-// admin en premier mot du message (cf. onAprsMessageReceived).
+// usurpable). Choix assumé : aucune commande n'exige de mot de passe, toutes
+// celles reçues par message sont exécutées (cf. onAprsMessageReceived).
 
 #include "AprsEngine.h"
 #include "hal/Telemetry.h"

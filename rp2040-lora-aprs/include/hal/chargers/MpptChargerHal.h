@@ -36,9 +36,14 @@ public:
     int16_t val;
     uint16_t uval;
 
-    if (_mppt.getIndexedValue(VAL_VB, &val)) {
-      telemetry.battery_mppt.voltage_mv = val;
+    // Bus bloqué : ne pas garder l'ancienne tension (coupure relais et statut
+    // seraient aveugles). 0 = pas de relevé, ignoré par getBatteryVoltageMv.
+    if (!_mppt.getIndexedValue(VAL_VB, &val)) {
+      telemetry.battery_mppt.voltage_mv = 0;
+      _bus->unlock();
+      return false;
     }
+    telemetry.battery_mppt.voltage_mv = val;
     if (_mppt.getIndexedValue(VAL_IB, &val)) {
       telemetry.battery_mppt.current_ma = val;
     }

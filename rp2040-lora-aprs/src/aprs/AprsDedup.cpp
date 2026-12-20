@@ -5,6 +5,12 @@ AprsDedup::AprsDedup() {
   memset(_slots, 0, sizeof(_slots));
 }
 
+// Source avec SSID (W1AW-1 et W1AW-2 sont deux stations), destination sans :
+// c'est un tocall / code de routage, pas une identité, et le path (digis)
+// est exclu pour la même raison : la copie digipeatée doit donner le même hash.
+// En pratique sans effet : le SSID de destination est presque toujours 0
+// (historiquement un raccourci de path, APRS101 ch. 4) et le digipeater ne
+// modifie pas la destination.
 uint32_t AprsDedup::hash(const aprs::PacketLite& p) const {
   char destNoSsid[aprs::kCallsignLength + 1];
   size_t i = 0;
@@ -36,19 +42,17 @@ bool AprsDedup::isDuplicate(uint32_t hash, uint32_t now) const {
 }
 
 void AprsDedup::remember(uint32_t hash, uint32_t now) {
-  uint8_t oldest = 0;
-  bool oldest_valid = _slots[0].valid;
-  for (uint8_t i = 1; i < APRS_DEDUP_SLOTS; i++) {
+  // Victime : le premier slot libre, sinon le plus ancien. L'âge est calculé
+  // par soustraction pour rester correct au rebouclage de millis() (~49 j).
+  uint8_t victim = 0;
+  for (uint8_t i = 0; i < APRS_DEDUP_SLOTS; i++) {
     if (!_slots[i].valid) {
-      oldest = i;
-      oldest_valid = false;
+      victim = i;
       break;
     }
-    if (oldest_valid && _slots[i].timeMs < _slots[oldest].timeMs) {
-      oldest = i;
+    if (now - _slots[i].timeMs > now - _slots[victim].timeMs) {
+      victim = i;
     }
   }
-  _slots[oldest].hash = hash;
-  _slots[oldest].timeMs = now;
-  _slots[oldest].valid = true;
+  _slots[victim] = {hash, now, true};
 }

@@ -9,8 +9,6 @@
 - APRS position : rajouter les propriétés de l'antenne (gain, puissance etc)
 - APRS télémétries : voir si les valeurs sont dans la plage sinon prévoir params
 - Utiliser le CAD hardware ?
-- APRS dedup : pourquoi has sans destination SSID ?
-- APRS dedup : refaire la fonction remember pour mieux la comprendre
 - Mettre à jour Meshcore et regarder les diff sur la partie radio entre la lib et nous (Dipatcher, CAD etc)
 - Review du code touchant à FreeRtos (communication entre tâches, bloquages etc)
 

@@ -115,7 +115,15 @@ static void test_long_line_truncated_and_tail_dropped() {
 
 static void test_mesh_command_without_mesh_task() {
   feed("mesh ver\n");
-  TEST_ASSERT_TRUE(waitFor("MeshCore inactif"));
+  TEST_ASSERT_TRUE(waitFor("Radio 868 désactivée"));
+}
+
+static void test_image_refused_when_aprs_disabled() {
+  settings.system.aprs_enabled = false;
+  feed("image 230400\nuptime\n");
+  TEST_ASSERT_TRUE(waitFor("Radio 433 désactivée"));
+  TEST_ASSERT_TRUE(waitFor("Uptime:"));  // la suite reste lue comme des commandes, pas comme des octets d'image
+  settings.system.aprs_enabled = true;
 }
 
 static void test_image_wrong_size_not_switched_to_binary() {
@@ -160,6 +168,7 @@ static void test_image_upload_inactivity_timeout_cancels() {
 int main() {
   setenv("SIM_DATA_DIR", "/tmp/claude-1000/s/938313681130/scratchpad/simdata_cli", 1);
   LittleFS.begin();
+  settings.system.aprs_enabled = true;  // sinon `image <n>` est refusée (radio 433 désactivée)
   int p[2];
   if (pipe(p) != 0) return 2;
   dup2(p[0], 0);
@@ -173,6 +182,7 @@ int main() {
   RUN_TEST(test_unknown_command_logged);
   RUN_TEST(test_long_line_truncated_and_tail_dropped);
   RUN_TEST(test_mesh_command_without_mesh_task);
+  RUN_TEST(test_image_refused_when_aprs_disabled);
   RUN_TEST(test_image_wrong_size_not_switched_to_binary);
   RUN_TEST(test_image_upload_binary_with_newlines_not_parsed);
   RUN_TEST(test_image_upload_inactivity_timeout_cancels);

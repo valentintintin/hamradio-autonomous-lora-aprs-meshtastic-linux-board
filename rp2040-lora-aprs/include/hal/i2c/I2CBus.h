@@ -16,7 +16,8 @@ public:
     _wire->begin();
   }
 
-  bool lock(TickType_t timeout = pdMS_TO_TICKS(100)) {
+  // 500 ms : l'impulsion relais (150 ms) se fait sous verrou (Tca9555Hal::pulsePin)
+  bool lock(TickType_t timeout = pdMS_TO_TICKS(500)) {
     return xSemaphoreTake(_mutex, timeout) == pdTRUE;
   }
 

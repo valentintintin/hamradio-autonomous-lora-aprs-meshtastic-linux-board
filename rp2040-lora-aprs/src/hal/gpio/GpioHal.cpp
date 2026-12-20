@@ -2,13 +2,9 @@
 #include <Arduino.h>
 
 bool GpioHal::pulse(bool level, uint16_t ms) {
-  bool rest_level;
-  if (!read(rest_level)) {
-    return false;
-  }
   if (!set(level)) {
     return false;
   }
   delay(ms);
-  return set(rest_level);
+  return set(!level);  // toujours !level, jamais un niveau relu (cf. Tca9555Hal::pulsePin)
 }

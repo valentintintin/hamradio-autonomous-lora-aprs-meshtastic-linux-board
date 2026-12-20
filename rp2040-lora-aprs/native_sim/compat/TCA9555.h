@@ -13,6 +13,7 @@ public:
 
   bool write8(uint8_t port, uint8_t value) {
     auto& w = SimWorld::instance();
+    if (!w.tca9555_present) { _lastError = TCA9555_I2C_ERROR; return false; }  // NACK
     std::lock_guard<std::mutex> lock(w.mutex);
     uint16_t mask = (uint16_t)0xFF << (port * 8);
     w.tca9555_output = (uint16_t)((w.tca9555_output & ~mask) | ((uint16_t)value << (port * 8)));
@@ -22,6 +23,7 @@ public:
 
   bool pinMode8(uint8_t port, uint8_t configMask) {
     auto& w = SimWorld::instance();
+    if (!w.tca9555_present) { _lastError = TCA9555_I2C_ERROR; return false; }  // NACK
     std::lock_guard<std::mutex> lock(w.mutex);
     uint16_t mask = (uint16_t)0xFF << (port * 8);
     w.tca9555_config = (uint16_t)((w.tca9555_config & ~mask) | ((uint16_t)configMask << (port * 8)));
@@ -31,6 +33,7 @@ public:
 
   bool pinMode1(uint8_t pin, uint8_t mode) {
     auto& w = SimWorld::instance();
+    if (!w.tca9555_present) { _lastError = TCA9555_I2C_ERROR; return false; }  // NACK
     std::lock_guard<std::mutex> lock(w.mutex);
     uint16_t bit = (uint16_t)1 << pin;
     if (mode == OUTPUT) {
@@ -44,6 +47,7 @@ public:
 
   bool write1(uint8_t pin, uint8_t level) {
     auto& w = SimWorld::instance();
+    if (!w.tca9555_present) { _lastError = TCA9555_I2C_ERROR; return false; }  // NACK
     std::lock_guard<std::mutex> lock(w.mutex);
     uint16_t bit = (uint16_t)1 << pin;
     if (level == HIGH) {

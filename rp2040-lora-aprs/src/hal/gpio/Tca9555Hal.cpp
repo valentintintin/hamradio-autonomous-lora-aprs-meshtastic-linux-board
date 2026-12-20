@@ -64,16 +64,12 @@ bool Tca9555Hal::pulsePin(uint8_t pin, bool level, uint16_t ms) {
     return false;
   }
 
-  // read1() lit le registre d'entrée, qui reflète l'état électrique réel
-  // même en sortie — donne l'état "avant impulsion" à restaurer.
-  bool rest_level = (_tca.read1(pin) == HIGH);
-  bool ok = (_tca.lastError() == TCA9555_OK);
-  if (ok) {
-    ok = _tca.write1(pin, level ? HIGH : LOW);
-  }
+  // On revient toujours à !level : relire un niveau "de repos" sur la broche
+  // figerait une bobine alimentée si un précédent retour avait échoué.
+  bool ok = _tca.write1(pin, level ? HIGH : LOW);
   if (ok) {
     delay(ms);
-    ok = _tca.write1(pin, rest_level ? HIGH : LOW);
+    ok = _tca.write1(pin, level ? LOW : HIGH);
   }
 
   _bus->unlock();

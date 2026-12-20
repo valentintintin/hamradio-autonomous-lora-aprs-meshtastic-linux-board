@@ -45,7 +45,9 @@ bool RelayHal::setState(uint8_t index, bool on, uint32_t timeout_ms, bool low_vo
   uint8_t bit = index * 2 + (on ? 0 : 1); // pair = ligne "set", impair = ligne "reset"
 
   Tca9555GpioHal pin(*_expander, bit, /*asOutput=*/true);
-  pin.pulse(true, RELAY_PULSE_MS);
+  if (!pin.pulse(true, RELAY_PULSE_MS)) {
+    return false;  // relais peut-être resté dans l'ancien état : rien n'est modifié, réessai au prochain tour
+  }
 
   relays[index].setState(on, timeout_ms, low_voltage_cut);
   if (low_voltage_cut) {
@@ -68,10 +70,15 @@ bool RelayHal::getState(uint8_t index) const {
 }
 
 void RelayHal::update(float voltage_mv) {
+  if (!_initialized) {
+    return;  // sans expandeur, aucune impulsion possible : ne pas journaliser à chaque tour
+  }
   for (uint8_t i = 0; i < RELAY_COUNT; i++) {
     bool wanted = relays[i].getState();
-    if (relays[i].update(voltage_mv, wanted)) {
-      setState(i, wanted, 0, relays[i].isLowVoltageCut());
+    Relay::Change change;
+    if (relays[i].update(voltage_mv, wanted, change)
+        && setState(i, wanted, 0, change == Relay::Change::LowVoltageCut)) {
+      relays[i].commit(change, wanted, voltage_mv);
     }
   }
 }

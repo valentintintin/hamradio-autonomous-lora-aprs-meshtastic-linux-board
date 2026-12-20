@@ -12,7 +12,7 @@ void Relay::setState(bool on, uint32_t timeout_ms, bool low_voltage_cut) {
   }
 }
 
-bool Relay::update(float voltage_mv, bool &wantedState) {
+bool Relay::update(float voltage_mv, bool &wantedState, Change &change) {
   if (_manual_override) {
     if (_manual_override_timer.hasExpired()) {
       LOG_W(TAG, "Relais %u : override manuel expiré, retour à l'automatisme", _index + 1);
@@ -34,23 +34,15 @@ bool Relay::update(float voltage_mv, bool &wantedState) {
     const auto level = _cutoff_debounce.getState();
 
     if (_state && level == ThresholdDebounce::State::Min) {
-      LOG_W(TAG, "Sous-tension (%.0fmV <= %umV depuis %lums) : coupure relais %u",
-        voltage_mv, _config->min_voltage_mv, (unsigned long)_config->debounce_ms, _index + 1);
-      _event_log->log(EVENT_LOW_VOLTAGE_CUTOFF, _index + 1, (int32_t)voltage_mv);
-      _low_voltage_cut = true;
       wantedState = false;
+      change = Change::LowVoltageCut;
       return true;
     }
 
     // Hystérésis : on ne rallume que ce que la sous-tension a coupé.
     if (_low_voltage_cut && !_state && level == ThresholdDebounce::State::Max) {
-      LOG_I(TAG, "Tension %.0fmV >= %umV : rallumage relais %u", voltage_mv, _config->restore_voltage_mv, _index + 1);
-      _event_log->log(EVENT_LOW_VOLTAGE_RESTORE, _index + 1, (int32_t)voltage_mv);
-      _low_voltage_cut = false;
-      if (_config->on_duration_ms && _config->off_duration_ms) {
-        _periodic_timer.setInterval(_config->on_duration_ms, true); // cycle repart en phase ON
-      }
       wantedState = true;
+      change = Change::LowVoltageRestore;
       return true;
     }
   }
@@ -60,7 +52,37 @@ bool Relay::update(float voltage_mv, bool &wantedState) {
   }
 
   wantedState = _state;
+  change = Change::Periodic;
   return updatePeriodic(wantedState) && wantedState != _state;
+}
+
+void Relay::commit(Change change, bool newState, float voltage_mv) {
+  switch (change) {
+    case Change::LowVoltageCut:
+      LOG_W(TAG, "Sous-tension (%.0fmV <= %umV depuis %lums) : coupure relais %u",
+        voltage_mv, _config->min_voltage_mv, (unsigned long)_config->debounce_ms, _index + 1);
+      _event_log->log(EVENT_LOW_VOLTAGE_CUTOFF, _index + 1, (int32_t)voltage_mv);
+      break;
+    case Change::LowVoltageRestore:
+      LOG_I(TAG, "Tension %.0fmV >= %umV : rallumage relais %u", voltage_mv, _config->restore_voltage_mv, _index + 1);
+      _event_log->log(EVENT_LOW_VOLTAGE_RESTORE, _index + 1, (int32_t)voltage_mv);
+      if (_config->on_duration_ms && _config->off_duration_ms) {
+        _periodic_timer.setInterval(_config->on_duration_ms, true); // cycle repart en phase ON
+      }
+      break;
+    case Change::Periodic:
+      restartPeriodic(newState);
+      break;
+  }
+}
+
+// Le minuteur n'est relancé qu'après succès : en cas d'échec il reste expiré et
+// updatePeriodic() réessaie au tour suivant.
+void Relay::restartPeriodic(bool relayState) {
+  if (_config->on_duration_ms && _config->off_duration_ms) {
+    _periodic_timer.setInterval(relayState ? _config->on_duration_ms : _config->off_duration_ms, true);
+    LOG_I(TAG, "Relais %u : cycle périodique inversé -> %s, %ums", _index + 1, relayState ? "ON" : "OFF", _periodic_timer.getTimeLeft());
+  }
 }
 
 bool Relay::updatePeriodic(bool &relayState) {
@@ -80,8 +102,6 @@ bool Relay::updatePeriodic(bool &relayState) {
 
   if (_periodic_timer.hasExpired()) {
     relayState = !relayState;
-    _periodic_timer.setInterval(relayState ? _config->on_duration_ms : _config->off_duration_ms, true);
-    LOG_I(TAG, "Relais %u : cycle périodique inversé -> %s, %ums", _index + 1, relayState ? "ON" : "OFF", _periodic_timer.getTimeLeft());
     return true;
   }
 

@@ -11,7 +11,13 @@ public:
     : _index(index), _config(&config), _event_log(&eventLog),
   _cutoff_debounce(config.min_voltage_mv, config.restore_voltage_mv, config.debounce_ms) {}
 
-  bool update(float voltage_mv, bool &wantedState);
+  // Cause d'un changement d'état demandé par update().
+  enum class Change : uint8_t { Periodic, LowVoltageCut, LowVoltageRestore };
+
+  // Décide seulement : n'enregistre rien. L'appelant doit appeler commit()
+  // une fois l'impulsion matérielle réussie (sinon réessai au tour suivant).
+  bool update(float voltage_mv, bool &wantedState, Change &change);
+  void commit(Change change, bool newState, float voltage_mv);
 
   // low_voltage_cut : vrai seulement quand la coupure vient de la sous-tension (hystérésis).
   void setState(bool on, uint32_t timeout_ms = 0, bool low_voltage_cut = false);
@@ -36,4 +42,5 @@ private:
   Timer _manual_override_timer;
 
   bool updatePeriodic(bool &relayState);
+  void restartPeriodic(bool relayState);
 };

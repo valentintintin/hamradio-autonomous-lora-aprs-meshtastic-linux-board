@@ -1,5 +1,7 @@
 #include <unity.h>
 #include "hal/relay/Relay.h"
+#include "hal/relay/RelayHal.h"
+#include "SimWorld.h"
 
 extern EventLogHistory event_log_history;  // défini dans main.cpp
 
@@ -14,9 +16,10 @@ void setUp() {
 void tearDown() {}
 
 // Comme RelayHal::update : wanted part de l'état courant du relais.
+static Relay::Change g_change;
 static bool step(Relay& r, float mv, bool& wanted) {
   wanted = r.getState();
-  return r.update(mv, wanted);
+  return r.update(mv, wanted, g_change);
 }
 
 // Le temps vient de millis() réel (pas de shim) : debounce court + vraie attente.
@@ -60,7 +63,8 @@ static void cut(Relay& r) {
   step(r, 10000, wanted);
   delay(80);
   TEST_ASSERT_TRUE(step(r, 10000, wanted));
-  r.setState(wanted, 0, r.isLowVoltageCut());
+  r.commit(g_change, wanted, 10000);
+  r.setState(wanted, 0, g_change == Relay::Change::LowVoltageCut);
   TEST_ASSERT_FALSE(r.getState());
   TEST_ASSERT_TRUE(r.isLowVoltageCut());
 }
@@ -75,6 +79,8 @@ static void test_restore_after_cutoff() {
   delay(80);
   TEST_ASSERT_TRUE(step(r, 12500, wanted));
   TEST_ASSERT_TRUE(wanted);
+  r.commit(g_change, wanted, 12500);
+  r.setState(wanted, 0, false);
   TEST_ASSERT_FALSE(r.isLowVoltageCut());
 }
 
@@ -129,6 +135,40 @@ static void test_no_restore_without_periodic() {
   TEST_ASSERT_FALSE(wanted);
 }
 
+// Impulsion I2C en échec : état et drapeau inchangés, aucun événement, réessai au tour suivant.
+extern Tca9555Hal relay_expander;
+extern I2CBus i2c_bus;
+extern Settings settings;
+static void test_failed_pulse_keeps_state_and_logs_nothing() {
+  auto& w = SimWorld::instance();
+  w.tca9555_present = true;
+  i2c_bus.begin();  // crée le mutex
+  RelayHal hal(relay_expander);
+  TEST_ASSERT_TRUE(hal.begin());
+  TEST_ASSERT_TRUE(hal.setState(0, true));
+  settings.relay[0].min_voltage_mv = 11000;
+  settings.relay[0].restore_voltage_mv = 12000;
+  settings.relay[0].debounce_ms = 20;
+
+  w.tca9555_present = false;
+  const auto events = event_log_history.getCount();
+  hal.update(10000);
+  delay(40);
+  hal.update(10000);
+  TEST_ASSERT_FALSE(hal.setState(0, false));
+  TEST_ASSERT_TRUE(hal.getState(0));
+  TEST_ASSERT_FALSE(relays[0].isLowVoltageCut());
+  TEST_ASSERT_EQUAL_UINT16(events, event_log_history.getCount());
+
+  w.tca9555_present = true;  // le bus revient : la coupure est rejouée
+  hal.update(10000);  // le debounce se réarme à chaque relevé en zone basse
+  delay(40);
+  hal.update(10000);
+  TEST_ASSERT_FALSE(hal.getState(0));
+  TEST_ASSERT_TRUE(relays[0].isLowVoltageCut());
+  w.tca9555_present = true;
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_cutoff_after_debounce);
@@ -139,5 +179,6 @@ int main() {
   RUN_TEST(test_no_restore_between_min_and_restore);
   RUN_TEST(test_manual_off_not_restored);
   RUN_TEST(test_periodic_does_not_restore_low_voltage_cut);
+  RUN_TEST(test_failed_pulse_keeps_state_and_logs_nothing);
   return UNITY_END();
 }

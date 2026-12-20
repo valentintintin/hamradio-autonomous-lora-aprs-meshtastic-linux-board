@@ -267,7 +267,8 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
   if (strcmp(verb, "on") == 0 || strcmp(verb, "off") == 0) {
     bool on = strcmp(verb, "on") == 0;
     if (!relay_hal.setState(idx, on, settings.energy.relay_manual_timeout_ms)) {
-      out.printf("Relais: TCA9555 non détecté\n");
+      out.printf("Relais: échec de l'impulsion (TCA9555 absent ou en erreur)\n");
+      return;
     }
     out.printf("Relais %d=%s (manuel)\n", relayNum, on ? "ON" : "OFF");
     event_log_history.log(EVENT_RELAY_MANUAL_SET, relayNum, on ? 1 : 0);

@@ -179,7 +179,8 @@ bool SettingsRegistry::get(const char* key, char* out, size_t outLen) const {
       snprintf(out, outLen, "%lu", *(uint32_t*)e->ptr);
       break;
     case ST_BOOL:
-      strncpy(out, *(bool*)e->ptr ? "true" : "false", outLen);
+      strncpy(out, *(bool*)e->ptr ? "true" : "false", outLen - 1);
+      out[outLen - 1] = '\0';
       break;
     case ST_ENUM8: {
       uint8_t v = *(uint8_t*)e->ptr;

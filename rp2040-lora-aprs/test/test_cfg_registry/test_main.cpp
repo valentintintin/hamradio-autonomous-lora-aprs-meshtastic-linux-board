@@ -334,7 +334,6 @@ static void test_get_truncates_with_nul_terminator() {
 }
 
 static void test_get_bool_truncation_terminated() {
-  TEST_IGNORE_MESSAGE("BUG: SettingsRegistry.cpp:~177 (get ST_BOOL) strncpy(out, ..., outLen) sans outLen-1 : tampon de 4 octets recevant \"true\" n'est pas terminé par NUL (inoffensif avec les tampons de 64 octets actuels)");
   char buf[4];
   memset(buf, 'X', sizeof(buf));
   s.aprs.digipeaterEnabled = true;

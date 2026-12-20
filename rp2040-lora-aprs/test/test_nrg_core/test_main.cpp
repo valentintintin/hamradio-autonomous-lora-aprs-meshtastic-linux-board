@@ -100,6 +100,20 @@ static void test_i2c_native_wire_nacks_everything() {
   TEST_ASSERT_FALSE(i2c_bus.probe());
 }
 
+static void test_i2c_probe_reports_busy_when_lock_taken() {
+  i2c_bus.begin();
+  TEST_ASSERT_TRUE(i2c_bus.lock());
+  std::atomic<bool> ok{true}, busy{false};
+  std::thread t([&] { bool b; ok = i2c_bus.probe(&b); busy = b; });
+  t.join();
+  i2c_bus.unlock();
+  TEST_ASSERT_FALSE(ok);
+  TEST_ASSERT_TRUE_MESSAGE(busy, "verrou pris : bus occupé, pas une panne");
+  bool b2;
+  i2c_bus.probe(&b2);
+  TEST_ASSERT_FALSE(b2);
+}
+
 // --- Tca9555Hal::pulsePin ---
 
 static uint16_t out() { auto& w = SimWorld::instance(); std::lock_guard<std::mutex> l(w.mutex); return w.tca9555_output; }
@@ -142,6 +156,7 @@ int main() {
   RUN_TEST(test_changing_threshold_drops_confirmed_state);
   RUN_TEST(test_i2c_lock_contention_and_recover);
   RUN_TEST(test_i2c_native_wire_nacks_everything);
+  RUN_TEST(test_i2c_probe_reports_busy_when_lock_taken);
   RUN_TEST(test_pulse_returns_to_inverse_level);
   RUN_TEST(test_pulse_high_during_delay);
   RUN_TEST(test_pulse_fails_when_chip_gone_before_or_during);

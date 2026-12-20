@@ -93,7 +93,8 @@ static void checkI2cBus() {
   }
   if ((long)(millis() - next_probe) >= 0) {
     next_probe = millis() + I2C_PROBE_PERIOD_MS;
-    if (!i2c_bus.probe()) {
+    bool busy;
+    if (!i2c_bus.probe(&busy) && !busy) {  // verrou pris ailleurs : bus occupé, pas une panne
       selfHealProblem();
       if (i2c_bus.recover() && i2c_bus.probe()) {
         LOG_W(TAG, "Bus I2C débloqué à chaud");

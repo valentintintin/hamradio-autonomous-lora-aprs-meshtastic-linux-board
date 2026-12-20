@@ -42,6 +42,13 @@ public:
     if (!lock()) {
       return;
     }
+    // La sonde d'arduino-pico (endTransmission vide) lit SDA en GPIO : un SDA tenu bas
+    // répondrait « ACK » à toutes les adresses. On ne relève rien sur un bus déjà bloqué.
+    if (sdaStuckLow()) {
+      LOG_W("I2C", "SDA bas avant relevé : aucun composant relevé");
+      unlock();
+      return;
+    }
     for (uint8_t addr = 0x08; addr < 0x78 && _n_detected < I2C_MAX_DETECTED; addr++) {
       _wire->beginTransmission(addr);
       uint8_t err = _wire->endTransmission();
@@ -59,14 +66,25 @@ public:
   unsigned long msSinceOk() const { return millis() - _last_ok_ms; }
 
   // Un composant détecté répond-il encore ? Si oui, date du dernier succès rafraîchie.
-  bool probe() {
+  // Vraie lecture d'1 octet par le contrôleur I2C (inoffensive : lecture à l'adresse/registre courant) :
+  // la sonde GPIO de endTransmission() ne voit ni un SDA coincé bas ni un contrôleur matériel bloqué.
+  // busy (optionnel) : mis à vrai si le verrou n'a pas été obtenu (bus occupé, pas une panne).
+  bool probe(bool* busy = nullptr) {
+    if (busy) {
+      *busy = false;
+    }
     if (!lock()) {
+      if (busy) {
+        *busy = true;
+      }
       return false;
     }
     bool ok = false;
     for (uint8_t i = 0; i < _n_detected && !ok; i++) {
-      _wire->beginTransmission(_detected[i]);
-      ok = _wire->endTransmission() == 0;
+      ok = _wire->requestFrom(_detected[i], (size_t)1) == 1;
+      while (_wire->available()) {
+        _wire->read();
+      }
     }
     unlock();
     if (ok) {
@@ -76,6 +94,18 @@ public:
   }
 
 private:
+  bool sdaStuckLow() {
+#ifdef NATIVE_BUILD
+    return false;
+#else
+    pinMode(_sda, INPUT_PULLUP);  // le scan se fait avant tout accès : le contrôleur reprend la broche au prochain begin/transfert
+    delayMicroseconds(5);
+    bool low = !digitalRead(_sda);
+    gpio_set_function(_sda, GPIO_FUNC_I2C);
+    return low;
+#endif
+  }
+
   void restart() {
     // MyBoard::begin() a déjà fait Wire.begin() : sans end(), le Wire.begin() ci-dessous
     // est ignoré et clearBus() laisserait SDA/SCL en GPIO (I2C mort après chaque boot).

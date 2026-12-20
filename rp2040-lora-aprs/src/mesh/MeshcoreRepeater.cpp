@@ -79,7 +79,7 @@ void MeshcoreRepeater::onGroupDataRecv(mesh::Packet *packet, uint8_t type,
       }
     }
 
-    LOG_D("MESH", "Received TXT '%s' for channel %d (%s)", text, channel, decoded_channel_region != nullptr ? decoded_channel_region->channel_details.name : "" "-");
+    LOG_D("MESH", "Received TXT '%s' for channel %u (%s)", text, (unsigned)channel.hash[0], decoded_channel_region != nullptr ? decoded_channel_region->channel_details.name : "" "-");
   }
 }
 

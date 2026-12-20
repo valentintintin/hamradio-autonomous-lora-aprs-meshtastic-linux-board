@@ -16,6 +16,12 @@ public:
       return false;
     }
     _initialized = _ina.begin(_addr, &_bus->wire());
+    if (_initialized) {
+      // La lib suppose 0,05 Ω par défaut ; le shunt réel est INA3221_SHUNT_MOHM
+      for (uint8_t ch = 0; ch < 3; ch++) {
+        _ina.setShuntResistance(ch, INA3221_SHUNT_MOHM / 1000.0f);
+      }
+    }
     _bus->unlock();
     return _initialized;
   }

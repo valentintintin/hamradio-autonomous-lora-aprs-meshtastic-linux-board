@@ -10,6 +10,8 @@ class Adafruit_INA3221 {
 public:
   bool begin(uint8_t /*addr*/, TwoWire* /*wire*/) { return true; }
 
+  void setShuntResistance(uint8_t /*channel*/, float /*ohms*/) {}
+
   float getBusVoltage(int channel) {
     auto& w = SimWorld::instance();
     std::lock_guard<std::mutex> lock(w.mutex);

@@ -83,7 +83,8 @@ static bool allTasksAlive() {
 #define I2C_DEAD_MS         (10UL * 60UL * 1000UL)
 
 // Bus I2C muet alors que des composants y répondaient au boot : un esclave qui tient SDA bas
-// ne se voit pas autrement. Le reboot repasse par I2CBus::begin() (déblocage du bus).
+// ne se voit pas autrement. D'abord déblocage à chaud à chaque sonde ratée ; reboot en dernier
+// recours si le bus reste muet 10 min (réinitialise aussi les HAL).
 static void checkI2cBus() {
   static unsigned long next_probe = 0;
   static bool logged = false;
@@ -94,6 +95,9 @@ static void checkI2cBus() {
     next_probe = millis() + I2C_PROBE_PERIOD_MS;
     if (!i2c_bus.probe()) {
       selfHealProblem();
+      if (i2c_bus.recover() && i2c_bus.probe()) {
+        LOG_W(TAG, "Bus I2C débloqué à chaud");
+      }
     }
   }
   if (i2c_bus.msSinceOk() < I2C_DEAD_MS) {

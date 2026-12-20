@@ -12,15 +12,17 @@ public:
 
   void begin() {
     _mutex = xSemaphoreCreateMutex();
-    // MyBoard::begin() a déjà fait Wire.begin() : sans end(), le Wire.begin() ci-dessous
-    // est ignoré et clearBus() laisserait SDA/SCL en GPIO (I2C mort après chaque boot).
-    _wire->end();
-#ifndef NATIVE_BUILD
-    clearBus();
-#endif
-    _wire->setSDA(_sda);
-    _wire->setSCL(_scl);
-    _wire->begin();
+    restart();
+  }
+
+  // Déblocage à chaud, avant d'en venir au reboot. Sûr : tous les accès I2C passent par lock().
+  bool recover() {
+    if (!lock()) {
+      return false;
+    }
+    restart();
+    unlock();
+    return true;
   }
 
   // 500 ms : l'impulsion relais (150 ms) se fait sous verrou (Tca9555Hal::pulsePin)
@@ -74,6 +76,18 @@ public:
   }
 
 private:
+  void restart() {
+    // MyBoard::begin() a déjà fait Wire.begin() : sans end(), le Wire.begin() ci-dessous
+    // est ignoré et clearBus() laisserait SDA/SCL en GPIO (I2C mort après chaque boot).
+    _wire->end();
+#ifndef NATIVE_BUILD
+    clearBus();
+#endif
+    _wire->setSDA(_sda);
+    _wire->setSCL(_scl);
+    _wire->begin();
+  }
+
 #ifndef NATIVE_BUILD
   // Bus clear (spec I2C 3.1.16) : un reboot au milieu d'un octet lu laisse l'esclave
   // (alimenté en permanence) tenir SDA bas ; seuls des coups d'horloge le libèrent.

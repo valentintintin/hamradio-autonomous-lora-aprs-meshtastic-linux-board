@@ -128,11 +128,14 @@ bool AprsEngine::sendStatusIfChanged(uint32_t max_interval_ms) {
     return false;
   }
 
+  // Mémorisé seulement si envoyé : file TX pleine => retenté au prochain appel.
+  if (!sendStatus(text)) {
+    return false;
+  }
   strncpy(_last_status_text, text, sizeof(_last_status_text) - 1);
   _last_status_text[sizeof(_last_status_text) - 1] = '\0';
   _status_timer.restart();
-
-  return sendStatus(text);
+  return true;
 }
 
 bool AprsEngine::sendTelemetry() {

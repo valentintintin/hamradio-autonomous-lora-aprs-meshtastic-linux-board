@@ -584,7 +584,6 @@ static void test_status_interval_shortened_hot() {
 
 // Échec d'envoi (file pleine) : le statut est mémorisé comme envoyé -> perdu jusqu'au prochain changement/intervalle.
 static void test_status_not_lost_when_queue_full() {
-  TEST_IGNORE_MESSAGE("BUG: AprsEngine.cpp:130 _last_status_text/timer mis a jour avant sendStatus() : file pleine => statut jamais retente");
   for (int i = 0; i < APRS_TX_QUEUE_SIZE; i++) eng->sendRaw(">fill");
   cb.status = "CRIT";
   TEST_ASSERT_FALSE(eng->sendStatusIfChanged(3600000));   // file pleine

@@ -32,6 +32,14 @@ extern RelayHal relay_hal;
 extern SettingsManager settings_manager;
 extern SstvTransmitter sstv_transmitter;
 
+static bool aprsOff(Print& out) {
+  if (settings.system.aprs_enabled) {
+    return false;
+  }
+  out.println("Radio 433 désactivée (aprs.enabled=false)");
+  return true;
+}
+
 // Verrou récursif (partagé avec AprsEngine::getMutex()) : un message APRS reçu
 // tient déjà ce verrou quand il appelle execute(), qui peut lui-même rappeler
 // AprsEngine ("beacon"/"wx"/"send aprs") — sans récursivité, interblocage.
@@ -108,8 +116,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
   }
 
   if (strcmp(cmd, "beacon") == 0) {
-    if (!modeHasAprs(settings.system.mode)) {
-      out.println("Radio 433 inactive");
+    if (aprsOff(out)) {
       return true;
     }
     out.println(aprs_engine.sendPosition(settings.aprs.comment) ? "Position envoyée" : "Échec envoi position");
@@ -117,6 +124,9 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
   }
 
   if (strcmp(cmd, "wx") == 0) {
+    if (aprsOff(out)) {
+      return true;
+    }
     out.println(aprs_engine.sendWeather() ? "Météo envoyée" : "Échec envoi météo");
     return true;
   }
@@ -152,6 +162,11 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
 
   if (strcmp(cmd, "reboot") == 0 || strcmp(cmd, "dfu") == 0) {
     const bool dfu = strcmp(cmd, "dfu") == 0;
+    // À distance, la carte resterait dans le bootloader jusqu'à une coupure d'alimentation.
+    if (dfu && !isLocal) {
+      out.println("dfu refusée hors USB");
+      return true;
+    }
     switch (requestReboot(dfu, isLocal ? REBOOT_DELAY_LOCAL_MS : REBOOT_DELAY_RADIO_MS)) {
       case RebootResult::Scheduled:
         out.printf("Redémarrage%s...\n", dfu ? " bootloader USB" : "");
@@ -211,8 +226,8 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
       out.printf("Log: %s\n", logLevelName(g_log_level));
     }
 
-    if (strcmp(key, "system.mode") == 0) {
-      out.printf("Mode: %s (reboot requis)\n", modeName(settings.system.mode));
+    if (strcmp(key, "aprs.enabled") == 0 || strcmp(key, "mesh.enabled") == 0) {
+      out.println("Reboot requis");
     }
 
     if (strcmp(key, "system.telemetry_log.enabled") == 0) {
@@ -234,7 +249,7 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
     }
 
     // pause()/resume() : un re-begin() du modem à froid pourrait corrompre un paquet en cours d'émission.
-    if (strncmp(key, "radio.aprs.", 11) == 0 && modeHasAprs(settings.system.mode)) {
+    if (strncmp(key, "radio.aprs.", 11) == 0 && settings.system.aprs_enabled) {
       if (aprs_dispatcher.pause(pdMS_TO_TICKS(2000))) {
         bool ok = radio_433_hw.switchToLora();
         aprs_dispatcher.resume();
@@ -247,7 +262,7 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
     }
 
     // If meshcore channel have changed, we need to recompute the hash
-    if (strncmp(key, "mesh.channel.", 13) == 0 && modeHasMeshcore(settings.system.mode)) {
+    if (strncmp(key, "mesh.channel.", 13) == 0 && settings.system.mesh_enabled) {
       the_mesh.requestChannelReload();
     }
   } else {
@@ -441,6 +456,9 @@ void CommandHandler::cmdEventLog(const char* args, Print& out, bool isLocal) {
 }
 
 void CommandHandler::cmdSendAprs(const char* content, Print& out) {
+  if (aprsOff(out)) {
+    return;
+  }
   if (aprs_engine.sendRaw(content)) {
     out.println("Envoyé");
   } else {
@@ -449,8 +467,7 @@ void CommandHandler::cmdSendAprs(const char* content, Print& out) {
 }
 
 void CommandHandler::cmdImage(const char* args, Print& out, bool isLocal) {
-  if (!modeHasAprs(settings.system.mode)) {
-    out.println("Radio 433 inactive");
+  if (aprsOff(out)) {
     return;
   }
 
@@ -461,8 +478,7 @@ void CommandHandler::cmdImage(const char* args, Print& out, bool isLocal) {
   }
 
   if (strcmp(args, "cancel") == 0) {
-    sstv_transmitter.cancelUpload();
-    out.println("Upload annulé");
+    out.println(sstv_transmitter.cancelUpload() ? "Upload annulé" : "Émission SSTV en cours");
     return;
   }
 

@@ -206,13 +206,13 @@ static void test_set_log_level_applies_immediately() {
   TEST_ASSERT_EQUAL(LOG_NONE, g_log_level);
 }
 
-static void test_set_mode_requires_reboot_message() {
-  std::string out = run("set system.mode 1");
-  TEST_ASSERT_TRUE(out.find("Mode: meshcore (reboot requis)") != std::string::npos);
-  TEST_ASSERT_EQUAL_UINT8(MODE_MESHCORE_ONLY, settings.system.mode);
-  out = run("set system.mode 9");
-  TEST_ASSERT_TRUE(out.find("reboot requis") == std::string::npos);
-  TEST_ASSERT_EQUAL_UINT8(MODE_MESHCORE_ONLY, settings.system.mode);
+static void test_set_radio_enable_requires_reboot_message() {
+  std::string out = run("set aprs.enabled false");
+  TEST_ASSERT_TRUE(out.find("Reboot requis") != std::string::npos);
+  TEST_ASSERT_FALSE(settings.system.aprs_enabled);
+  out = run("set mesh.enabled maybe");
+  TEST_ASSERT_TRUE(out.find("Reboot requis") == std::string::npos);
+  TEST_ASSERT_TRUE(settings.system.mesh_enabled);
 }
 
 static void test_set_history_enable_flags_propagate() {
@@ -261,9 +261,10 @@ static void test_set_mppt_thresholds() {
   TEST_ASSERT_EQUAL_UINT16(11800, mv);  // la valeur est bien poussée à la puce
 }
 
-// Hors modes APRS/MeshCore, aucun rechargement radio ne doit être tenté.
-static void test_set_radio_and_mesh_keys_in_telemetry_mode() {
-  run("set system.mode 4");
+// Radios désactivées : aucun rechargement radio ne doit être tenté.
+static void test_set_radio_and_mesh_keys_with_radios_disabled() {
+  run("set aprs.enabled false");
+  run("set mesh.enabled false");
   std::string out = run("set radio.aprs.sf 8");
   TEST_ASSERT_EQUAL_STRING("radio.aprs.sf=8 (non sauvé)\n", out.c_str());
   out = run("set mesh.channel.1.name Secours");
@@ -271,8 +272,7 @@ static void test_set_radio_and_mesh_keys_in_telemetry_mode() {
   TEST_ASSERT_EQUAL_STRING("Secours", settings.mesh_channels[1].name);
 }
 
-static void test_set_radio_key_in_aprs_mode_reconfigures() {
-  run("set system.mode 0");
+static void test_set_radio_key_with_aprs_enabled_reconfigures() {
   std::string out = run("set radio.aprs.freq 433.9");
   TEST_ASSERT_TRUE(out.find("radio.aprs.freq=433.9000 (non sauvé)") != std::string::npos);
   TEST_ASSERT_EQUAL_FLOAT(433.9f, settings.radio.aprs_freq);
@@ -608,11 +608,11 @@ static void test_relay_auto_with_expander_failure() {
 
 // ---------- image ----------
 
-static void test_image_requires_aprs_mode() {
-  run("set system.mode 1");
-  TEST_ASSERT_EQUAL_STRING("Radio 433 inactive\n", run("image").c_str());
-  TEST_ASSERT_EQUAL_STRING("Radio 433 inactive\n", run("image cancel").c_str());
-  run("set system.mode 0");
+static void test_image_requires_aprs_enabled() {
+  run("set aprs.enabled false");
+  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée (aprs.enabled=false)\n", run("image").c_str());
+  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée (aprs.enabled=false)\n", run("image cancel").c_str());
+  run("set aprs.enabled true");
   TEST_ASSERT_EQUAL_STRING("Usage: image <n>/send/cancel\n", run("image").c_str());
   TEST_ASSERT_EQUAL_STRING("Usage: image <n>/send/cancel\n", run("image foo").c_str());
   TEST_ASSERT_EQUAL_STRING("Upload annulé\n", run("image cancel").c_str());
@@ -620,17 +620,31 @@ static void test_image_requires_aprs_mode() {
 }
 
 static void test_aprs_send_commands_reply() {
-  run("set system.mode 0");
   std::string o = run("send aprs hello");
   TEST_ASSERT_TRUE_MESSAGE(o == "Envoyé\n" || o == "Échec envoi\n", o.c_str());
   o = run("beacon");
   TEST_ASSERT_TRUE_MESSAGE(o == "Position envoyée\n" || o == "Échec envoi position\n", o.c_str());
   o = run("wx");
   TEST_ASSERT_TRUE_MESSAGE(o == "Météo envoyée\n" || o == "Échec envoi météo\n", o.c_str());
-  run("set system.mode 4");
-  TEST_ASSERT_EQUAL_STRING("Radio 433 inactive\n", run("beacon").c_str());
   TEST_ASSERT_FALSE(handled("send"));
   TEST_ASSERT_FALSE(handled("send aprs"));  // sans contenu
+}
+
+// APRS désactivé : aucune commande radio 433 ne doit prétendre avoir agi.
+static void test_aprs_commands_refused_when_disabled() {
+  run("set aprs.enabled false");
+  const char* off = "Radio 433 désactivée (aprs.enabled=false)\n";
+  TEST_ASSERT_EQUAL_STRING(off, run("beacon").c_str());
+  TEST_ASSERT_EQUAL_STRING(off, run("wx").c_str());
+  TEST_ASSERT_EQUAL_STRING(off, run("send aprs hello").c_str());
+}
+
+// Une commande reçue par radio (isLocal=false) ne doit jamais mettre la carte en bootloader.
+static void test_dfu_refused_from_radio() {
+  bool ret = false;
+  std::string o = run("dfu", false, &ret);
+  TEST_ASSERT_TRUE(ret);
+  TEST_ASSERT_EQUAL_STRING("dfu refusée hors USB\n", o.c_str());
 }
 
 int main() {
@@ -647,11 +661,11 @@ int main() {
   RUN_TEST(test_set_unknown_key);
   RUN_TEST(test_set_invalid_value_reports_reason_and_keeps_value);
   RUN_TEST(test_set_log_level_applies_immediately);
-  RUN_TEST(test_set_mode_requires_reboot_message);
+  RUN_TEST(test_set_radio_enable_requires_reboot_message);
   RUN_TEST(test_set_history_enable_flags_propagate);
   RUN_TEST(test_set_mppt_thresholds);
-  RUN_TEST(test_set_radio_and_mesh_keys_in_telemetry_mode);
-  RUN_TEST(test_set_radio_key_in_aprs_mode_reconfigures);
+  RUN_TEST(test_set_radio_and_mesh_keys_with_radios_disabled);
+  RUN_TEST(test_set_radio_key_with_aprs_enabled_reconfigures);
   RUN_TEST(test_list_local_vs_remote);
   RUN_TEST(test_save_persists_and_reports);
   RUN_TEST(test_save_reports_error_when_storage_fails);
@@ -673,7 +687,9 @@ int main() {
   RUN_TEST(test_relay_bounds_1_and_4);
   RUN_TEST(test_relay_expander_failure_reports_error_and_logs_nothing);
   RUN_TEST(test_relay_auto_with_expander_failure);
-  RUN_TEST(test_image_requires_aprs_mode);
+  RUN_TEST(test_image_requires_aprs_enabled);
+  RUN_TEST(test_aprs_commands_refused_when_disabled);
+  RUN_TEST(test_dfu_refused_from_radio);
   RUN_TEST(test_aprs_send_commands_reply);
   return UNITY_END();
 }

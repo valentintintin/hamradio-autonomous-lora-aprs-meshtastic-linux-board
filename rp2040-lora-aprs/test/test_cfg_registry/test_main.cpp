@@ -112,7 +112,8 @@ static void test_defaults_sane() {
     TEST_ASSERT_EQUAL_CHAR(0, s.mesh_channels[i].name[0]);
     TEST_ASSERT_EQUAL_CHAR(0, s.mesh_channels[i].region[0]);
   }
-  TEST_ASSERT_EQUAL_UINT8(MODE_FULL, s.system.mode);
+  TEST_ASSERT_TRUE(s.system.aprs_enabled);
+  TEST_ASSERT_TRUE(s.system.mesh_enabled);
   TEST_ASSERT_TRUE(s.system.watchdog_enabled);
   // Relais : hystérésis min < restore, sinon battement permanent.
   for (auto& r : s.relay) {
@@ -121,21 +122,17 @@ static void test_defaults_sane() {
   TEST_ASSERT_LESS_THAN_UINT16(s.energy.mppt_pwr_on_mv, s.energy.mppt_pwr_off_mv);
 }
 
-static void test_mode_helpers() {
-  TEST_ASSERT_TRUE(modeHasAprs(MODE_APRS_ONLY));
-  TEST_ASSERT_FALSE(modeHasAprs(MODE_MESHCORE_ONLY));
-  TEST_ASSERT_TRUE(modeHasAprs(MODE_FULL));
-  TEST_ASSERT_FALSE(modeHasAprs(MODE_TELEMETRY_ONLY));
-  TEST_ASSERT_FALSE(modeHasAprs(99));
-  TEST_ASSERT_TRUE(modeHasMeshcore(MODE_MESHCORE_ONLY));
-  TEST_ASSERT_TRUE(modeHasMeshcore(MODE_APRS_MESHCORE));
-  TEST_ASSERT_FALSE(modeHasMeshcore(MODE_APRS_ONLY));
-  TEST_ASSERT_FALSE(modeHasMeshcore(MODE_TELEMETRY_ONLY));
-  TEST_ASSERT_TRUE(modeHasTelemetry(MODE_FULL));
-  TEST_ASSERT_TRUE(modeHasTelemetry(MODE_TELEMETRY_ONLY));
-  TEST_ASSERT_FALSE(modeHasTelemetry(MODE_APRS_ONLY));
-  TEST_ASSERT_EQUAL_STRING("?", modeName(99));
-  TEST_ASSERT_EQUAL_STRING("aprs+meshcore", modeName(MODE_APRS_MESHCORE));
+static void test_radio_enable_flags() {
+  Settings s;
+  getDefaultSettings(s);
+  SettingsRegistry reg;
+  reg.init(s);
+  TEST_ASSERT_TRUE(reg.set("aprs.enabled", "false"));
+  TEST_ASSERT_FALSE(s.system.aprs_enabled);
+  TEST_ASSERT_TRUE(reg.set("mesh.enabled", "off"));
+  TEST_ASSERT_FALSE(s.system.mesh_enabled);
+  TEST_ASSERT_FALSE(reg.set("mesh.enabled", "maybe"));
+  TEST_ASSERT_FALSE(reg.find("system.mode"));  // ancien réglage supprimé
 }
 
 // ---------- aller-retour get -> set ----------
@@ -209,9 +206,6 @@ static void test_known_limits() {
   TEST_ASSERT_FALSE(reg.set("radio.aprs.power", "-10"));
   TEST_ASSERT_FALSE(reg.set("aprs.latitude", "90.1"));
   TEST_ASSERT_FALSE(reg.set("aprs.longitude", "-180.1"));
-  TEST_ASSERT_FALSE(reg.set("system.mode", "5"));
-  TEST_ASSERT_TRUE(reg.set("system.mode", "4"));
-  TEST_ASSERT_EQUAL_UINT8(MODE_TELEMETRY_ONLY, s.system.mode);
   TEST_ASSERT_FALSE(reg.set("energy.poll_interval", "999"));
   TEST_ASSERT_FALSE(reg.set("aprs.interval.position", "59999"));
   TEST_ASSERT_FALSE(reg.set("relay.1.min_mv", "10999"));
@@ -438,7 +432,7 @@ int main() {
   RUN_TEST(test_init_repoints_and_resets_count);
   RUN_TEST(test_unknown_key);
   RUN_TEST(test_defaults_sane);
-  RUN_TEST(test_mode_helpers);
+  RUN_TEST(test_radio_enable_flags);
   RUN_TEST(test_get_set_roundtrip_every_key);
   RUN_TEST(test_bounds_every_ranged_key);
   RUN_TEST(test_range_error_message);

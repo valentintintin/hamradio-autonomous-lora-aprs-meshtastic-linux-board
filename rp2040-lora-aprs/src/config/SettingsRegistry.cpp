@@ -77,7 +77,8 @@ void SettingsRegistry::init(Settings& s) {
   add("system.telemetry_log.enabled", ST_BOOL, &s.system.telemetry_log_enabled);
   add("system.event_log.enabled",     ST_BOOL, &s.system.event_log_enabled);
   add("system.log_level",      &s.system.log_level, LOG_LEVEL_NAMES, sizeof(LOG_LEVEL_NAMES) / sizeof(LOG_LEVEL_NAMES[0]));
-  add("system.mode",           ST_UINT8,  &s.system.mode,      0.0f, 4.0f);
+  add("aprs.enabled",          ST_BOOL,   &s.system.aprs_enabled);
+  add("mesh.enabled",          ST_BOOL,   &s.system.mesh_enabled);
 
   add("relay.1.min_mv",      ST_UINT16, &s.relay[0].min_voltage_mv,     11000.0f, 13000.0f);
   add("relay.1.restore_mv",  ST_UINT16, &s.relay[0].restore_voltage_mv, 11000.0f, 13000.0f);

@@ -38,7 +38,7 @@ static Settings modified() {
   strncpy(m.aprs.callsign, "F1ABC-7", sizeof(m.aprs.callsign));
   m.radio.aprs_sf = 9;
   m.relay[2].min_voltage_mv = 11800;
-  m.system.mode = MODE_APRS_ONLY;
+  m.system.mesh_enabled = false;
   return m;
 }
 
@@ -46,7 +46,7 @@ static void expectModified(const Settings& r) {
   TEST_ASSERT_EQUAL_STRING("F1ABC-7", r.aprs.callsign);
   TEST_ASSERT_EQUAL_UINT8(9, r.radio.aprs_sf);
   TEST_ASSERT_EQUAL_UINT16(11800, r.relay[2].min_voltage_mv);
-  TEST_ASSERT_EQUAL_UINT8(MODE_APRS_ONLY, r.system.mode);
+  TEST_ASSERT_FALSE(r.system.mesh_enabled);
 }
 
 static void test_first_boot_loads_defaults_and_persists_both() {

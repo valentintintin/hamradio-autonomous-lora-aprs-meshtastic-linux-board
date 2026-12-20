@@ -151,7 +151,7 @@ void taskCli(void* params) {
             reply_buf[0] = '\0';
             MeshCmdResult r = meshRunCommand(cmd + 5, reply_buf, sizeof(reply_buf));
             if (r == MESH_CMD_INACTIVE) {
-              Serial.printf("  -> MeshCore inactif\n");
+              Serial.printf("  -> Radio 868 désactivée (mesh.enabled=false)\n");
             } else if (r == MESH_CMD_BUSY) {
               Serial.printf("  -> Mesh occupé, commande abandonnée\n");
             } else if (reply_buf[0]) {
@@ -162,7 +162,9 @@ void taskCli(void* params) {
             // Intercepté avant CommandHandler pour basculer en lecture binaire ;
             // "image send"/"cancel" (non numériques) continuent normalement.
             uint32_t announced = (uint32_t)strtoul(cmd + 6, nullptr, 10);
-            if (sstv_transmitter.beginImageUpload(announced, &Serial)) {
+            if (!settings.system.aprs_enabled) {
+              Serial.println("Radio 433 désactivée (aprs.enabled=false)");
+            } else if (sstv_transmitter.beginImageUpload(announced, &Serial)) {
               LOG_I("CLI IMAGE", "OK, RGB888...");
               receiveImageBinary(announced);
             }

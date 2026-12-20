@@ -6,35 +6,6 @@
 #define SETTINGS_MAGIC    0x34485656  // "4HVV"
 #define SETTINGS_VERSION  1
 
-// Modifiable à chaud ("set system.mode N") mais ne prend effet qu'au reboot (tâches créées une seule fois dans setup()).
-enum OperatingMode : uint8_t {
-  MODE_APRS_ONLY      = 0,
-  MODE_MESHCORE_ONLY  = 1,
-  MODE_APRS_MESHCORE  = 2,
-  MODE_FULL           = 3,
-  MODE_TELEMETRY_ONLY = 4,
-};
-
-inline bool modeHasAprs(uint8_t mode) {
-  return mode == MODE_APRS_ONLY || mode == MODE_APRS_MESHCORE || mode == MODE_FULL;
-}
-inline bool modeHasMeshcore(uint8_t mode) {
-  return mode == MODE_MESHCORE_ONLY || mode == MODE_APRS_MESHCORE || mode == MODE_FULL;
-}
-inline bool modeHasTelemetry(uint8_t mode) {
-  return mode == MODE_FULL || mode == MODE_TELEMETRY_ONLY;
-}
-inline const char* modeName(uint8_t mode) {
-  switch (mode) {
-    case MODE_APRS_ONLY:      return "aprs";
-    case MODE_MESHCORE_ONLY:  return "meshcore";
-    case MODE_APRS_MESHCORE:  return "aprs+meshcore";
-    case MODE_FULL:           return "full";
-    case MODE_TELEMETRY_ONLY: return "telemetry";
-    default:                  return "?";
-  }
-}
-
 struct AprsSettings {
   char callsign[10];
   char destination[7];
@@ -106,7 +77,10 @@ struct SystemSettings {
   bool telemetry_log_enabled;
   bool event_log_enabled;
   uint8_t log_level;
-  uint8_t mode;
+  // Prise d'effet au reboot (tâches créées une seule fois dans setup()). Énergie, relais, capteurs,
+  // historiques et watchdog tournent toujours : seules les radios et leurs tâches sont concernées.
+  bool aprs_enabled;  // radio 433 : APRS, balises, météo WH65B, SSTV
+  bool mesh_enabled;  // radio 868 : répéteur MeshCore
 };
 
 #define RELAY_COUNT       4
@@ -198,7 +172,8 @@ inline Settings getDefaultSettings(Settings &s) {
   s.system.telemetry_log_enabled = true;
   s.system.event_log_enabled = true;
   s.system.log_level = 3;
-  s.system.mode = MODE_FULL;
+  s.system.aprs_enabled = true;
+  s.system.mesh_enabled = true;
 
   for (auto& relay : s.relay) {
     relay.min_voltage_mv = 11750;

@@ -80,7 +80,7 @@ void bootInitCore() {
 #endif
 }
 
-// Toujours exécuté avant que le mode soit connu : bootLoadConfig() peut retomber sur l'EEPROM si LittleFS est vide/corrompu.
+// Toujours exécuté avant bootLoadConfig() : celui-ci peut retomber sur l'EEPROM si LittleFS est vide/corrompu.
 void bootInitEeprom() {
   i2c_bus.begin();
   LOG_I("I2C", "Bus initialisé");
@@ -114,14 +114,12 @@ void bootLoadConfig() {
   settings_manager.load(settings);
   settings_registry.init(settings);
   g_log_level = (LogLevel)settings.system.log_level;
-  LOG_I("CONFIG", "%d paramètres, log=%s, mode=%s",
-    settings_registry.count(), logLevelName(g_log_level), modeName(settings.system.mode));
+  LOG_I("CONFIG", "%d paramètres, log=%s, aprs=%s, mesh=%s", settings_registry.count(), logLevelName(g_log_level),
+    settings.system.aprs_enabled ? "on" : "off", settings.system.mesh_enabled ? "on" : "off");
 }
 
 void bootInitRadios() {
-  uint8_t mode = settings.system.mode;
-
-  if (modeHasMeshcore(mode)) {
+  if (settings.system.mesh_enabled) {
     g_mesh_radio_ok = mesh_radio_init();
     if (!g_mesh_radio_ok) {
       LOG_E("RADIO", "Init radio 868 FAIL");
@@ -130,7 +128,7 @@ void bootInitRadios() {
     }
   }
 
-  if (modeHasAprs(mode)) {
+  if (settings.system.aprs_enabled) {
     if (!aprs_radio_init()) {
       LOG_E("RADIO", "Init radio 433 FAIL");
     } else {
@@ -141,14 +139,14 @@ void bootInitRadios() {
 
 // RNG initialisé depuis le bruit RF de la radio 868 (cf. variant/target.cpp: radio_get_rng_seed).
 void bootSeedRng() {
-  if (!modeHasMeshcore(settings.system.mode)) {
+  if (!settings.system.mesh_enabled) {
     return;
   }
   fast_rng.begin(g_mesh_radio_ok ? radio_get_rng_seed() : (long)(rp2040.hwrand32() >> 1));
 }
 
 void bootInitIdentity() {
-  if (!modeHasMeshcore(settings.system.mode)) {
+  if (!settings.system.mesh_enabled) {
     return;
   }
 
@@ -174,10 +172,6 @@ void bootInitIdentity() {
 }
 
 void bootInitSensors() {
-  if (!modeHasTelemetry(settings.system.mode)) {
-    return;
-  }
-
   if (ina3221.begin()) {
     LOG_I("I2C", "INA3221 OK");
   } else {
@@ -227,22 +221,17 @@ void bootInitSensors() {
 }
 
 void bootInitRelays() {
-  if (!modeHasTelemetry(settings.system.mode)) {
-    return;
-  }
   relay_hal.begin();
 }
 
 void bootInitMeshAndAprs() {
-  uint8_t mode = settings.system.mode;
-
-  if (modeHasMeshcore(mode)) {
+  if (settings.system.mesh_enabled) {
     sensors.begin();
     the_mesh.begin(&LittleFS);
     the_mesh.sendSelfAdvertisement(16000, false);
   }
 
-  if (modeHasAprs(mode)) {
+  if (settings.system.aprs_enabled) {
     // Re-init radio depuis les settings réels : bootInitRadios() l'a démarrée avec les defines de compile-time.
     radio_433_hw.switchToLora();
 
@@ -253,24 +242,21 @@ void bootInitMeshAndAprs() {
 }
 
 void bootCreateTasks() {
-  uint8_t mode = settings.system.mode;
-  LOG_I("RTOS", "Création des tasks (mode=%s)...", modeName(mode));
+  LOG_I("RTOS", "Création des tasks...");
 
-  if (modeHasMeshcore(mode)) {
+  if (settings.system.mesh_enabled) {
     xTaskCreate(taskMeshLoop, "mesh", TASK_STACK_MESH, nullptr, TASK_PRIO_MESH_LOOP, nullptr);
   }
 
-  if (modeHasAprs(mode)) {
+  if (settings.system.aprs_enabled) {
     xTaskCreate(taskAprsLoop,   "aprs",    TASK_STACK_APRS,    nullptr, TASK_PRIO_APRS_LOOP, nullptr);
     xTaskCreate(taskAprsBeacon, "beacon",  TASK_STACK_BEACON,  nullptr, TASK_PRIO_BEACON,    nullptr);
     xTaskCreate(taskWeather,    "weather", TASK_STACK_WEATHER, nullptr, TASK_PRIO_WEATHER,   nullptr);
     xTaskCreate(taskSstv,       "sstv",    TASK_STACK_SSTV,    nullptr, TASK_PRIO_SSTV,      nullptr);
   }
 
-  if (modeHasTelemetry(mode)) {
-    xTaskCreate(taskSensors, "sensors", TASK_STACK_SENSORS, nullptr, TASK_PRIO_SENSORS, nullptr);
-    xTaskCreate(taskEnergy,  "energy",  TASK_STACK_ENERGY,  nullptr, TASK_PRIO_ENERGY,  nullptr);
-  }
+  xTaskCreate(taskSensors, "sensors", TASK_STACK_SENSORS, nullptr, TASK_PRIO_SENSORS, nullptr);
+  xTaskCreate(taskEnergy,  "energy",  TASK_STACK_ENERGY,  nullptr, TASK_PRIO_ENERGY,  nullptr);
 
   xTaskCreate(taskCli,      "cli", TASK_STACK_CLI,      nullptr, TASK_PRIO_CLI,      nullptr);
   xTaskCreate(taskWatchdog, "wdt", TASK_STACK_WATCHDOG, nullptr, TASK_PRIO_WATCHDOG, nullptr);

@@ -129,13 +129,13 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     return true;
   }
 
-  if (strncmp(cmd, "history", 7) == 0) {
+  if (strncmp(cmd, "history", 7) == 0 && (cmd[7] == '\0' || cmd[7] == ' ')) {
     const char* args = (cmd[7] == ' ') ? cmd + 8 : "";
     cmdHistory(args, out, isLocal);
     return true;
   }
 
-  if (strncmp(cmd, "eventlog", 8) == 0) {
+  if (strncmp(cmd, "eventlog", 8) == 0 && (cmd[8] == '\0' || cmd[8] == ' ')) {
     const char* args = (cmd[8] == ' ') ? cmd + 9 : "";
     cmdEventLog(args, out, isLocal);
     return true;

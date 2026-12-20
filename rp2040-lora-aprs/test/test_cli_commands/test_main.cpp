@@ -110,7 +110,6 @@ static void test_leading_spaces_are_ignored() {
 
 // Une commande "history" collée à d'autres lettres ne doit pas être prise pour "history".
 static void test_prefix_commands_do_not_match_longer_words() {
-  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp:~125/~132 strncmp(cmd,\"history\",7)/\"eventlog\" sans contrôle de fin de mot : 'historyfoo' ou 'eventlogxyz' sont exécutées comme 'history'/'eventlog' (retour true) au lieu d'être inconnues");
   TEST_ASSERT_FALSE(handled("historyfoo"));
   TEST_ASSERT_FALSE(handled("eventlogxyz"));
 }

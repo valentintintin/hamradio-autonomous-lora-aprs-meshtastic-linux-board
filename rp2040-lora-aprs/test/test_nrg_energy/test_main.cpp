@@ -1,0 +1,75 @@
+// Choix de la tension batterie dans taskEnergy (fonction static) : observé par son effet,
+// la coupure sous-tension d'un relais, avec la vraie tâche lancée dans un thread.
+#include <unity.h>
+#include <cstdlib>
+#include "tasks/tasks.h"
+#include "config/Settings.h"
+#include "hal/Telemetry.h"
+#include "hal/relay/RelayHal.h"
+#include "hal/sensors/Ina3221Hal.h"
+#include "hal/chargers/MpptChargerHal.h"
+#include "SimWorld.h"
+
+extern TelemetryData telemetry;
+extern Settings settings;
+extern Ina3221Hal ina3221;
+extern MpptChargerHal mppt;
+extern ChargeControllerHal* active_charger;
+extern RelayHal relay_hal;
+extern I2CBus i2c_bus;
+extern Tca9555Hal relay_expander;
+
+void setUp() {}
+void tearDown() {}
+
+// Relais 0 allumé, tension ambiante saine, puis (mppt, ina) imposés ; la coupure doit (ou non) survenir.
+static bool cutsWith(float mppt_mv, float ina_mv) {
+  telemetry.battery_mppt.voltage_mv = 13000;
+  telemetry.battery_ina.voltage_mv = 13000;
+  relay_hal.setState(0, true);
+  delay(120);
+  TEST_ASSERT_TRUE(relay_hal.getState(0));
+  telemetry.battery_mppt.voltage_mv = mppt_mv;
+  telemetry.battery_ina.voltage_mv = ina_mv;
+  delay(300);  // debounce 40 ms + plusieurs tours de 20 ms
+  return !relay_hal.getState(0);
+}
+
+static void test_min_of_both_sources() {
+  TEST_ASSERT_TRUE(cutsWith(13000, 10000));  // INA plus bas
+  TEST_ASSERT_TRUE(cutsWith(10000, 13000));  // MPPT plus bas
+  TEST_ASSERT_FALSE(cutsWith(13000, 13000));
+}
+
+static void test_uninitialised_source_ignored_not_zero() {
+  // Une source à 0 (lecture échouée) ne doit ni couper (min=0) ni masquer l'autre.
+  TEST_ASSERT_FALSE(cutsWith(0, 13000));
+  TEST_ASSERT_FALSE(cutsWith(13000, 0));
+  TEST_ASSERT_TRUE(cutsWith(0, 10000));
+  TEST_ASSERT_TRUE(cutsWith(10000, 0));
+}
+
+static void test_no_source_no_action() {
+  TEST_ASSERT_FALSE(cutsWith(0, 0));
+}
+
+int main() {
+  auto& w = SimWorld::instance();
+  w.tca9555_present = true;
+  i2c_bus.begin();
+  char dir[] = "/tmp/nrg_sim_XXXXXX";  // EEPROM simulée (événements de relais) hors du dépôt
+  setenv("SIM_DATA_DIR", mkdtemp(dir), 1);
+  TEST_ASSERT_TRUE(ina3221.begin());
+  TEST_ASSERT_TRUE(mppt.begin());
+  active_charger = &mppt;
+  TEST_ASSERT_TRUE(relay_hal.begin());
+  for (auto& r : settings.relay) { r = {}; r.min_voltage_mv = 11000; r.restore_voltage_mv = 12000; r.debounce_ms = 40; }
+  settings.energy.poll_interval_ms = 20;
+  xTaskCreate(taskEnergy, "energy", 4096, nullptr, 1, nullptr);
+
+  UNITY_BEGIN();
+  RUN_TEST(test_min_of_both_sources);
+  RUN_TEST(test_uninitialised_source_ignored_not_zero);
+  RUN_TEST(test_no_source_no_action);
+  return UNITY_END();
+}

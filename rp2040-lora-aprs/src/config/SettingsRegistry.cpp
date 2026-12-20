@@ -130,6 +130,10 @@ bool SettingsRegistry::validate(const SettingEntry* e, float value, Print* out) 
   if (!e->hasRange) {
     return true;
   }
+  // 0 = ne pas toucher au réglage usine MPPT (cf. Settings.h)
+  if (value == 0 && strncmp(e->key, "energy.mppt_pwr_", 16) == 0) {
+    return true;
+  }
   // !(>=min && <=max) plutôt que (<min || >max) : rejette aussi NaN
   if (!(value >= e->min && value <= e->max)) {
     if (out) {

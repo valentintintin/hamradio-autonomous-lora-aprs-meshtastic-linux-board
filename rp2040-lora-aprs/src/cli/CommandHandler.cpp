@@ -219,12 +219,12 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
     }
 
     if (strcmp(key, "energy.mppt_pwr_off_mv") == 0) {
-      if (!mppt.setPowerOffThreshold(settings.energy.mppt_pwr_off_mv)) {
+      if (settings.energy.mppt_pwr_off_mv > 0 && !mppt.setPowerOffThreshold(settings.energy.mppt_pwr_off_mv)) {
         out.printf("MPPT: non détecté/échec\n");
       }
     }
     if (strcmp(key, "energy.mppt_pwr_on_mv") == 0) {
-      if (!mppt.setPowerOnThreshold(settings.energy.mppt_pwr_on_mv)) {
+      if (settings.energy.mppt_pwr_on_mv > 0 && !mppt.setPowerOnThreshold(settings.energy.mppt_pwr_on_mv)) {
         out.printf("MPPT: non détecté/échec\n");
       }
     }

@@ -244,6 +244,14 @@ static void test_set_mppt_thresholds() {
   TEST_ASSERT_TRUE(out.find("Hors limites") != std::string::npos);
   TEST_ASSERT_EQUAL_UINT16(12600, settings.energy.mppt_pwr_on_mv);
 
+  // 0 = réglage usine conservé : accepté, la puce n'est pas sollicitée
+  out = run("set energy.mppt_pwr_on_mv 0");
+  TEST_ASSERT_EQUAL_UINT16(0, settings.energy.mppt_pwr_on_mv);
+  TEST_ASSERT_TRUE(out.find("MPPT:") == std::string::npos);
+  out = run("set energy.mppt_pwr_on_mv 5000");
+  TEST_ASSERT_TRUE(out.find("Hors limites") != std::string::npos);
+  run("set energy.mppt_pwr_on_mv 12600");
+
   i2c_bus.begin();
   TEST_ASSERT_TRUE(mppt.begin());
   out = run("set energy.mppt_pwr_off_mv 11800");

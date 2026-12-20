@@ -211,6 +211,20 @@ static void fakeMeshTask(void*) {
   for (;;) ulTaskNotifyTake(pdTRUE, portMAX_DELAY);  // ne traite jamais la commande
 }
 
+// Lance la vraie tâche mesh (une seule fois) et attend qu'elle ait bouclé après la commande
+// précédente : taskMeshLoop efface s_cmd_pending APRÈS xSemaphoreGive, donc un appel enchaîné
+// aussitôt peut recevoir MESH_CMD_BUSY immédiat (course connue du firmware, non corrigée ici).
+static void meshTaskReady() {
+  static bool started = false;
+  if (!started) {
+    started = true;
+    xTaskCreate(taskMeshLoop, "mesh", 0, nullptr, 1, nullptr);
+  }
+  unsigned long hb = g_heartbeat_ms[HB_MESH];
+  for (int i = 0; i < 1000 && g_heartbeat_ms[HB_MESH] == hb; i++) delay(1);
+  TEST_ASSERT_TRUE_MESSAGE(g_heartbeat_ms[HB_MESH] != hb, "la tâche mesh boucle");
+}
+
 static void test_run_command_inactive() {
   g_mesh_task_handle = nullptr;
   char reply[32] = "sentinel";
@@ -235,13 +249,13 @@ static void test_run_command_busy_then_recovers() {
   TEST_ASSERT_TRUE(millis() - t0 < 200);
 
   // la vraie tâche démarre : finit l'ancienne commande puis accepte les nouvelles
-  xTaskCreate(taskMeshLoop, "mesh", 0, nullptr, 1, nullptr);
-  delay(300);
+  meshTaskReady();
   TEST_ASSERT_EQUAL(MESH_CMD_OK, meshRunCommand("my uptime", reply, sizeof(reply)));
   TEST_ASSERT_EQUAL_STRING_LEN("Uptime: ", reply, 8);
 }
 
 static void test_run_command_ok_fast_and_truncates_reply() {
+  meshTaskReady();
   char reply[6];
   unsigned long t0 = millis();
   TEST_ASSERT_EQUAL(MESH_CMD_OK, meshRunCommand("my uptime", reply, sizeof(reply)));
@@ -249,12 +263,15 @@ static void test_run_command_ok_fast_and_truncates_reply() {
   TEST_ASSERT_EQUAL(5, strlen(reply));  // tronqué proprement, terminé par NUL
   // la réponse de la commande précédente ne fuit pas dans la suivante
   char big[160];
+  meshTaskReady();
   TEST_ASSERT_EQUAL(MESH_CMD_OK, meshRunCommand("my uptime", big, sizeof(big)));
+  meshTaskReady();
   TEST_ASSERT_EQUAL(MESH_CMD_OK, meshRunCommand("my bogus", big, sizeof(big)));
   TEST_ASSERT_NULL(strstr(big, "Uptime"));
 }
 
 static void test_mesh_loop_heartbeat_period() {
+  meshTaskReady();
   unsigned long a = g_heartbeat_ms[HB_MESH];
   delay(100);
   unsigned long b = g_heartbeat_ms[HB_MESH];

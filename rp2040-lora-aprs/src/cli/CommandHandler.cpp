@@ -174,7 +174,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
       out.println("Commandes: get <key>, set <key> <value>, clockdate JJ/MM/AA HH:MM:SS,");
       out.println("  list, save, status, version, uptime, freemem, beacon, wx,");
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
-      out.println("  image <n> (upload binaire série)/send/cancel, relay <n> on/off/auto, defaults, reboot, dfu, help");
+      out.println("  image <n> (upload binaire série)/send/cancel, ota <n> [md5] (firmware binaire série), relay <n> on/off/auto, defaults, reboot, dfu, help");
     }
     return true;
   }

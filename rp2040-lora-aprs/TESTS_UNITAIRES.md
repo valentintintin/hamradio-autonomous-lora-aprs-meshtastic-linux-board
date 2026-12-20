@@ -16,3 +16,13 @@ l'instant que les tests de ce lot ; les autres tests (un dossier `test/test_<zon
 | `test_image_requires_aprs_enabled` | `image` avec 433 désactivée | « Radio 433 désactivée (aprs.enabled=false) » ; réactivée : usage / « Upload annulé » |
 | `test_aprs_commands_refused_when_disabled` | `beacon`, `wx`, `send aprs` avec 433 désactivée | réponse « Radio 433 désactivée » pour chacune |
 | `test_dfu_refused_from_radio` | `dfu` reçue par radio | « dfu refusée hors USB », commande traitée, pas de reboot |
+
+## test_misc_sstv
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_cli_cancel_says_transmission_in_progress` | `image cancel` pendant une émission SSTV | « Émission SSTV en cours » (et non « Upload annulé »), image conservée |
+
+## test_eeprom_ring
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_telemetry_outside_invalid_records_sentinel` | station extérieure muette (`is_valid` faux) | enregistrement avec température `INT16_MIN` et humidité `0xFF` ; intérieur conservé ; dump CSV avec champs vides |

@@ -484,6 +484,7 @@ static TelemetryData sample(float bat_mv, float temp_in, float hum_in, float tem
   t.solar_mppt = {18200.0f, 410.0f};
   t.weather_inside.base = {temp_in, hum_in};
   t.weather_outside.base = {temp_out, 55.0f};
+  t.weather_outside.is_valid = true;
   return t;
 }
 
@@ -505,6 +506,23 @@ static void test_telemetry_capacity_and_record_conversion() {
   TEST_ASSERT_EQUAL_INT16(-123, r.weather_outside.temperature_c10);  // négatif conservé
   TEST_ASSERT_EQUAL_UINT8(55, r.weather_outside.humidity);
   TEST_ASSERT_TRUE(r.timestamp >= 1700000000 && r.timestamp < 1700000100);
+}
+
+// Station extérieure muette : sentinelle explicite, pas un 0,0 °C / 0 % qui ressemblerait à une mesure.
+static void test_telemetry_outside_invalid_records_sentinel() {
+  TelemetryHistory h(*eep);
+  TEST_ASSERT_TRUE(h.begin());
+  TelemetryData t = sample(12800.0f, 21.5f, 48.0f, 12.0f);
+  t.weather_outside.is_valid = false;
+  TEST_ASSERT_TRUE(h.record(t));
+  TelemetryRecord r;
+  TEST_ASSERT_TRUE(h.readRecord(0, r));
+  TEST_ASSERT_EQUAL_INT16(INT16_MIN, r.weather_outside.temperature_c10);
+  TEST_ASSERT_EQUAL_UINT8(0xFF, r.weather_outside.humidity);
+  TEST_ASSERT_EQUAL_INT16(215, r.weather_inside.temperature_c10);  // l'intérieur reste enregistré
+  Capture c;
+  h.dump(c, 0, false);
+  TEST_ASSERT_NOT_NULL(strstr(c.data.c_str(), ",21.5,48,,,"));  // champs vides dans le CSV
 }
 
 // Les deux anneaux partagent l'EEPROM : écrire dans l'un ne corrompt pas l'autre.
@@ -609,6 +627,7 @@ int main() {
   RUN_TEST(test_event_log_wraps_at_capacity);
   RUN_TEST(test_event_log_dump_text);
   RUN_TEST(test_telemetry_capacity_and_record_conversion);
+  RUN_TEST(test_telemetry_outside_invalid_records_sentinel);
   RUN_TEST(test_telemetry_and_event_log_are_independent);
   RUN_TEST(test_telemetry_dump_text_and_binary);
   RUN_TEST(test_telemetry_full_ring_wraps);

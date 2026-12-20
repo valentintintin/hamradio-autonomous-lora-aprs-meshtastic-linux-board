@@ -81,6 +81,7 @@ static void addTelemetry(float mv) {
   t.solar_mppt = {18000.0f, 300.0f};
   t.weather_inside.base = {20.0f, 40.0f};
   t.weather_outside.base = {5.0f, 70.0f};
+  t.weather_outside.is_valid = true;
   TEST_ASSERT_TRUE(telemetry_history.record(t));
 }
 

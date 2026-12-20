@@ -27,9 +27,14 @@ struct __attribute__((packed)) CompactEnergyData {
   int16_t current_ma;
 };
 
+// Sentinelle « pas de mesure » (station extérieure muette ou données périmées) : sans elle, un
+// 0,0 °C / 0 % ressemblerait à une vraie mesure. Pas d'indicateur de validité pour le BME280 intérieur.
+#define TELEMETRY_TEMP_INVALID  INT16_MIN
+#define TELEMETRY_HUM_INVALID   0xFF
+
 struct __attribute__((packed)) CompactWeatherData {
-  int16_t temperature_c10; // température * 10
-  uint8_t humidity; // 0-100
+  int16_t temperature_c10; // température * 10, TELEMETRY_TEMP_INVALID si absente
+  uint8_t humidity; // 0-100, TELEMETRY_HUM_INVALID si absente
 };
 
 struct __attribute__((packed)) TelemetryRecord {
@@ -62,8 +67,13 @@ public:
     rec.solar.current_ma = (int16_t)t.solar_mppt.current_ma;
     rec.weather_inside.temperature_c10 = (int16_t)(t.weather_inside.base.temperature_c * 10.0f);
     rec.weather_inside.humidity = (uint8_t)t.weather_inside.base.humidity;
-    rec.weather_outside.temperature_c10 = (int16_t)(t.weather_outside.base.temperature_c * 10.0f);
-    rec.weather_outside.humidity = (uint8_t)t.weather_outside.base.humidity;
+    if (t.weather_outside.is_valid) {
+      rec.weather_outside.temperature_c10 = (int16_t)(t.weather_outside.base.temperature_c * 10.0f);
+      rec.weather_outside.humidity = (uint8_t)t.weather_outside.base.humidity;
+    } else {
+      rec.weather_outside.temperature_c10 = TELEMETRY_TEMP_INVALID;
+      rec.weather_outside.humidity = TELEMETRY_HUM_INVALID;
+    }
     rec.uptime_s = millis() / 1000;
     return append(rec);
   }
@@ -82,12 +92,20 @@ public:
     for (uint16_t i = start; i < getCount(); i++) {
       heartbeat(HB_CLI);  // idem EepromRing::dumpBinary
       if (readRecord(i, rec)) {
-        out.printf("%lu,%d,%d,%d,%d,%.1f,%d,%.1f,%d,%lu\n",
+        // Valeurs absentes (sentinelle) : champs vides plutôt que -3276.8 / 255.
+        char tout[12] = "", hout[8] = "";
+        if (rec.weather_outside.temperature_c10 != TELEMETRY_TEMP_INVALID) {
+          snprintf(tout, sizeof(tout), "%.1f", rec.weather_outside.temperature_c10 / 10.0f);
+        }
+        if (rec.weather_outside.humidity != TELEMETRY_HUM_INVALID) {
+          snprintf(hout, sizeof(hout), "%d", rec.weather_outside.humidity);
+        }
+        out.printf("%lu,%d,%d,%d,%d,%.1f,%d,%s,%s,%lu\n",
           (unsigned long)rec.timestamp,
           rec.battery.voltage_mv, rec.battery.current_ma,
           rec.solar.voltage_mv, rec.solar.current_ma,
           rec.weather_inside.temperature_c10 / 10.0f, rec.weather_inside.humidity,
-          rec.weather_outside.temperature_c10 / 10.0f, rec.weather_outside.humidity,
+          tout, hout,
           (unsigned long)rec.uptime_s);
       }
     }

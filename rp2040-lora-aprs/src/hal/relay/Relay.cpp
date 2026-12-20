@@ -7,14 +7,15 @@ void Relay::setState(bool on, uint32_t timeout_ms, bool low_voltage_cut) {
   _state = on;
   _low_voltage_cut = low_voltage_cut;
   _manual_override = timeout_ms > 0;
-  if (_manual_override) {
+  _override_forever = timeout_ms == RELAY_OVERRIDE_FOREVER;
+  if (_manual_override && !_override_forever) {
     _manual_override_timer.setInterval(timeout_ms, true);
   }
 }
 
 bool Relay::update(float voltage_mv, bool &wantedState, Change &change) {
   if (_manual_override) {
-    if (_manual_override_timer.hasExpired()) {
+    if (!_override_forever && _manual_override_timer.hasExpired()) {
       LOG_W(TAG, "Relais %u : override manuel expiré, retour à l'automatisme", _index + 1);
       _event_log->log(EVENT_RELAY_MANUAL_CLEARED, _index + 1, 1 /* data1=1 : expiration auto, pas "relay N auto" */);
       _manual_override = false;

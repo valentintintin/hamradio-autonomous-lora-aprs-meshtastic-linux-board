@@ -109,6 +109,23 @@ static void test_manual_off_not_restored() {
   TEST_ASSERT_FALSE(wanted);
 }
 
+// RELAY_OVERRIDE_FOREVER (réglage 0) : l'override manuel n'expire jamais, un timeout fini si
+static void test_manual_override_forever_never_expires() {
+  cfg.on_duration_ms = 10;
+  cfg.off_duration_ms = 10;
+  Relay forever(0, cfg, event_log_history);
+  Relay finite(1, cfg, event_log_history);
+  forever.setState(true, RELAY_OVERRIDE_FOREVER);
+  finite.setState(true, 10);
+  bool wanted;
+
+  delay(40);
+  TEST_ASSERT_FALSE(step(forever, 13000, wanted));
+  TEST_ASSERT_TRUE(forever.isManualOverride());
+  step(finite, 13000, wanted);
+  TEST_ASSERT_FALSE(finite.isManualOverride());
+}
+
 static void test_periodic_does_not_restore_low_voltage_cut() {
   cfg.on_duration_ms = 10;
   cfg.off_duration_ms = 10;
@@ -178,6 +195,7 @@ int main() {
   RUN_TEST(test_restore_after_cutoff);
   RUN_TEST(test_no_restore_between_min_and_restore);
   RUN_TEST(test_manual_off_not_restored);
+  RUN_TEST(test_manual_override_forever_never_expires);
   RUN_TEST(test_periodic_does_not_restore_low_voltage_cut);
   RUN_TEST(test_failed_pulse_keeps_state_and_logs_nothing);
   return UNITY_END();

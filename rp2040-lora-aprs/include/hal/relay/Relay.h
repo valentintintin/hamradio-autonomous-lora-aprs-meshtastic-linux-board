@@ -5,6 +5,9 @@
 #include "core/ThresholdDebunce.h"
 #include <Timer.h>
 
+// timeout_ms de setState() : 0 = pas d'override (automatisme), cette valeur = override sans expiration.
+constexpr uint32_t RELAY_OVERRIDE_FOREVER = 0xFFFFFFFFu;
+
 class Relay {
 public:
   Relay(uint8_t index, Settings::Relay& config, EventLogHistory& eventLog)
@@ -39,6 +42,7 @@ private:
   bool _low_voltage_cut = false; // seul cas où la tension rallume le relais
 
   bool _manual_override = false;
+  bool _override_forever = false;
   Timer _manual_override_timer;
 
   bool updatePeriodic(bool &relayState);

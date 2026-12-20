@@ -14,6 +14,8 @@ extern Settings settings;
 
 #define TAG "WEATHER"
 
+static uint32_t last_valid_ms = 0;
+
 // Garde l'ancienne valeur si le capteur ne la fournit pas (NaN).
 static void setIfPresent(float& dst, float v) {
   if (!isnan(v)) dst = v;
@@ -53,6 +55,7 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
   }
 
   telemetry.weather_outside.is_valid = true;
+  last_valid_ms = millis();
   telemetry.weather_outside.base.temperature_c = data.temperature_C;
   telemetry.weather_outside.base.humidity = (float)data.humidity;
   setIfPresent(telemetry.weather_outside.wind_avg_ms, data.wind_avg_m_s);
@@ -104,6 +107,14 @@ void taskWeather(void* params) {
       }
 
       LOG_T(TAG, "Fin cycle, retour APRS");
+    }
+
+    // Péremption : 3 intervalles (min 15 min) sans trame valide.
+    uint32_t max_age = 3 * settings.weather.wh65b_interval_ms;
+    if (max_age < 15 * 60 * 1000UL) max_age = 15 * 60 * 1000UL;
+    if (telemetry.weather_outside.is_valid && millis() - last_valid_ms > max_age) {
+      telemetry.weather_outside.is_valid = false;
+      LOG_W(TAG, "Station météo muette, données périmées");
     }
 
     sleepWithHeartbeat(HB_WEATHER, settings.weather.wh65b_interval_ms);

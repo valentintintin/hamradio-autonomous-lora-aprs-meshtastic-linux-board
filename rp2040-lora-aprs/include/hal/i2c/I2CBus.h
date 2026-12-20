@@ -12,6 +12,9 @@ public:
 
   void begin() {
     _mutex = xSemaphoreCreateMutex();
+    // MyBoard::begin() a déjà fait Wire.begin() : sans end(), le Wire.begin() ci-dessous
+    // est ignoré et clearBus() laisserait SDA/SCL en GPIO (I2C mort après chaque boot).
+    _wire->end();
 #ifndef NATIVE_BUILD
     clearBus();
 #endif

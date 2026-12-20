@@ -365,6 +365,7 @@ Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à M
 | `test_run_command_inactive` | `meshRunCommand` sans tâche mesh | `MESH_CMD_INACTIVE`, réponse non modifiée |
 | `test_run_command_busy_then_recovers` | tâche qui ne répond pas : délai de 5 s puis refus immédiat, puis reprise avec la vraie tâche | `MESH_CMD_BUSY` après 4,9 à 6 s, réponse intacte ; second appel BUSY en < 200 ms ; avec la vraie tâche : OK et « Uptime: » |
 | `test_run_command_ok_fast_and_truncates_reply` | commande traitée par réveil immédiat, réponse tronquée proprement, pas de fuite entre commandes | OK en < 500 ms, réponse de 5 caractères pour un tampon de 6 ; `my bogus` ne contient pas « Uptime » |
+| `test_run_command_back_to_back` | 50 commandes enchaînées sans attente (course corrigée entre la fin d'une commande et l'appel suivant, et « terminé » périmé d'une commande abandonnée) | OK à chaque appel, chaque réponse correspond à sa commande (`my uptime` contient « Uptime », `my bogus` non) |
 | `test_mesh_loop_heartbeat_period` | la boucle mesh bat régulièrement (plafond d'attente 20 ms) | le heartbeat change, et date toujours de moins de 100 ms |
 
 ## test_misc_reboot

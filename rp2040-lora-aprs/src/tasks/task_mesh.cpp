@@ -24,6 +24,10 @@ extern MeshcoreRepeater the_mesh;
 static char s_cmd[MESH_CMD_MAX];
 static char s_reply[MESH_CMD_MAX];
 static volatile bool s_cmd_pending = false;
+// Numéro de la commande demandée / terminée : un « terminé » d'une commande abandonnée
+// (délai dépassé) ne doit jamais être pris pour la réponse de la suivante.
+static volatile uint32_t s_seq_req = 0;
+static volatile uint32_t s_seq_done = 0;
 static SemaphoreHandle_t s_cmd_done = nullptr;
 
 MeshCmdResult meshRunCommand(const char* cmd, char* reply, size_t reply_size) {
@@ -39,12 +43,23 @@ MeshCmdResult meshRunCommand(const char* cmd, char* reply, size_t reply_size) {
   }
   xSemaphoreTake(s_cmd_done, 0);  // purge un "terminé" périmé
   strlcpy(s_cmd, cmd, sizeof(s_cmd));
+  const uint32_t seq = s_seq_req + 1;
+  s_seq_req = seq;
   __sync_synchronize();
   s_cmd_pending = true;
   xTaskNotifyGive(g_mesh_task_handle);
-  if (xSemaphoreTake(s_cmd_done, pdMS_TO_TICKS(MESH_CMD_TIMEOUT_MS)) != pdTRUE) {
-    return MESH_CMD_BUSY;
+  const unsigned long start = millis();
+  for (;;) {
+    const unsigned long elapsed = millis() - start;
+    if (elapsed >= MESH_CMD_TIMEOUT_MS ||
+        xSemaphoreTake(s_cmd_done, pdMS_TO_TICKS(MESH_CMD_TIMEOUT_MS - elapsed)) != pdTRUE) {
+      return MESH_CMD_BUSY;
+    }
+    if (s_seq_done == seq) {
+      break;  // sinon : « terminé » périmé d'une commande abandonnée, on attend le nôtre
+    }
   }
+  __sync_synchronize();
   strlcpy(reply, s_reply, reply_size);
   return MESH_CMD_OK;
 }
@@ -68,10 +83,14 @@ void taskMeshLoop(void* params) {
     heartbeat(HB_MESH);
 
     if (s_cmd_pending && s_cmd_done) {
+      const uint32_t seq = s_seq_req;
       s_reply[0] = '\0';
       the_mesh.handleCommand(0, s_cmd, s_reply);
+      s_seq_done = seq;
+      __sync_synchronize();
+      // Avant le give : l'appelant réveillé peut enchaîner une commande sans « busy » parasite.
+      s_cmd_pending = false;
       xSemaphoreGive(s_cmd_done);
-      s_cmd_pending = false;  // après le give : le CLI ne relit s_reply qu'une fois le sémaphore obtenu
     }
 
     the_mesh.requestChannelReloadApply();

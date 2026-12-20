@@ -212,8 +212,7 @@ static void fakeMeshTask(void*) {
 }
 
 // Lance la vraie tâche mesh (une seule fois) et attend qu'elle ait bouclé après la commande
-// précédente : taskMeshLoop efface s_cmd_pending APRÈS xSemaphoreGive, donc un appel enchaîné
-// aussitôt peut recevoir MESH_CMD_BUSY immédiat (course connue du firmware, non corrigée ici).
+// précédente (test_run_command_back_to_back vérifie, lui, l'enchaînement sans attente).
 static void meshTaskReady() {
   static bool started = false;
   if (!started) {
@@ -268,6 +267,18 @@ static void test_run_command_ok_fast_and_truncates_reply() {
   meshTaskReady();
   TEST_ASSERT_EQUAL(MESH_CMD_OK, meshRunCommand("my bogus", big, sizeof(big)));
   TEST_ASSERT_NULL(strstr(big, "Uptime"));
+}
+
+// Commandes enchaînées sans attente : aucun « busy » parasite, et chaque réponse est celle de
+// sa propre commande (jamais celle de la précédente).
+static void test_run_command_back_to_back() {
+  meshTaskReady();
+  char reply[160];
+  for (int i = 0; i < 50; i++) {
+    const bool uptime = (i % 2) == 0;
+    TEST_ASSERT_EQUAL(MESH_CMD_OK, meshRunCommand(uptime ? "my uptime" : "my bogus", reply, sizeof(reply)));
+    TEST_ASSERT_EQUAL(uptime, strstr(reply, "Uptime") != nullptr);
+  }
 }
 
 static void test_mesh_loop_heartbeat_period() {
@@ -328,6 +339,7 @@ int main() {
   RUN_TEST(test_run_command_inactive);
   RUN_TEST(test_run_command_busy_then_recovers);
   RUN_TEST(test_run_command_ok_fast_and_truncates_reply);
+  RUN_TEST(test_run_command_back_to_back);
   RUN_TEST(test_mesh_loop_heartbeat_period);
   int r = UNITY_END();
   fflush(stdout);

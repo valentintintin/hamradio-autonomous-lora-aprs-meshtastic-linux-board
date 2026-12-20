@@ -18,7 +18,6 @@ bool RelayHal::begin() {
 
   uint32_t mask = watchdog_hw->scratch[SCRATCH_RELAY_STATE_MASK];
   for (uint8_t i = 0; i < RELAY_COUNT; i++) {
-    _pins[i] = new Tca9555GpioHal(*_expander, i, /*asOutput=*/true);
     relays[i].setState((mask & (1u << i)) != 0);
   }
 
@@ -32,8 +31,8 @@ bool RelayHal::setState(uint8_t index, bool on, uint32_t timeout_ms) {
 
   uint8_t bit = index * 2 + (on ? 0 : 1); // pair = ligne "set", impair = ligne "reset"
 
-  auto pin = _pins[index];
-  pin->pulse(true, RELAY_PULSE_MS);
+  Tca9555GpioHal pin(*_expander, bit, /*asOutput=*/true);
+  pin.pulse(true, RELAY_PULSE_MS);
 
   relays[index].setState(on, timeout_ms);
 

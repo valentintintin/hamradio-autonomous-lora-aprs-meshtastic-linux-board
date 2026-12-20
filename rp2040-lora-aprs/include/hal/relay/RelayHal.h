@@ -1,7 +1,6 @@
 #pragma once
 
 #include "config/Settings.h"
-#include "hal/gpio/Tca9555GpioHal.h"
 #include "hal/gpio/Tca9555Hal.h"
 #include "hal/relay/Relay.h"
 
@@ -31,6 +30,5 @@ public:
 
 private:
   Tca9555Hal* _expander;
-  Tca9555GpioHal* _pins[RELAY_COUNT]{};
   bool _initialized;
 };

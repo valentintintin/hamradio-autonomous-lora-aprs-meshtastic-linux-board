@@ -247,10 +247,7 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
     }
 
     // pause()/resume() : un re-begin() du modem à froid pourrait corrompre un paquet en cours d'émission.
-    if ((strcmp(key, "radio.aprs_engine.freq") == 0 || strcmp(key, "radio.aprs_engine.bw") == 0 ||
-         strcmp(key, "radio.aprs_engine.sf") == 0 || strcmp(key, "radio.aprs_engine.cr") == 0 ||
-         strcmp(key, "radio.aprs_engine.power") == 0 || strcmp(key, "radio.aprs_engine.cad") == 0) &&
-        modeHasAprs(settings.system.mode)) {
+    if (strncmp(key, "radio.aprs.", 11) == 0 && modeHasAprs(settings.system.mode)) {
       aprs_dispatcher.pause();
       bool ok = radio_433_hw.switchToLora();
       aprs_dispatcher.resume();

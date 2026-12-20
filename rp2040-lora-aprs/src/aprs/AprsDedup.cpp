@@ -23,9 +23,11 @@ uint32_t AprsDedup::hash(const aprs::PacketLite& p) const {
   for (const char* s = p.source; *s; s++) {
     h = (h * 33) ^ (uint8_t)*s;
   }
+  h = (h * 33) ^ '>';  // séparateurs : AB>CD != A>BCD
   for (const char* s = destNoSsid; *s; s++) {
     h = (h * 33) ^ (uint8_t)*s;
   }
+  h = (h * 33) ^ ':';
   for (const char* s = p.content; *s; s++) {
     h = (h * 33) ^ (uint8_t)*s;
   }

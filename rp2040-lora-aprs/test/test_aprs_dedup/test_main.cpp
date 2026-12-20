@@ -39,7 +39,6 @@ static void test_hash_destination_and_content_matter() {
 
 // "AB"+"C" ne doit pas collisionner avec "A"+"BC" : la concaténation sans séparateur est un piège classique.
 static void test_hash_field_boundaries() {
-  TEST_IGNORE_MESSAGE("BUG mineur: AprsDedup.cpp:28-37 source+destination+contenu hashes sans separateur : AB>CD et A>BCD collisionnent (trame legitime prise pour doublon, tres improbable)");
   AprsDedup d;
   TEST_ASSERT_NOT_EQUAL(d.hash(pkt("AB>CD:>x")), d.hash(pkt("A>BCD:>x")));
 }

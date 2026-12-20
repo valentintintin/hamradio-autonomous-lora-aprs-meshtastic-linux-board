@@ -23,9 +23,6 @@ static void test_ranges_are_coherent() {
 
     TEST_ASSERT_TRUE(reg.get(e->key, buf, sizeof(buf)));
     const float v = atof(buf);
-    if (v == 0 && strstr(e->key, "_duration_ms")) {
-      continue;  // 0 = cycle périodique désactivé (valeur par défaut, hors plage CLI)
-    }
     snprintf(msg, sizeof(msg), "%s : défaut %s hors [%.0f, %.0f]", e->key, buf, e->min, e->max);
     TEST_ASSERT_TRUE_MESSAGE(v >= e->min && v <= e->max, msg);
   }

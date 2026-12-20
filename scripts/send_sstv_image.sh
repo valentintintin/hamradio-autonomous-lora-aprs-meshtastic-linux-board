@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ============================================================================
 # send_sstv_image.sh — convertit une image (jpg/png/...) au format attendu par
-# le firmware ("image <n>" du CLI série, cf. rp2040-lora-aprs/src/aprs/
+# le firmware ("image <n>" du CLI série, cf. rp2040-lora-aprs/include/aprs/
 # SstvTransmitter.h) et l'uploade, avec option d'enchaîner l'émission.
 #
 # Format attendu par le firmware : RGB888 brut, sans en-tête, redimensionné
 # exactement aux dimensions du mode SSTV configuré à bord (cf. "get
 # sstv.mode" sur le CLI) — bornes forcées (ratio non préservé), pas de canal
 # alpha. Table des résolutions ci-dessous : DOIT rester cohérente avec
-# SSTV_MODE_LIST dans SstvTransmitter.h si de nouveaux modes y sont ajoutés.
+# SSTV_MODE_LIST dans include/aprs/SstvTransmitter.h si de nouveaux modes y sont ajoutés.
 #
 # Usage: ./send_sstv_image.sh <port> <image> [--mode <nom>] [--send]
 #   ex:  ./send_sstv_image.sh /dev/ttyACM0 photo.jpg
@@ -25,7 +25,7 @@
 # ============================================================================
 set -euo pipefail
 
-# nom -> "largeurxhauteur" — cf. SSTV_MODE_LIST (rp2040-lora-aprs/src/aprs/SstvTransmitter.h)
+# nom -> "largeurxhauteur" — cf. SSTV_MODE_LIST (rp2040-lora-aprs/include/aprs/SstvTransmitter.h)
 declare -A SSTV_MODE_DIMS=(
   [robot36]="320x240"
   [robot72]="320x240"

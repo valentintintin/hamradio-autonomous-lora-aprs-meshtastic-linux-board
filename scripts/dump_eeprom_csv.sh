@@ -2,7 +2,7 @@
 # ============================================================================
 # dump_eeprom_csv.sh — récupère "history dump" ou "eventlog dump" via le CLI
 # série du firmware (dump binaire EepromDumpHeader + records, cf.
-# rp2040-lora-aprs/src/hal/EepromDumpHeader.h) et le convertit en CSV.
+# rp2040-lora-aprs/include/hal/eeprom/EepromDumpHeader.h) et le convertit en CSV.
 #
 # Bien plus rapide qu'un "history"/"eventlog" texte sur un historique complet
 # (~3x moins de données sur le fil, pas de formatage ASCII des nombres côté
@@ -65,19 +65,28 @@ header = read_exact(8)
 magic, record_size, count = struct.unpack("<IHH", header)
 
 TELH_MAGIC = 0x54454C48  # "TELH" (TelemetryHistory)
-EVL3_MAGIC = 0x45564C33  # "EVL3" (EventLogHistory, v3 : 5 champs data)
+EVLG_MAGIC = 0x45564C47  # "EVLG" (EventLogHistory, 5 champs data)
 
 if magic == TELH_MAGIC:
-    fmt = "<IhhhhhBhI"  # timestamp,bat_mV,bat_mA,sol_mV,sol_mA,temp_in_c10,hum_in,temp_out_c10,uptime_ms
+    # cf. TelemetryRecord (include/hal/eeprom/TelemetryHistory.h), packé, 22 octets
+    fmt = "<IhhhhhBhBI"  # timestamp,bat_mV,bat_mA,sol_mV,sol_mA,temp_in_c10,hum_in,temp_out_c10,hum_out,uptime_s
     if record_size != struct.calcsize(fmt):
         sys.exit(f"Taille de record inattendue ({record_size}, attendu {struct.calcsize(fmt)}) "
                   "— firmware/script désynchronisés (TelemetryRecord a changé ?)")
-    print("timestamp,bat_mV,bat_mA,sol_mV,sol_mA,temp_in_c,hum_in,temp_out_c,uptime_ms")
-    for _ in range(count):
-        ts, bat_mv, bat_ma, sol_mv, sol_ma, temp_in, hum_in, temp_out, uptime = struct.unpack(fmt, read_exact(record_size))
-        print(f"{ts},{bat_mv},{bat_ma},{sol_mv},{sol_ma},{temp_in / 10:.1f},{hum_in},{temp_out / 10:.1f},{uptime}")
 
-elif magic == EVL3_MAGIC:
+    # Mesure absente ou périmée : sentinelles du firmware -> champ CSV vide.
+    def temp(c10):
+        return "" if c10 == -32768 else f"{c10 / 10:.1f}"
+
+    def hum(h):
+        return "" if h == 0xFF else str(h)
+
+    print("timestamp,bat_mV,bat_mA,sol_mV,sol_mA,temp_in_c,hum_in,temp_out_c,hum_out,uptime_s")
+    for _ in range(count):
+        ts, bat_mv, bat_ma, sol_mv, sol_ma, t_in, h_in, t_out, h_out, uptime = struct.unpack(fmt, read_exact(record_size))
+        print(f"{ts},{bat_mv},{bat_ma},{sol_mv},{sol_ma},{temp(t_in)},{hum(h_in)},{temp(t_out)},{hum(h_out)},{uptime}")
+
+elif magic == EVLG_MAGIC:
     fmt = "<IHiiiii"  # timestamp,code,data0,data1,data2,data3,data4
     if record_size != struct.calcsize(fmt):
         sys.exit(f"Taille de record inattendue ({record_size}, attendu {struct.calcsize(fmt)}) "

@@ -10,7 +10,7 @@ void setUp() {}
 void tearDown() {}
 
 // rp2040.reboot()/rebootToBootloader() écrivent sur stderr en natif : on le capture.
-static const char* CAP = "/tmp/claude-1000/s/938313681130/scratchpad/reboot_stderr.txt";
+static char CAP[] = "/tmp/misc_reboot_XXXXXX";  // fichier temporaire créé dans main()
 static int saved = -1, cap = -1;
 static void capStart() {
   fflush(stderr);
@@ -64,11 +64,13 @@ static void test_radio_delay_keeps_pending() {
 }
 
 int main() {
+  close(mkstemp(CAP));
   UNITY_BEGIN();
   RUN_TEST(test_delays_ordering);
   RUN_TEST(test_single_pending_then_fires_and_rearms);
   RUN_TEST(test_radio_delay_keeps_pending);
   int r = UNITY_END();
   fflush(stdout);
+  unlink(CAP);
   _exit(r);
 }

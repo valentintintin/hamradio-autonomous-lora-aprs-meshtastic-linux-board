@@ -26,7 +26,7 @@ extern Tca9555Hal relay_expander;
 extern I2CBus i2c_bus;
 extern MpptChargerHal mppt;
 
-static const char* kDir = "/tmp/claude-1000/s/938313681130/scratchpad/simdata_cli";
+static char kDir[] = "/tmp/cli_commands_XXXXXX";  // dossier de données simulé, créé dans main()
 static CommandHandler cli;
 
 struct Capture : Print {
@@ -649,6 +649,7 @@ static void test_dfu_refused_from_radio() {
 }
 
 int main() {
+  if (!mkdtemp(kDir)) return 2;
   UNITY_BEGIN();
   RUN_TEST(test_unknown_commands_not_handled);
   RUN_TEST(test_leading_spaces_are_ignored);
@@ -692,5 +693,8 @@ int main() {
   RUN_TEST(test_aprs_commands_refused_when_disabled);
   RUN_TEST(test_dfu_refused_from_radio);
   RUN_TEST(test_aprs_send_commands_reply);
-  return UNITY_END();
+  int r = UNITY_END();
+  std::string cmd = std::string("rm -rf ") + kDir;
+  if (system(cmd.c_str()) != 0) return 2;
+  return r;
 }

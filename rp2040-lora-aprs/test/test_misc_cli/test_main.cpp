@@ -11,11 +11,12 @@
 extern SstvTransmitter sstv_transmitter;
 
 static int g_wfd = -1, g_saved_out = -1, g_cap_fd = -1;
-static const char* CAP = "/tmp/claude-1000/s/938313681130/scratchpad/cli_capture.txt";
+static char CAP[] = "/tmp/misc_cli_XXXXXX";  // dossier créé dans main(), capture dedans
+static std::string capFile() { return std::string(CAP) + "/capture.txt"; }
 
 static void startCapture() {
   fflush(stdout);
-  g_cap_fd = open(CAP, O_RDWR | O_CREAT | O_TRUNC, 0644);
+  g_cap_fd = open(capFile().c_str(), O_RDWR | O_CREAT | O_TRUNC, 0644);
   g_saved_out = dup(1);
   dup2(g_cap_fd, 1);
 }
@@ -166,7 +167,8 @@ static void test_image_upload_inactivity_timeout_cancels() {
 }
 
 int main() {
-  setenv("SIM_DATA_DIR", "/tmp/claude-1000/s/938313681130/scratchpad/simdata_cli", 1);
+  if (!mkdtemp(CAP)) return 2;
+  setenv("SIM_DATA_DIR", CAP, 1);
   LittleFS.begin();
   settings.system.aprs_enabled = true;  // sinon `image <n>` est refusée (radio 433 désactivée)
   int p[2];
@@ -188,5 +190,7 @@ int main() {
   RUN_TEST(test_image_upload_inactivity_timeout_cancels);
   int r = UNITY_END();
   fflush(stdout);
+  unlink(capFile().c_str());
+  if (system((std::string("rm -rf ") + CAP).c_str()) != 0) r = 2;
   _exit(r);
 }

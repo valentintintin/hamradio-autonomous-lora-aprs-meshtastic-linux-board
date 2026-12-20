@@ -1,6 +1,7 @@
 #include <unity.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 #include <thread>
 #include <unistd.h>
 #include "aprs/SstvTransmitter.h"
@@ -165,8 +166,10 @@ static void test_send_request_refused_while_transmitting() {
   TEST_ASSERT_FALSE(accepted);
 }
 
+static char g_dir[] = "/tmp/misc_sstv_XXXXXX";
+
 int main() {
-  setenv("SIM_DATA_DIR", "/tmp/claude-1000/s/938313681130/scratchpad/simdata_sstv", 1);
+  setenv("SIM_DATA_DIR", mkdtemp(g_dir), 1);
   LittleFS.begin();
   UNITY_BEGIN();
   RUN_TEST(test_expected_bytes_per_mode_and_fallback);
@@ -180,5 +183,6 @@ int main() {
   RUN_TEST(test_send_request_refused_while_transmitting);
   int r = UNITY_END();
   fflush(stdout);
+  if (system((std::string("rm -rf ") + g_dir).c_str()) != 0) r = 2;
   _exit(r);
 }

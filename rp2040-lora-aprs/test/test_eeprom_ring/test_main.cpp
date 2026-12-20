@@ -9,7 +9,7 @@
 
 extern I2CBus i2c_bus;
 
-static const char* kDir = "/tmp/claude-1000/s/938313681130/scratchpad/simdata_eeprom_ring";
+static char kDir[] = "/tmp/eeprom_ring_XXXXXX";  // dossier de données simulé, créé dans main()
 
 // Capture brute (binaire ou texte).
 struct Capture : Print {
@@ -601,6 +601,7 @@ static void test_telemetry_full_ring_wraps() {
 }
 
 int main() {
+  if (!mkdtemp(kDir)) return 2;
   UNITY_BEGIN();
   RUN_TEST(test_layout_constants);
   RUN_TEST(test_event_codes_stable_and_named);
@@ -633,5 +634,8 @@ int main() {
   RUN_TEST(test_telemetry_and_event_log_are_independent);
   RUN_TEST(test_telemetry_dump_text_and_binary);
   RUN_TEST(test_telemetry_full_ring_wraps);
-  return UNITY_END();
+  int r = UNITY_END();
+  std::string cmd = std::string("rm -rf ") + kDir;
+  if (system(cmd.c_str()) != 0) return 2;
+  return r;
 }

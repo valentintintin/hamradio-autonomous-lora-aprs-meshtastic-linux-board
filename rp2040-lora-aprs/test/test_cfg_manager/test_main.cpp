@@ -9,7 +9,7 @@
 
 extern I2CBus i2c_bus;
 
-static const char* kDir = "/tmp/claude-1000/s/938313681130/scratchpad/simdata_cfg_manager";
+static char kDir[] = "/tmp/cfg_manager_XXXXXX";  // dossier de données simulé, créé dans main()
 static M24M01Hal* eep;
 static Settings s;
 
@@ -200,6 +200,7 @@ static void test_every_registry_key_survives_save_load() {
 }
 
 int main() {
+  if (!mkdtemp(kDir)) return 2;
   UNITY_BEGIN();
   RUN_TEST(test_first_boot_loads_defaults_and_persists_both);
   RUN_TEST(test_save_then_load_roundtrip);
@@ -212,5 +213,8 @@ int main() {
   RUN_TEST(test_setEeprom_late_binding);
   RUN_TEST(test_identical_eeprom_not_rewritten);
   RUN_TEST(test_every_registry_key_survives_save_load);
-  return UNITY_END();
+  int r = UNITY_END();
+  std::string cmd = std::string("rm -rf ") + kDir;
+  if (system(cmd.c_str()) != 0) return 2;
+  return r;
 }

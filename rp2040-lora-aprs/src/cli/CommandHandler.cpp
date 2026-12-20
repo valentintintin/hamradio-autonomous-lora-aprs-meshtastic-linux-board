@@ -108,6 +108,10 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
   }
 
   if (strcmp(cmd, "beacon") == 0) {
+    if (!modeHasAprs(settings.system.mode)) {
+      out.println("Radio 433 inactive");
+      return true;
+    }
     out.println(aprs_engine.sendPosition(settings.aprs.comment) ? "Position envoyée" : "Échec envoi position");
     return true;
   }
@@ -258,7 +262,7 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
   char verb[16] = {0};
   if (sscanf(args, "%d %15s", &relayNum, verb) != 2 ||
       relayNum < 1 || relayNum > RELAY_COUNT) {
-    out.printf("Usage: relay <n>(1-%d) on|off|auto", RELAY_COUNT);
+    out.printf("Usage: relay <n>(1-%d) on|off|auto\n", RELAY_COUNT);
     return;
   }
 
@@ -280,7 +284,10 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
     return;
   }
 
-  relay_hal.setState(idx, relay_hal.getState(idx));
+  if (!relay_hal.setState(idx, relay_hal.getState(idx))) {
+    out.printf("Relais: échec de l'impulsion (TCA9555 absent ou en erreur)\n");
+    return;
+  }
   out.printf("Relais %d=auto\n", relayNum);
   event_log_history.log(EVENT_RELAY_MANUAL_CLEARED, relayNum, 0);
 }

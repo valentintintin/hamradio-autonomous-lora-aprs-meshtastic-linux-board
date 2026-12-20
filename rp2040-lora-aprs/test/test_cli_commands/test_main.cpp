@@ -528,7 +528,6 @@ static void test_relay_usage_errors() {
 }
 
 static void test_relay_usage_message_ends_with_newline() {
-  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp cmdRelay (~l.205) : 'Usage: relay <n>(1-4) on|off|auto' est émis avec printf sans '\\n' (les autres usages utilisent println) : la réponse colle à l'invite/à la ligne suivante");
   initHistories();
   initRelays();
   std::string o = run("relay 9 on");
@@ -587,7 +586,6 @@ static void test_relay_expander_failure_reports_error_and_logs_nothing() {
 }
 
 static void test_relay_auto_with_expander_failure() {
-  TEST_IGNORE_MESSAGE("BUG: CommandHandler.cpp cmdRelay (~l.225) ignore le retour de relay_hal.setState() pour 'auto' : avec le TCA9555 en panne, affiche 'Relais N=auto' et journalise EVENT_RELAY_MANUAL_CLEARED alors que la main manuelle n'a pas été rendue");
   initHistories();
   initRelays();
   SimWorld::instance().tca9555_present = false;
@@ -618,6 +616,8 @@ static void test_aprs_send_commands_reply() {
   TEST_ASSERT_TRUE_MESSAGE(o == "Position envoyée\n" || o == "Échec envoi position\n", o.c_str());
   o = run("wx");
   TEST_ASSERT_TRUE_MESSAGE(o == "Météo envoyée\n" || o == "Échec envoi météo\n", o.c_str());
+  run("set system.mode 4");
+  TEST_ASSERT_EQUAL_STRING("Radio 433 inactive\n", run("beacon").c_str());
   TEST_ASSERT_FALSE(handled("send"));
   TEST_ASSERT_FALSE(handled("send aprs"));  // sans contenu
 }

@@ -12,11 +12,20 @@ void MpptShutdownMonitor::onShutdownAlert() {
 }
 
 void MpptShutdownMonitor::begin() {
-  pinMode(MPPT_ALERT_PIN, INPUT);
+  // Sans carte MPPT (câblage de la broche en TODO) une broche flottante
+  // déclencherait des alertes fantômes (émission APRS + EEPROM) : rien à surveiller.
+  if (!mppt.isInitialized()) {
+    return;
+  }
+  // Alerte active haut : le tirage bas évite les fronts parasites broche en l'air.
+  pinMode(MPPT_ALERT_PIN, INPUT_PULLDOWN);
   attachInterrupt(digitalPinToInterrupt(MPPT_ALERT_PIN), onShutdownAlert, RISING);
 }
 
 void MpptShutdownMonitor::update() {
+  if (!mppt.isInitialized()) {
+    return;
+  }
   bool isr_fired = g_mppt_isr_flag;
   g_mppt_isr_flag = false;
 

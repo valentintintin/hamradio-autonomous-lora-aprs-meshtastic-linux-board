@@ -103,7 +103,6 @@ struct EnergySettings {
 };
 
 struct SystemSettings {
-  char _reserved[16];  // ancien mot de passe APRS, gardé pour ne pas décaler la structure sauvegardée (sinon réglages remis aux défauts)
   bool watchdog_enabled;
   uint32_t telemetry_log_interval_ms;
   bool telemetry_log_enabled;

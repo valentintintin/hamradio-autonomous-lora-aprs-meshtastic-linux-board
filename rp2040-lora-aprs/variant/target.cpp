@@ -140,7 +140,5 @@ bool targetCommand(const char*, Print&) {
   return false;
 }
 
-void logTee(const char*, const char*, const char*, const char*, ...) {}
-
 // Le hook idle du 2e cœur (SMP) est vide par défaut : sans ça il tourne à vide en permanence.
 void passiveIdle() { __wfe(); }

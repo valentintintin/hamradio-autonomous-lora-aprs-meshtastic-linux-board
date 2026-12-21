@@ -40,16 +40,11 @@ inline const char* logUptime(char* buf, size_t len) {
   return buf;
 }
 
-// Copie de chaque log ailleurs que sur Serial : vide sur la carte (variant/target.cpp), journal du tableau de bord
-// dans le simulateur (native_sim/sim/SimLogTee.cpp).
-void logTee(const char* prefix, const char* uptime, const char* tag, const char* fmt, ...);
-
 #define LOG_MSG(lvl, tag, fmt, ...) \
   do { \
     if ((lvl) <= g_log_level) { \
       char _ts[32]; \
       Serial.printf("%s [%s] [%-8s] " fmt "\n", logLevelPrefix(lvl), logUptime(_ts, sizeof(_ts)), tag, ##__VA_ARGS__); \
-      logTee(logLevelPrefix(lvl), _ts, tag, fmt, ##__VA_ARGS__); \
     } \
   } while(0)
 

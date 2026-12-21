@@ -85,7 +85,7 @@ le reste du firmware, sans tournure savante.
   (`LOG_W`/`LOG_E`) et laisse l'état précédent intact (écrire à côté puis renommer, CRC sur l'EEPROM).
 - **Aucun `#ifdef` carte/simulateur** (la macro `NATIVE_BUILD` n'existe plus) : tout le code de `src/` et `include/`
   est le même sur la carte et dans les tests. Ce qui diffère vit dans un fichier remplacé par `platformio.ini` :
-  `variant/` ↔ `variant_native/` (constantes et fonctions de la cible : `target.h`, `targetCommand`, `logTee`),
+  `variant/` ↔ `variant_native/` (constantes et fonctions de la cible : `target.h`, `targetCommand`),
   pilote réel ↔ `native_sim/sim/*Sim.cpp`, en-tête de lib ↔ `native_sim/compat/`.
 
 ### Radios activables

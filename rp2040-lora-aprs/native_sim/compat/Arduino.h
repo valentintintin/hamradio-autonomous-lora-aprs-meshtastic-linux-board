@@ -148,14 +148,9 @@ public:
   int peek() override;
   size_t readBytes(uint8_t* buf, size_t len) override;
 
-  size_t write(uint8_t c) override {
-    putchar(c);
-    return 1;
-  }
-  size_t write(const uint8_t* buf, size_t len) override {
-    fwrite(buf, 1, len, stdout);
-    return len;
-  }
+  // stdout, et pour Serial chaque ligne recopiée dans le journal du tableau de bord (SimLogTee.cpp).
+  size_t write(uint8_t c) override;
+  size_t write(const uint8_t* buf, size_t len) override;
   void flush() override { fflush(stdout); }
 };
 

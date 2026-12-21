@@ -38,7 +38,7 @@ relais, SSTV) : brancher les charges AVANT la première mise sous tension. Aucun
 qui émet à vide peut griller.
 
 ### 1. Flash, premier démarrage, chargement de la config
-- [ ] Flash effacé (`pio run -t erase` puis upload) et EEPROM vierge : « Aucune config trouvée, défauts chargés », « Génération nouvelle identité », boot complet sans reboot
+- [ ] Flash effacé (`pio run -t erase` puis flash de `full_image.py`, pas `pio run -t upload` : le slot n'a pas de boot2) et EEPROM vierge : « Aucune config trouvée, défauts chargés », « Génération nouvelle identité », boot complet sans reboot
 - [ ] Flash effacé mais EEPROM avec une config : « Chargée depuis EEPROM (copie vers LittleFS) », `get aprs.callsign` = valeur d'avant
 - [ ] Boot normal : « Chargée depuis LittleFS », « CONFIG 82 paramètres, log=info, mode=full »
 - [ ] Log de boot complet : « EEPROM M24M01 OK », « Horloge RP2040 synchronisée… », « Init radio 868 OK », « Init radio 433 OK », « Repeater ID », « INA3221 OK », « MPPT charger OK » (ou repli), « BME280 OK », « Historique EEPROM: N slots », « Log événements EEPROM: N slots », « Création des tasks (mode=full) », « Watchdog matériel armé (8000 ms) », « Prêt. Tapez 'help'. »
@@ -212,13 +212,24 @@ qui émet à vide peut griller.
 - [ ] Coupure d'alim pendant l'écriture d'un `mesh set` (difficile : tenter 10 fois) → au boot, soit l'ancienne soit la nouvelle valeur, jamais une carte sans identité
 - [ ] Le journal d'événements et l'historique ne sont pas touchés par la copie (`history`, `eventlog` identiques avant/après une série de `mesh set`)
 
-### 12. Mises à jour (OTA série, DFU)
-- [ ] `ota <taille> <md5>` puis envoi du `.bin` brut (`stty raw` + `cat firmware.bin`) → « OK », « OTA OK, redémarrage », `version` = nouvelle version, réglages et identité conservés
-- [ ] MD5 faux → erreur Update, pas de reboot, ancien firmware intact
-- [ ] `ota 0` et taille > place libre LittleFS → erreur Update, CLI toujours vivant
-- [ ] Câble arraché à mi-transfert → « Timeout OTA, annulé » après 10 s, ancien firmware intact
-- [ ] Coupure d'alim pendant le reboot qui suit « OTA OK » → au rallumage, nouveau ou ancien firmware mais jamais une carte morte (garder le câble USB pour un reflash en BOOTSEL)
-- [ ] Image SSTV en attente avant l'OTA → supprimée (attendu)
+### 12. Mises à jour (OTA série sur bootloader double slot, DFU)
+Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash = `bootloader/ab_slot/tools/full_image.py`
+(bootloader + slot 0) en BOOTSEL ; ensuite OTA avec `ota_send.py` et le `.bin` de l'env du slot inactif
+(`rp2040_lora_dual` = slot 0, `rp2040_lora_dual_slot1` = slot 1). Déjà validé sur un RP de test (hors firmware réel) : voir README.
+- [ ] Premier flash `full_image.py` : `version` affiche « slot 0 OK ; autre slot : VIDE », `ota info` → `send=1`
+- [ ] `ota_send.py` du slot 1 → « OTA OK », reboot, `version` = « slot 1 TRIAL (essai 1/3) ; autre slot : OK » ; réglages et identité conservés
+- [ ] 5 min saines sans intervention → « slot 1 OK ; autre slot : INVALID » (confirmation automatique, aucun reset à ce moment)
+- [ ] `ota` tant que le slot courant est en essai → « ERREUR: slot courant non confirmé »
+- [ ] Image figée volontairement (boucle dans `setup()`) envoyée en OTA → retour seul sur l'ancien slot en ≤ 3 × 8 s + reboots, `version` = ancien slot OK, autre slot INVALID
+- [ ] Image qui plante après le boot (hors setup) → même retour, sans intervention
+- [ ] Fichier invalide (pas une image de slot) ou taille > 768 Ko → « ERREUR », aucun effacement, CLI toujours vivante
+- [ ] Câble arraché à mi-transfert → « ERREUR » après 10 s, ancien firmware intact, `ota` à nouveau possible
+- [ ] Coupure d'alim pendant l'écriture du slot, pendant un essai et pendant la confirmation → au rallumage ancien ou nouveau firmware, jamais une carte morte
+- [ ] `set system.watchdog false` pendant un essai : pas de retour automatique d'un firmware figé (attendu, le watchdog du bootloader est désarmé par le firmware) → garder `system.watchdog true` avant tout `ota`
+- [ ] `ota` pendant une émission SSTV → « Émission SSTV en cours »
+- [ ] Durée du boot avec vérification CRC du slot à l'essai mesurée (attendu < 1 s de plus)
+- [ ] Opération longue (OTA ~630 Ko, ~1 min) sans reboot watchdog ni « Tâche CLI bloquée »
+- [ ] `version` à distance (APRS/MeshCore) affiche bien la ligne du slot (réponse non tronquée)
 
 ### 13. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
 - [ ] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâches aprs/beacon/weather/sstv ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent
@@ -304,7 +315,7 @@ qui émet à vide peut griller.
 - [ ] Mot de passe admin MeshCore par défaut (« password ») → changé et testé
 
 ### 20. Check-list avant de monter
-- [ ] Firmware final flashé, `version` et commit git notés
+- [ ] Firmware final flashé (bootloader + slot 0, `version` = « slot 0 OK »), `version` et commit git notés ; OTA de test vers le slot 1 puis retour réussi avant de partir
 - [ ] Si `Settings` a changé : `defaults` + `save` + `reboot`, puis réapplication de la config de prod (script de commandes `set`)
 - [ ] `aprs.callsign` (indicatif + SSID), `aprs.latitude`/`longitude`/`altitude`, `aprs.symbol`/`symbolTable`, `aprs.comment`, `aprs.path` WIDE1-1, `aprs.pathTelemetry`
 - [ ] `radio.aprs.freq` 433.775, `bw` 125, `sf` 12, `cr` 5, `power` adaptée (licence, consommation)

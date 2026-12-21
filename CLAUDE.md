@@ -10,6 +10,7 @@ Toute modification se juge à cette aune : robustesse d'abord, et le moins de co
 |---|---|
 | `rp2040-lora-aprs/` | Firmware (PlatformIO, C++). L'essentiel du travail. |
 | `web/` | Pages PHP d'affichage de la télémétrie. Géré par l'utilisateur : ne pas auditer ni modifier sans demande. |
+| `bootloader/` | Bootloader double slot (RP2040) avec essai et retour automatique : OTA série, README détaillé. Figé : jamais mis à jour à distance. |
 | `scripts/` | Outils PC : dump EEPROM en CSV, envoi d'image SSTV, port série, caméras. |
 | `docs/` | Schémas (`SCH_*.pdf`), spec APRS (`APRS101.PDF`), format de télémétrie, manuel MPPT. |
 
@@ -77,9 +78,13 @@ fichier manque dans LittleFS.
 ```sh
 pio run -e rp2040_lora_dual          # firmware
 pio run -e native                    # simulateur PC
+pio run -e rp2040_lora_dual_slot1    # même firmware pour le slot 1 (cible des `ota` depuis le slot 0)
 pio test -e native_test              # tous les tests unitaires
 pio test -e native_test -f 'test_aprs_*'   # un sous-ensemble
 ```
+Flash : jamais `pio run -t upload` (les slots n'ont pas de boot2). Premier flash : `bootloader/ab_slot/tools/full_image.py`
+puis `picotool load -o 0x10000000`. Ensuite `ota` série (`bootloader/ab_slot/tools/ota_send.py`) avec le `.bin` du slot inactif ;
+le slot est confirmé après 5 min saines (`task_watchdog.cpp`), sinon retour auto sur l'ancien.
 Plusieurs builds en parallèle : préfixer par `PLATFORMIO_BUILD_DIR=<dossier propre>` pour éviter les collisions.
 
 ## Règles de travail

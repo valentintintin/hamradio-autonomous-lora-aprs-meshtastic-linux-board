@@ -8,6 +8,9 @@
 #include <RTClib.h>
 #include <cstring>
 #include <cstdio>
+#ifndef NATIVE_BUILD
+#include <AbSlot.h>
+#endif
 
 #include "aprs/AprsDispatcher.h"
 #include "aprs/AprsEngine.h"
@@ -193,7 +196,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
       out.println("Commandes: get <key>, set <key> <value>, clockdate JJ/MM/AA HH:MM:SS,");
       out.println("  list, save, status, version, uptime, freemem, beacon, wx,");
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
-      out.println("  image <n> (upload binaire série)/send/cancel, ota <n> [md5] (firmware binaire série), relay <n> on/off/auto, defaults, reboot, dfu, help");
+      out.println("  image <n> (upload binaire série)/send/cancel, ota <n> (firmware binaire série, slot inactif), relay <n> on/off/auto, defaults, reboot, dfu, help");
     }
     return true;
   }
@@ -358,6 +361,9 @@ void CommandHandler::cmdStatus(Print& out) {
 void CommandHandler::cmdVersion(Print& out) {
   out.printf("%s | %s | %s\n", the_mesh.getFirmwareVer(), the_mesh.getBuildDate(), board.getManufacturerName());
   out.printf("Up %lus Heap %u\n", telemetry.uptime_s, (unsigned)rp2040.getFreeHeap());
+#ifndef NATIVE_BUILD
+  AbSlot::printStatus(out);  // slot courant et état (OK / TRIAL), visible aussi à distance
+#endif
 }
 
 void CommandHandler::cmdDefaults(Print& out) {

@@ -11,8 +11,7 @@
 #ifdef NATIVE_BUILD
 #include "SimCli.h"
 #else
-#include <Updater.h>
-#include <LittleFS.h>
+#include <AbSlot.h>
 #include "core/Reboot.h"
 #endif
 
@@ -58,66 +57,6 @@ static void receiveImageBinary(uint32_t expected_bytes) {
 
   LOG_I("CLI IMAGE", "Upload terminé, tapez 'image send'");
 }
-
-#ifndef NATIVE_BUILD
-// "ota <taille> [md5]" puis <taille> octets bruts du .bin : Update les stocke dans LittleFS,
-// le bootloader du core les flashe au reboot. Même lecture par blocs que l'upload image.
-static void receiveOta(char* args) {
-  if (sstv_transmitter.isTransmitting()) {
-    Serial.println("Émission SSTV en cours");
-    return;
-  }
-  char* md5 = nullptr;
-  uint32_t size = (uint32_t)strtoul(args, &md5, 10);
-  while (md5 && *md5 == ' ') {
-    md5++;
-  }
-
-  LittleFS.remove(SSTV_IMAGE_PATH);  // ~232 Ko libérés pour l'image OTA
-  if (size == 0 || !Update.begin(size)) {
-    Update.printError(Serial);
-    return;
-  }
-  if (md5 && *md5 && !Update.setMD5(md5)) {
-    Serial.println("MD5 invalide (32 hex)");
-    Update.end(true);
-    return;
-  }
-  Serial.println("OK");
-
-  static uint8_t buf[256];
-  uint32_t received = 0;
-  unsigned long last_byte_time = millis();
-  while (received < size) {
-    heartbeat(HB_CLI);
-    size_t n = Serial.readBytes(buf, min<size_t>(Serial.available(), min<size_t>(sizeof(buf), size - received)));
-    if (n == 0) {
-      if (millis() - last_byte_time > IMAGE_UPLOAD_INACTIVITY_TIMEOUT_MS) {
-        Serial.println("Timeout OTA, annulé");
-        Update.end(true);
-        return;
-      }
-      vTaskDelay(pdMS_TO_TICKS(2));
-      continue;
-    }
-    if (Update.write(buf, n) != n) {
-      Update.printError(Serial);
-      Update.end(true);
-      return;
-    }
-    received += n;
-    last_byte_time = millis();
-  }
-
-  if (!Update.end()) {  // vérifie la taille et le MD5
-    Update.printError(Serial);
-    return;
-  }
-  Serial.println("OTA OK, redémarrage");
-  Serial.flush();
-  requestReboot(false, REBOOT_DELAY_LOCAL_MS);
-}
-#endif
 
 void taskCli(void* params) {
   (void)params;
@@ -170,7 +109,12 @@ void taskCli(void* params) {
             }
 #ifndef NATIVE_BUILD
           } else if (strncmp(cmd, "ota ", 4) == 0) {
-            receiveOta(cmd + 4);
+            // Image installée dans l'autre slot, lancée à l'essai au reboot (retour auto sur l'ancien si elle ne tient pas).
+            if (sstv_transmitter.isTransmitting()) {
+              Serial.println("Émission SSTV en cours");
+            } else if (AbSlot::otaCommand(cmd + 4, Serial, [] { heartbeat(HB_CLI); })) {
+              requestReboot(false, REBOOT_DELAY_LOCAL_MS);
+            }
 #else
           } else if (simHandleCommand(cmd, Serial)) {
 #endif

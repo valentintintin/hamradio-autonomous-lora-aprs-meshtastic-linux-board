@@ -89,6 +89,34 @@ static void test_tone_period_and_amplitude() {
   TEST_ASSERT_INT32_WITHIN(devSteps / 50, -v[200], v[208]);
 }
 
+static int risingCrossings(const std::vector<int32_t>& v, size_t from, size_t to) {
+  int n = 0;
+  for (size_t i = from + 1; i < to; i++) n += v[i - 1] < 0 && v[i] >= 0;
+  return n;
+}
+
+static void test_tone_frequency_exact_in_32_bit_math() {
+  const uint16_t tones[] = {1200, 2200, 2300, 3000};  // 3000 Hz = plus haut ton accepté (limite des 32 bits)
+  for (uint16_t f : tones) {
+    q.clear();
+    synth.begin(FM_DEV_HZ);
+    q.push({ms(1100), f});
+    auto v = run(1100 * SAMPLES_PER_MS);
+    // 1 s pleine (après la rampe et les 100 premières ms) = f périodes, à une période près
+    TEST_ASSERT_INT_WITHIN_MESSAGE(1, f, risingCrossings(v, 100 * SAMPLES_PER_MS, 1100 * SAMPLES_PER_MS), "cycles par seconde");
+  }
+}
+
+static void test_audio_hz_above_limit_is_clamped() {
+  q.push({ms(50), 65000});  // sans plafond le produit débit x durée déborderait 32 bits
+  auto a = run(50 * SAMPLES_PER_MS);
+  FmEventQueue q2;
+  FmSynth s2(q2);
+  s2.begin(FM_DEV_HZ);
+  q2.push({ms(50), FM_MAX_AUDIO_HZ});
+  for (int32_t x : a) TEST_ASSERT_EQUAL_INT32(s2.step(), x);
+}
+
 static void test_ramp_up_five_ms_without_click() {
   q.push({ms(50), 1000});
   auto v = run(10 * SAMPLES_PER_MS);
@@ -188,6 +216,8 @@ int main() {
   RUN_TEST(test_queue_holds_a_quarter_second_of_afsk);
   RUN_TEST(test_silence_gives_zero_deviation);
   RUN_TEST(test_tone_period_and_amplitude);
+  RUN_TEST(test_tone_frequency_exact_in_32_bit_math);
+  RUN_TEST(test_audio_hz_above_limit_is_clamped);
   RUN_TEST(test_ramp_up_five_ms_without_click);
   RUN_TEST(test_ramp_down_then_idle);
   RUN_TEST(test_phase_integrates_inside_sample);

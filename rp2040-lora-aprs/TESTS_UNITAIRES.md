@@ -335,6 +335,8 @@ Moteur FM, partie sans matériel : file d'événements (`FmQueue`) et synthétis
 | `test_queue_holds_a_quarter_second_of_afsk` | la file de production absorbe la préemption du producteur | capacité >= 300 événements (1 par bit à 1200 bauds) |
 | `test_silence_gives_zero_deviation` | fréquence 0 = porteuse seule | déviation nulle sur 100 ms |
 | `test_tone_period_and_amplitude` | un ton à 1000 Hz donne un sinus de période 16 échantillons et de crête 2500 Hz | période 16 (±2 pas), crête = déviation attendue (2621 pas, ±2 %), demi-période opposée |
+| `test_tone_frequency_exact_in_32_bit_math` | débit de phase calculé en 32 bits (pas de multiplication 64 bits dans la boucle en RAM) | 1200, 2200, 2300 et 3000 Hz : nombre de périodes sur 1 s = fréquence, à une période près |
+| `test_audio_hz_above_limit_is_clamped` | un ton au-delà de `FM_MAX_AUDIO_HZ` (3000 Hz) ne fait pas déborder le calcul | 65000 Hz donne exactement le même signal que 3000 Hz |
 | `test_ramp_up_five_ms_without_click` | enveloppe d'attaque de 5 ms (pas de clic en CW) | premier échantillon quasi nul, amplitude croissante, pleine échelle après ~80 échantillons |
 | `test_ramp_down_then_idle` | fin de note : la note continue pendant la descente, puis silence | déviation non nulle au début du silence, nulle après 90 échantillons, `idle()` vrai, 0 sous-alimentation |
 | `test_phase_integrates_inside_sample` | un changement de ton au milieu d'un échantillon intègre la phase au prorata | 600 unités à 1000 Hz + 400 à 2000 Hz = même signal qu'un ton à 1400 Hz (±2 pas) |

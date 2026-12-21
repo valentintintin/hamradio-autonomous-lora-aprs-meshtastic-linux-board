@@ -15,6 +15,10 @@ typedef FmQueue<FM_QUEUE_EVENTS> FmEventQueue;
 // Pas du synthé SX126x : 32 MHz / 2^25 = 0,9537 Hz.
 #define FM_FRF_STEP_HZ  (32000000.0 / 33554432.0)
 
+// Plafond de la fréquence audio : garde le produit n * débit de phase dans 32 bits (cf. rateOf()). Largement
+// au-dessus de la voix (tons CW/AFSK/SSTV : 2300 Hz au plus).
+#define FM_MAX_AUDIO_HZ 3000u
+
 // Synthétiseur FM sans matériel : à chaque échantillon, lit la file et rend le décalage de SetRfFrequency
 // (en pas de synthé) autour de la porteuse. Un NCO sinus à phase continue ; la phase intègre la fréquence sur
 // l'échantillon, même si un changement de ton tombe entre deux échantillons (un bit AFSK dure 13,3
@@ -32,9 +36,11 @@ public:
       _lutReady = true;
     }
     _dev = (int32_t)(((uint64_t)devHz << 25) / 32000000u);
-    _hz = _last = 0;
+    _hz = 0;
+    _rate = 0;
     _rem = 0;
     _phase = 0;
+    _frac = 0;
     _gain = 0;
     _primed = _starved = _draining = false;
     _underruns = 0;
@@ -60,7 +66,10 @@ public:
           if (e.dur == 0) {
             continue;
           }
-          _hz = e.hz;
+          _hz = e.hz > FM_MAX_AUDIO_HZ ? FM_MAX_AUDIO_HZ : e.hz;
+          if (_hz) {
+            _rate = rateOf(_hz);  // sinon la rampe de descente garde la note
+          }
           _rem = e.dur;
           _primed = true;
           _starved = false;
@@ -75,16 +84,13 @@ public:
         _rem = left;
       }
       uint32_t n = left < _rem ? left : _rem;
-      uint32_t f = _hz ? _hz : _last;  // descente de rampe : la note continue jusqu'au silence
-      // f Hz pendant n/16 µs : f * n * 2^32 / 16e6 = f * n * 268,435456 (= 17592186/65536) cycles de phase
-      inc += (uint32_t)(((uint64_t)(f * n) * 17592186u) >> 16);
-      if (_hz) {
-        _last = _hz;
-      }
+      inc += n * _rate;  // 32 bits : n <= 1000 et _rate <= 3,2e6 (FM_MAX_AUDIO_HZ)
       _rem -= n;
       left -= n;
     }
-    _phase += inc;
+    inc += _frac;  // fraction de phase (2 bits) gardée d'un échantillon à l'autre : aucune dérive
+    _phase += inc >> 2;
+    _frac = inc & 3;
 
     const int32_t target = _hz ? 32767 : 0;
     const int32_t ramp = (int32_t)(32767u * FM_SAMPLE_UNITS / (FM_RAMP_MS * 1000u * FM_UNITS_PER_US));
@@ -101,12 +107,16 @@ public:
   }
 
 private:
+  // Débit de phase en 1/4 de cycle/2^32 par unité de 1/16 µs : f * 2^32 / 16e6 * 4 = f * 1073,741824, calculé
+  // en 32 bits (pas de multiplication 64 bits, que l'on voulait hors de la boucle serrée en RAM).
+  static inline __attribute__((always_inline)) uint32_t rateOf(uint32_t f) { return f * 1073u + ((f * 48617u) >> 16); }
+
   FmEventQueue& _q;
   int16_t _lut[256];
   bool _lutReady = false;
   int32_t _dev = 0;
-  uint16_t _hz = 0, _last = 0;
-  uint32_t _rem = 0, _phase = 0;
+  uint16_t _hz = 0;
+  uint32_t _rem = 0, _phase = 0, _rate = 0, _frac = 0;
   int32_t _gain = 0;
   bool _primed = false, _starved = false;
   volatile bool _draining = false;

@@ -309,6 +309,25 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | `test_telemetry_dump_text_and_binary` | exports de la télémétrie | CSV avec colonnes et valeurs attendues, « dernier seul » ; binaire : en-tête (magic télémétrie, taille 22, count 2) + 2 records |
 | `test_telemetry_full_ring_wraps` | rebouclage de l'historique pleine taille (~5400 slots) | capacité + 3 ajouts : le plus ancien est le 4e écrit, le dernier est correct ; identique après reboot |
 
+## test_fm_gen
+Générateurs d'événements CW (Morse) et SSTV du moteur FM (`fmMorse`, `fmSstvHeader`, `fmSstvLine`), sans matériel. Les tables de modes sont recopiées de RadioLib.
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_line_duration_per_mode` | durée exacte d'une ligne par mode (RadioLib allonge Robot36 de 12,7 %) | Robot36 150,000 ms (lignes paire et impaire), Robot72 299,840 ms, Martin1 446,830 ms, Scottie1 428,220 ms, à l'unité de 1/16 µs près (exact) |
+| `test_scottie_first_line_has_start_sync` | synchro de départ des modes Scottie sur la ligne 0 seulement | Scottie1 ligne 0 = 428,22 + 9 ms, premier événement 1200 Hz / 9 ms ; Martin1 ligne 0 sans synchro (446,83 ms) |
+| `test_event_counts` | nombre d'événements par ligne, pour dimensionner la file | Robot36 644 (4 tons fixes + 2 x 320 pixels), Martin1 965 |
+| `test_robot36_pixel_durations` | pixel Y et pixel chroma de Robot36 | Y 275 µs (4400 unités), chroma 137,5 µs (2200 unités) |
+| `test_pixel_frequency_range` | échelle de luminance | noir 1500 Hz, blanc 2300 Hz, gris 128 -> 1500 + 128 x 800 / 255 |
+| `test_martin_channel_order_is_green_blue_red` | ordre des canaux Martin | vert, puis bleu, puis rouge (R=255, G=0, B=128 : 1500, 1500+128x800/255, 2300 Hz) |
+| `test_robot36_even_odd_lines` | séparateur et chroma alternés de Robot36 | ligne paire : séparateur 1500 Hz et Cr ; ligne impaire : séparateur 2300 Hz et Cb (rouge pur : Cr 239, Cb 90) |
+| `test_robot_luma_and_chroma_of_gray` | conversion RGB vers YCbCr en entiers | gris 128 : Y = 126 et Cb = Cr = 128 (à 5 Hz près) en Robot72 |
+| `test_header_leader_break_and_vis` | en-tête SSTV | 910 ms : leader 1900 Hz 300 ms, break 1200 Hz 10 ms, leader, start 1200 Hz 30 ms, VIS 8 (1300 x3, 1100, 1300 x3) poids faible d'abord, parité 1100 Hz, stop 1200 Hz |
+| `test_header_parity_zero_when_even` | bit de parité du VIS | Scottie1 (4 uns) parité 1300 Hz ; Martin1 (3 uns) parité 1100 Hz |
+| `test_morse_paris_is_50_dits` | timing Morse de référence | PARIS à 20 wpm = 50 points de 60 ms (dont 22 modulés), P = point / trait de 3 points / intervalle de 1 point |
+| `test_morse_timing_scales_with_wpm` | point = 1200/wpm ms, note réglable | « E » à 12 wpm = 8 x 100 ms ; à 40 wpm 8 x 30 ms, note 1000 Hz |
+| `test_morse_letter_and_word_gaps` | espaces entre lettres et entre mots | 3 points entre deux lettres, 7 entre deux mots ; minuscules acceptées ; silences fusionnés en un événement |
+| `test_morse_ignores_unknown_and_zero_wpm` | entrées invalides | caractères inconnus ignorés ; 0 wpm : aucun événement |
+
 ## test_fm_synth
 Moteur FM, partie sans matériel : file d'événements (`FmQueue`) et synthétiseur NCO (`FmSynth`, 16 kHz, unité 1/16 µs).
 | Test | But | Résultat attendu |

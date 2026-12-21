@@ -258,15 +258,16 @@ H4 broches 8 et 9 : une seule des deux 0 Ω doit être montée par broche, sinon
 | UART0 (`Serial1` du firmware) | GP0 TX / GP1 RX | U0TX/U0RX → H2 broches 2/4 uniquement (pas d'adaptation de niveau). |
 | UART1 | GP8 TX / GP9 RX | SN74LVC1T45 → UTX/URX 5 V → K12 RJ45 (AnyTone). |
 
-## 8. Écarts entre le schéma et le firmware actuel
+## 8. Alignement du firmware sur la carte
 
 PCB conçu et validé avec le code de test de la carte
 ([testRemoteController](https://github.com/f4ise/Remote_F1ZIC/blob/main/Software/testRemoteController/src/main.cpp)).
-Décisions prises, à reporter dans le firmware :
+Écarts corrigés dans le firmware :
 
-| Point | Firmware actuel              | Décision                     |
-|---|---------------------------- |---------------------------- |
-| Adresse INA3221 | `Ina3221Hal` par défaut 0x40 | 0x42                         |
-| Bus du TCA9555 (relais) | `Wire` (GP4/5)               | 0x20 sur `Wire1` (GP26/27)   |
-| Carte MPPT (0x12) | `Wire`                       | `Wire`, branchée hors schéma |
-| INT_PIO (GP2), INT_RTC (GP3) | Non utilisés                 | Non utilisés                 |
+| Point | Avant | Maintenant |
+|---|---|---|
+| Adresse INA3221 | 0x40 | 0x42 (`Ina3221Hal`) |
+| Bus du TCA9555 (relais) | `Wire` (GP4/5) | `Wire1` (GP26/27), `i2c_bus1`, surveillé par le watchdog comme `Wire` |
+| GP26 | Entrée d'alerte MPPT avec interruption | SDA de `Wire1` ; alerte MPPT lue par I2C seulement |
+| Carte MPPT (0x12) | `Wire` | inchangé (`Wire`, branchée hors schéma) |
+| INT_PIO (GP2), INT_RTC (GP3) | non utilisés | non utilisés |

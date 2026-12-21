@@ -72,7 +72,6 @@ void SettingsRegistry::init(Settings& s) {
   add("energy.mppt_pwr_on_mv",  ST_UINT16, &s.energy.mppt_pwr_on_mv,  12000.0f, 13000.0f);
   add("energy.relay_manual_timeout_ms", ST_UINT32, &s.energy.relay_manual_timeout_ms, 0.0f, 604800000.0f);
 
-  add("system.watchdog",       ST_BOOL,   &s.system.watchdog_enabled);
   add("system.telemetry_log_interval",   ST_UINT32, &s.system.telemetry_log_interval_ms, 10000.0f, 86400000.0f);
   add("system.telemetry_log.enabled", ST_BOOL, &s.system.telemetry_log_enabled);
   add("system.event_log.enabled",     ST_BOOL, &s.system.event_log_enabled);

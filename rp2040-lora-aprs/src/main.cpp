@@ -1,6 +1,5 @@
 #include <Arduino.h>
 #include <LittleFS.h>
-#include <hardware/watchdog.h>
 
 #include "target.h"
 #include "tasks/tasks.h"
@@ -102,10 +101,6 @@ void setup() {
   // bootLoadConfig() doit précéder bootInitRadios (et suivantes) : avant
   // elle, aprs_enabled/mesh_enabled valent encore zéro-init, pas la config réelle.
   BOOT_STEP(bootLoadConfig());
-  // Réglage "watchdog off" connu seulement ici : on désarme ce qui a été armé en tête de setup().
-  if (!settings.system.watchdog_enabled) {
-    watchdog_disable();
-  }
   BOOT_STEP(bootInitRadios());
   BOOT_STEP(bootSeedRng());
   BOOT_STEP(bootInitIdentity());

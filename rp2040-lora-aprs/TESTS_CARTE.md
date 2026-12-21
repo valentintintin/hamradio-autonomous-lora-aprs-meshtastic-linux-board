@@ -40,7 +40,7 @@ qui émet à vide peut griller.
 ### 1. Flash, premier démarrage, chargement de la config
 - [ ] Flash effacé (`pio run -t erase` puis flash de `full_image.py`, pas `pio run -t upload` : le slot n'a pas de boot2) et EEPROM vierge : « Aucune config trouvée, défauts chargés », « Génération nouvelle identité », boot complet sans reboot
 - [ ] Flash effacé mais EEPROM avec une config : « Chargée depuis EEPROM (copie vers LittleFS) », `get aprs.callsign` = valeur d'avant
-- [ ] Boot normal : « Chargée depuis LittleFS », « CONFIG 82 paramètres, log=info, mode=full »
+- [ ] Boot normal : « Chargée depuis LittleFS », « CONFIG 81 paramètres, log=info, mode=full »
 - [ ] Log de boot complet : « EEPROM M24M01 OK », « Horloge RP2040 synchronisée… », « Init radio 868 OK », « Init radio 433 OK », « Repeater ID », « INA3221 OK », « MPPT charger OK » (ou repli), « BME280 OK », « Historique EEPROM: N slots », « Log événements EEPROM: N slots », « Création des tasks (mode=full) », « Watchdog matériel armé (8000 ms) », « Prêt. Tapez 'help'. »
 - [ ] Durée du boot chronométrée (attendu < 10 s : 2 s d'attente USB + 3 s de détection VE.Direct) ; aucune étape seule > 8 s
 - [ ] Démarrage sur l'alimentation seule, USB débranché : la carte tourne (balise reçue 90 s après), aucun blocage sur le port série
@@ -225,7 +225,6 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Fichier invalide (pas une image de slot) ou taille > 768 Ko → « ERREUR », aucun effacement, CLI toujours vivante
 - [ ] Câble arraché à mi-transfert → « ERREUR » après 10 s, ancien firmware intact, `ota` à nouveau possible
 - [ ] Coupure d'alim pendant l'écriture du slot, pendant un essai et pendant la confirmation → au rallumage ancien ou nouveau firmware, jamais une carte morte
-- [ ] `set system.watchdog false` pendant un essai : pas de retour automatique d'un firmware figé (attendu, le watchdog du bootloader est désarmé par le firmware) → garder `system.watchdog true` avant tout `ota`
 - [ ] `ota` pendant une émission SSTV → « Émission SSTV en cours »
 - [ ] Durée du boot avec vérification CRC du slot à l'essai mesurée (attendu < 1 s de plus)
 - [ ] Opération longue (OTA ~630 Ko, ~1 min) sans reboot watchdog ni « Tâche CLI bloquée »
@@ -266,7 +265,6 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 ### 15. Watchdog
 - [ ] Log « Watchdog matériel armé (8000 ms) » ; `eventlog` sans WDT_REBOOT après un boot normal
 - [ ] 6 `reboot` en moins de 5 min → jamais « Reboot cause par watchdog » (reset logiciel non compté)
-- [ ] `set system.watchdog false`, `save`, `reboot` → « Watchdog désactivé (settings.system.watchdog) » ; remettre `true`
 - [ ] Opérations longues légitimes sans reboot : `history` texte complet (~30 s), `eventlog` complet, SSTV scottiedx, OTA complet, `weather.wh65b.timeout 120000` + `resend_delay_ms 60000`
 - [ ] Tâche figée : aucune commande ne le permet → build de test avec une commande temporaire (`for(;;)` dans le CLI) : « Tâche CLI bloquée » après 20 s, reboot ≤ 8 s, « Reboot cause par watchdog (#1) », WDT_REBOOT
 - [ ] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche ; 5 min saines → « Uptime sain : watchdog réarmé »
@@ -323,7 +321,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] MeshCore : `mesh get freq`/`bw`/`sf`/`tx`, nom, position, mot de passe admin et invité changés
 - [ ] Relais : `min_mv`/`restore_mv`/`debounce_ms`/`boot_on` adaptés à chaque charge, `energy.relay_manual_timeout_ms`, seuils `energy.mppt_pwr_off_mv`/`on_mv`
 - [ ] Météo : `weather.wh65b.enabled`, décision sur `weather.resend.enabled` ; SSTV : fréquence et puissance légales
-- [ ] `system.watchdog true`, `system.log_level info` (ou `warn`), `system.telemetry_log_interval 300000`, journaux activés, `aprs.enabled true`, `mesh.enabled true`
+- [ ] `system.log_level info` (ou `warn`), `system.telemetry_log_interval 300000`, journaux activés, `aprs.enabled true`, `mesh.enabled true`
 - [ ] `clockdate` réglé en UTC depuis un PC NTP juste avant le départ
 - [ ] `history clear` + `eventlog clear` pour partir propre
 - [ ] `save`, coupure totale, rallumage : `list` identique à la config attendue

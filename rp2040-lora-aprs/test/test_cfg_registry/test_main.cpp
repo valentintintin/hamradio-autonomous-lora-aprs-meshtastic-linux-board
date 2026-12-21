@@ -114,7 +114,6 @@ static void test_defaults_sane() {
   }
   TEST_ASSERT_TRUE(s.system.aprs_enabled);
   TEST_ASSERT_TRUE(s.system.mesh_enabled);
-  TEST_ASSERT_TRUE(s.system.watchdog_enabled);
   // Relais : hystérésis min < restore, sinon battement permanent.
   for (auto& r : s.relay) {
     TEST_ASSERT_LESS_THAN_UINT16(r.restore_voltage_mv, r.min_voltage_mv);

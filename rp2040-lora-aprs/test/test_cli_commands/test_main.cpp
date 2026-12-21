@@ -145,7 +145,7 @@ static void test_char_buffer_overload_and_truncation() {
 
 static void test_get() {
   TEST_ASSERT_EQUAL_STRING("radio.aprs.sf = 12\n", run("get radio.aprs.sf").c_str());
-  TEST_ASSERT_EQUAL_STRING("system.watchdog = true\n", run("get system.watchdog").c_str());
+  TEST_ASSERT_EQUAL_STRING("aprs.enabled = true\n", run("get aprs.enabled").c_str());
   TEST_ASSERT_EQUAL_STRING("system.log_level = info\n", run("get system.log_level").c_str());
   TEST_ASSERT_EQUAL_STRING("radio.aprs.freq = 433.7750\n", run("get radio.aprs.freq").c_str());
   TEST_ASSERT_EQUAL_STRING("Inconnue: nope\n", run("get nope").c_str());

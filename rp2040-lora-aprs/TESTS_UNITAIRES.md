@@ -188,7 +188,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_mesh_channel_keys_exist_for_every_slot` | clés `mesh.channel.i.name` et `.region` pour tous les emplacements | pointeurs corrects pour chaque slot, aucune clé au-delà de `MAX_GROUP_CHANNELS` |
 | `test_init_repoints_and_resets_count` | `init()` rappelé (commande `defaults`) sur une autre struct | même nombre d'entrées, `set` agit sur la nouvelle struct et pas sur l'ancienne |
 | `test_unknown_key` | clés inconnues | `find` nul (y compris vide ou casse différente), `get` et `set` faux |
-| `test_defaults_sane` | valeurs par défaut cohérentes | magic, version, indicatif, canal Public, radios et watchdog activés, seuil min < restauration pour chaque relais et pour le MPPT |
+| `test_defaults_sane` | valeurs par défaut cohérentes | magic, version, indicatif, canal Public, radios activées, seuil min < restauration pour chaque relais et pour le MPPT |
 | `test_radio_enable_flags` | clés `aprs.enabled` / `mesh.enabled` | `set` bascule les booléens, valeur invalide refusée, `system.mode` n'existe plus |
 | `test_get_set_roundtrip_every_key` | ce que `get` affiche doit être accepté par `set` | pour chaque clé, `set(get)` réussit et la valeur est inchangée |
 | `test_bounds_every_ranged_key` | bornes de toutes les clés à plage | min et max acceptés, juste en dessous et au-dessus refusés, valeur conservée |
@@ -221,7 +221,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_prefix_commands_do_not_match_longer_words` | un mot qui commence comme une commande n'est pas cette commande | `historyfoo` et `eventlogxyz` non traités |
 | `test_input_longer_than_buffer_is_truncated_safely` | entrée de 500 caractères : pas de débordement du tampon | commande traitée, commentaire APRS tronqué à 31 caractères, destination inchangée |
 | `test_char_buffer_overload_and_truncation` | surcharge à tampon `char*` : réponse tronquée sans débordement | réponse exacte si assez de place ; sinon tronquée et terminée par NUL (11 car. pour 12, `aprs.ca` pour 8), octet suivant intact |
-| `test_get` | lecture de réglages de types différents et clé inconnue | `radio.aprs.sf = 12`, `system.watchdog = true`, `system.log_level = info`, `radio.aprs.freq = 433.7750` ; `Inconnue: nope` mais commande reconnue |
+| `test_get` | lecture de réglages de types différents et clé inconnue | `radio.aprs.sf = 12`, `aprs.enabled = true`, `system.log_level = info`, `radio.aprs.freq = 433.7750` ; `Inconnue: nope` mais commande reconnue |
 | `test_set_valid_replies_and_changes` | `set` valide modifie la valeur et répond | `radio.aprs.sf=9 (non sauvé)`, sf à 9 ; `aprs.digipeat off` passe le booléen à faux |
 | `test_set_spacing_and_values_with_spaces` | espaces multiples et valeurs contenant des espaces | espaces internes conservés (`Col du Test  v2`), indicatif modifié |
 | `test_set_missing_value_usage` | `set` sans valeur | `Usage: set <key> <value>`, commande reconnue, valeur inchangée (12) |

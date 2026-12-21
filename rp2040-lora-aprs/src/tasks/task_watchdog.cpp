@@ -141,24 +141,20 @@ void taskWatchdog(void* params) {
   (void)params;
 
   // Armement et comptabilité des reboots déjà faits en tête de setup() (watchdogEarlyInit).
-  bool wdt_armed = settings.system.watchdog_enabled && !g_wdt_disarmed_by_reboots;
-  bool disarmed_by_reboots = settings.system.watchdog_enabled && g_wdt_disarmed_by_reboots;
+  bool wdt_armed = !g_wdt_disarmed_by_reboots;
+  bool disarmed_by_reboots = g_wdt_disarmed_by_reboots;
 
-  if (!settings.system.watchdog_enabled) {
-    LOG_I(TAG, "Watchdog désactivé (settings.system.watchdog)");
+  if (g_wdt_reboot_count > 0) {
+    LOG_E(TAG, "Reboot cause par watchdog (#%lu)", (unsigned long)g_wdt_reboot_count);
+    event_log_history.log(EVENT_WATCHDOG_REBOOT, (int32_t)g_wdt_reboot_count);
+  }
+  if (disarmed_by_reboots) {
+    LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : watchdog désarmé pour ce cycle, "
+               "l'appareil reste up en mode dégradé plutôt que de boucler indéfiniment",
+               (unsigned long)g_wdt_reboot_count);
+    event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)g_wdt_reboot_count);
   } else {
-    if (g_wdt_reboot_count > 0) {
-      LOG_E(TAG, "Reboot cause par watchdog (#%lu)", (unsigned long)g_wdt_reboot_count);
-      event_log_history.log(EVENT_WATCHDOG_REBOOT, (int32_t)g_wdt_reboot_count);
-    }
-    if (disarmed_by_reboots) {
-      LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : watchdog désarmé pour ce cycle, "
-                 "l'appareil reste up en mode dégradé plutôt que de boucler indéfiniment",
-                 (unsigned long)g_wdt_reboot_count);
-      event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)g_wdt_reboot_count);
-    } else {
-      LOG_I(TAG, "Watchdog matériel armé (%d ms)", WATCHDOG_TIMEOUT_MS);
-    }
+    LOG_I(TAG, "Watchdog matériel armé (%d ms)", WATCHDOG_TIMEOUT_MS);
   }
 
   Timer healthy_uptime_timer(WATCHDOG_HEALTHY_UPTIME_MS);

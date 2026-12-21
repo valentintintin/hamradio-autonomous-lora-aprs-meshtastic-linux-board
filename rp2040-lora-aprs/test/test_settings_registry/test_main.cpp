@@ -36,17 +36,17 @@ static void test_bool_parsing() {
   reg.init(s);
 
   char buf[16];
-  TEST_ASSERT_TRUE(reg.set("system.watchdog", "TRUE"));
-  TEST_ASSERT_TRUE(reg.get("system.watchdog", buf, sizeof(buf)));
+  TEST_ASSERT_TRUE(reg.set("aprs.enabled", "TRUE"));
+  TEST_ASSERT_TRUE(reg.get("aprs.enabled", buf, sizeof(buf)));
   TEST_ASSERT_EQUAL_STRING("true", buf);
 
-  TEST_ASSERT_TRUE(reg.set("system.watchdog", "off"));
-  TEST_ASSERT_TRUE(reg.get("system.watchdog", buf, sizeof(buf)));
+  TEST_ASSERT_TRUE(reg.set("aprs.enabled", "off"));
+  TEST_ASSERT_TRUE(reg.get("aprs.enabled", buf, sizeof(buf)));
   TEST_ASSERT_EQUAL_STRING("false", buf);
 
-  TEST_ASSERT_TRUE(reg.set("system.watchdog", "TRUE"));
-  TEST_ASSERT_FALSE(reg.set("system.watchdog", "yes"));
-  TEST_ASSERT_TRUE(reg.get("system.watchdog", buf, sizeof(buf)));
+  TEST_ASSERT_TRUE(reg.set("aprs.enabled", "TRUE"));
+  TEST_ASSERT_FALSE(reg.set("aprs.enabled", "yes"));
+  TEST_ASSERT_TRUE(reg.get("aprs.enabled", buf, sizeof(buf)));
   TEST_ASSERT_EQUAL_STRING("true", buf);
 }
 

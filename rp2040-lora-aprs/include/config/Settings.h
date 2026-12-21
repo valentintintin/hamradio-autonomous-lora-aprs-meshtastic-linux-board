@@ -72,7 +72,6 @@ struct EnergySettings {
 };
 
 struct SystemSettings {
-  bool watchdog_enabled;
   uint32_t telemetry_log_interval_ms;
   bool telemetry_log_enabled;
   bool event_log_enabled;
@@ -167,7 +166,6 @@ inline Settings getDefaultSettings(Settings &s) {
   s.energy.mppt_pwr_on_mv = 12500;
   s.energy.relay_manual_timeout_ms = 86400000;
 
-  s.system.watchdog_enabled = true;
   s.system.telemetry_log_interval_ms = 300000;
   s.system.telemetry_log_enabled = true;
   s.system.event_log_enabled = true;

@@ -11,7 +11,7 @@ Toute modification se juge à cette aune : robustesse d'abord, et le moins de co
 | `rp2040-lora-aprs/` | Firmware (PlatformIO, C++). L'essentiel du travail. |
 | `web/` | Pages PHP d'affichage de la télémétrie. Géré par l'utilisateur : ne pas auditer ni modifier sans demande. |
 | `bootloader/` | Bootloader double slot (RP2040) avec essai et retour automatique : OTA série, README détaillé. Figé : jamais mis à jour à distance. |
-| `scripts/` | Outils PC : dump EEPROM en CSV, envoi d'image SSTV, port série, caméras, `lora_tester/` (firmware du RP2040-LoRa Waveshare : écoute/émission LoRa 433, image des 4 relais). |
+| `scripts/` | Outils PC : dump EEPROM en CSV, port série, caméras, `lora_tester/` (firmware du RP2040-LoRa Waveshare : écoute/émission LoRa 433, image des 4 relais). |
 | `docs/` | Schémas (`SCH_*.pdf`), spec APRS (`APRS101.PDF`), format de télémétrie, manuel MPPT. |
 
 Bibliothèque sœur : `/home/valentin/Documents/Projets/SimpleLibAprs` (décodage/encodage APRS, ses propres tests :
@@ -20,7 +20,7 @@ Bibliothèque sœur : `/home/valentin/Documents/Projets/SimpleLibAprs` (décodag
 ## Matériel
 
 RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
-- Radio 433 MHz : SX1262 (E22-400M33S, ~2 W). APRS LoRa, réception FSK de la station météo WH65B, SSTV, CW.
+- Radio 433 MHz : SX1262 (E22-400M33S, ~2 W). APRS LoRa, réception FSK de la station météo WH65B, CW.
 - Radio 868 MHz : SX1262 (E22-900M30S, ~1 W). Répéteur MeshCore.
 - Bus I2C `Wire` (`i2c_bus`, broches 4/5, 3,3 V) : EEPROM M24M01 (128 Ko), RTC RX8025T, INA3221 (0x42, shunts 33 mΩ),
   carte MPPT MakerPower, BME280.
@@ -36,7 +36,7 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `src/main.cpp` | `setup()` : étapes `boot*` (watchdog nourri entre chaque, `BOOT_STEP`) |
 | `src/core/` | Boot, reboot propre, auto-réparation (`SelfHeal`, `RadioHealth`) |
 | `src/tasks/` | Une tâche FreeRTOS par fichier (`task_*.cpp`) |
-| `src/aprs/`, `include/aprs/` | Moteur APRS, dispatcher radio 433 (verrou, pause), dédoublonnage, SSTV |
+| `src/aprs/`, `include/aprs/` | Moteur APRS, dispatcher radio 433 (verrou, pause), dédoublonnage |
 | `src/mesh/`, `include/mesh/` | Intégration MeshCore (`MeshcoreRepeater`) |
 | `src/cli/` | `CommandHandler` : CLI série, aussi appelée par APRS et MeshCore |
 | `src/config/`, `include/config/` | `Settings` (struct), `SettingsRegistry` (clés `set`/`get`, bornes) |
@@ -47,8 +47,8 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `test/` | Tests unitaires Unity (un dossier `test_<zone>_<sujet>` par binaire) |
 
 ### Tâches et règles de concurrence
-Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sstv`, `sensors`, `energy`, `cli`, `wdt`.
-- **Radio 433** : partagée par APRS, météo (FSK), SSTV et la CLI. Tout accès passe par `AprsDispatcher`
+Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`.
+- **Radio 433** : partagée par APRS, météo (FSK) et la CLI. Tout accès passe par `AprsDispatcher`
   (`_radio_mutex` récursif ; `pause()`/`resume()` pour un usage long ; `loop()` en try-lock).
 - **Radio 868 / MeshCore** : la boucle MeshCore n'est **pas** thread-safe. Toute action dessus s'exécute dans la tâche
   mesh (`meshRunCommand()`, `requestChannelReload()`), jamais depuis une autre tâche.
@@ -61,7 +61,7 @@ Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sstv`, `sensors`, `energy`, `cli
   Utilisés pour le compteur de reboots, l'état des relais et le compteur d'auto-réparation. pico-sdk réserve 4 à 7.
 
 ### Radios activables
-`aprs.enabled` (radio 433 : tâches aprs, beacon, weather, sstv) et `mesh.enabled` (radio 868 : tâche mesh), défaut
+`aprs.enabled` (radio 433 : tâches aprs, beacon, weather) et `mesh.enabled` (radio 868 : tâche mesh), défaut
 `true`, effet au reboot. Énergie, relais (coupure sous-tension), capteurs, historiques et watchdog tournent toujours.
 Les commandes qui ont besoin d'une radio désactivée répondent qu'elle est désactivée. (Anciennement `system.mode`.)
 

@@ -208,11 +208,10 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_enum_log_level` | énuméré `system.log_level` | chaque nom accepté, stocké et relu ; noms inconnus, majuscules, vides ou partiels refusés, valeur conservée |
 | `test_enum_error_lists_choices` | erreur d'énuméré | le message cite la valeur fautive et la liste `none/error/warn/info/debug/trace` |
 | `test_enum_unknown_stored_value_prints_question_mark` | valeur stockée hors table | `get` affiche `?` |
-| `test_enum_sstv_every_name_roundtrips` | énuméré `sstv.mode` | table complète (`SSTV_MODE_COUNT`), chaque nom accepté, stocké et relu |
 | `test_list_all` | `listAll` | une ligne par entrée, chaque clé présente, plage `[5..12]` et valeur `F4HVV-15` affichées |
 
 ## test_cli_commands
-`CommandHandler` appelé directement (sortie capturée) : dispatch, `get`/`set`/`list`/`save`/`defaults`, infos, `clockdate`, `history`/`eventlog`, `relay`, `image`, commandes APRS et `dfu`, en local (USB) et à distance (radio).
+`CommandHandler` appelé directement (sortie capturée) : dispatch, `get`/`set`/`list`/`save`/`defaults`, infos, `clockdate`, `history`/`eventlog`, `relay`, commandes APRS et `dfu`, en local (USB) et à distance (radio).
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -254,7 +253,6 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_relay_bounds_1_and_4` | relais extrêmes 1 et 4 | seuls les relais visés s'éteignent, les autres restent allumés |
 | `test_relay_expander_failure_reports_error_and_logs_nothing` | expandeur TCA9555 absent pendant une commande | réponse contenant « échec », pas de `(manuel)`, état inchangé, aucun événement journalisé |
 | `test_relay_auto_with_expander_failure` | `relay N auto` avec expandeur en panne | pas de confirmation `=auto`, aucun événement journalisé |
-| `test_image_requires_aprs_enabled` | `image` avec radio 433 désactivée | `Radio 433 désactivée (aprs.enabled=false)` pour `image` et `image cancel` ; réactivée : usage / `Upload annulé` ; `imagex` non traité |
 | `test_aprs_commands_refused_when_disabled` | `beacon`, `wx`, `send aprs` avec 433 désactivée | réponse `Radio 433 désactivée` pour chacune |
 | `test_dfu_refused_from_radio` | `dfu` reçue par radio ne doit jamais mettre la carte en bootloader | `dfu refusée hors USB`, commande traitée, pas de reboot |
 | `test_aprs_send_commands_reply` | réponses de `send aprs`, `beacon`, `wx` | l'une des deux réponses prévues (succès ou échec d'envoi) ; `send` et `send aprs` sans contenu non traités |
@@ -292,12 +290,6 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | `test_disabled_does_not_write` | écriture désactivée | `add` refusé, compteur inchangé ; réactivée : écriture normale |
 | `test_disabled_still_readable` | la lecture reste possible écriture désactivée | le record déjà écrit est relu |
 | `test_write_failure_does_not_advance` | écriture EEPROM en échec (bus mort) | `add` faux, compteur inchangé ; bus revenu : écriture sur le même slot, sans trou |
-| `test_header_wrong_magic_reinitialises` | en-tête avec mauvais magic | anneau réinitialisé à vide, utilisable |
-| `test_header_wrong_version_reinitialises` | changement de version du format | anciens records ignorés, 0 record |
-| `test_header_max_records_mismatch_reinitialises` | taille d'anneau modifiée (autre plan mémoire) | anciens index sans sens : anneau réinitialisé à vide |
-| `test_header_count_too_large_is_clamped` | compteur corrompu supérieur à la capacité | compteur ramené à la capacité, tous les records lisibles, aucun hors plage |
-| `test_header_write_index_out_of_range_is_wrapped` | index d'écriture corrompu hors anneau | index ramené modulo la capacité, aucune lecture hors zone, écriture suivante dans le bon slot |
-| `test_header_all_ff_blank_eeprom_is_fresh` | EEPROM réelle vierge (0xFF partout) | traitée comme neuve : 0 record |
 | `test_last_range` | calcul de la fenêtre « N derniers » | 0 = tout ; 1 -> début 3, 1 record ; 3 -> début 1 ; au-delà du disponible : tout |
 | `test_dump_binary` | export binaire de l'anneau | en-tête (magic, taille d'enregistrement, count) puis records dans l'ordre chronologique même rebouclé ; `dumpBinary(2)` : les 2 derniers ; anneau vide : en-tête seul, count 0 |
 | `test_event_log_full_size_and_fields` | journal d'événements pleine taille et champs | capacité issue de la zone réservée ; code, 5 données et horodatage RTC conservés ; persistance après reboot |
@@ -310,19 +302,9 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | `test_telemetry_full_ring_wraps` | rebouclage de l'historique pleine taille (~5400 slots) | capacité + 3 ajouts : le plus ancien est le 4e écrit, le dernier est correct ; identique après reboot |
 
 ## test_fm_gen
-Générateurs d'événements CW (Morse) et SSTV du moteur FM (`fmMorse`, `fmSstvHeader`, `fmSstvLine`), sans matériel. Les tables de modes sont recopiées de RadioLib.
+Générateur d'événements CW (Morse) du moteur FM (`fmMorse`), sans matériel.
 | Test | But | Résultat attendu |
 |---|---|---|
-| `test_line_duration_per_mode` | durée exacte d'une ligne par mode (RadioLib allonge Robot36 de 12,7 %) | Robot36 150,000 ms (lignes paire et impaire), Robot72 299,840 ms, Martin1 446,830 ms, Scottie1 428,220 ms, à l'unité de 1/16 µs près (exact) |
-| `test_scottie_first_line_has_start_sync` | synchro de départ des modes Scottie sur la ligne 0 seulement | Scottie1 ligne 0 = 428,22 + 9 ms, premier événement 1200 Hz / 9 ms ; Martin1 ligne 0 sans synchro (446,83 ms) |
-| `test_event_counts` | nombre d'événements par ligne, pour dimensionner la file | Robot36 644 (4 tons fixes + 2 x 320 pixels), Martin1 965 |
-| `test_robot36_pixel_durations` | pixel Y et pixel chroma de Robot36 | Y 275 µs (4400 unités), chroma 137,5 µs (2200 unités) |
-| `test_pixel_frequency_range` | échelle de luminance | noir 1500 Hz, blanc 2300 Hz, gris 128 -> 1500 + 128 x 800 / 255 |
-| `test_martin_channel_order_is_green_blue_red` | ordre des canaux Martin | vert, puis bleu, puis rouge (R=255, G=0, B=128 : 1500, 1500+128x800/255, 2300 Hz) |
-| `test_robot36_even_odd_lines` | séparateur et chroma alternés de Robot36 | ligne paire : séparateur 1500 Hz et Cr ; ligne impaire : séparateur 2300 Hz et Cb (rouge pur : Cr 239, Cb 90) |
-| `test_robot_luma_and_chroma_of_gray` | conversion RGB vers YCbCr en entiers | gris 128 : Y = 126 et Cb = Cr = 128 (à 5 Hz près) en Robot72 |
-| `test_header_leader_break_and_vis` | en-tête SSTV | 910 ms : leader 1900 Hz 300 ms, break 1200 Hz 10 ms, leader, start 1200 Hz 30 ms, VIS 8 (1300 x3, 1100, 1300 x3) poids faible d'abord, parité 1100 Hz, stop 1200 Hz |
-| `test_header_parity_zero_when_even` | bit de parité du VIS | Scottie1 (4 uns) parité 1300 Hz ; Martin1 (3 uns) parité 1100 Hz |
 | `test_morse_paris_is_50_dits` | timing Morse de référence | PARIS à 20 wpm = 50 points de 60 ms (dont 22 modulés), P = point / trait de 3 points / intervalle de 1 point |
 | `test_morse_timing_scales_with_wpm` | point = 1200/wpm ms, note réglable | « E » à 12 wpm = 8 x 100 ms ; à 40 wpm 8 x 30 ms, note 1000 Hz |
 | `test_morse_letter_and_word_gaps` | espaces entre lettres et entre mots | 3 points entre deux lettres, 7 entre deux mots ; minuscules acceptées ; silences fusionnés en un événement |
@@ -335,13 +317,13 @@ Moteur FM, partie sans matériel : file d'événements (`FmQueue`) et synthétis
 | `test_queue_fifo_order_and_empty` | ordre et file vide | pop refusé à vide ; 3 événements ressortent dans l'ordre avec leurs valeurs |
 | `test_queue_full_refuses_then_frees_slot` | file pleine : refus, puis place libérée | capacité entière (4 sur 4) ; 5e push refusé ; après un pop un push passe, le suivant est refusé |
 | `test_queue_wraps_around_many_times` | indices libres, rebouclage | 1000 push avec pops par 3 : toujours le bon ordre |
-| `test_queue_holds_more_than_one_sstv_line` | la file de production contient plus d'une ligne SSTV | capacité >= 2 x 965 (ligne Martin1) |
+| `test_queue_holds_a_quarter_second_of_afsk` | la file de production absorbe la préemption du producteur | capacité >= 300 événements (1 par bit à 1200 bauds) |
 | `test_silence_gives_zero_deviation` | fréquence 0 = porteuse seule | déviation nulle sur 100 ms |
 | `test_tone_period_and_amplitude` | un ton à 1000 Hz donne un sinus de période 16 échantillons et de crête 2500 Hz | période 16 (±2 pas), crête = déviation attendue (2621 pas, ±2 %), demi-période opposée |
 | `test_ramp_up_five_ms_without_click` | enveloppe d'attaque de 5 ms (pas de clic en CW) | premier échantillon quasi nul, amplitude croissante, pleine échelle après ~80 échantillons |
 | `test_ramp_down_then_idle` | fin de note : la note continue pendant la descente, puis silence | déviation non nulle au début du silence, nulle après 90 échantillons, `idle()` vrai, 0 sous-alimentation |
 | `test_phase_integrates_inside_sample` | un changement de ton au milieu d'un échantillon intègre la phase au prorata | 600 unités à 1000 Hz + 400 à 2000 Hz = même signal qu'un ton à 1400 Hz (±2 pas) |
-| `test_event_boundary_not_quantized_to_samples` | pixel Robot chroma (137,5 µs = 2,2 échantillons) non arrondi | 20 événements de 2200 unités = ton continu de 44 échantillons (±2 pas) |
+| `test_event_boundary_not_quantized_to_samples` | événement de 137,5 µs (2,2 échantillons) non arrondi | 20 événements de 2200 unités = ton continu de 44 échantillons (±2 pas) |
 | `test_underrun_keeps_last_frequency_and_counts_once` | file vide en cours d'émission : on garde la dernière fréquence, on compte, on repart | signal toujours modulé et de période 16, 1 épisode compté, pas de nouveau compte à la reprise, 2e épisode compté ensuite |
 | `test_no_underrun_before_first_event_or_while_draining` | pas de fausse alerte avant le premier événement ni en fin de flux | 0 sous-alimentation |
 | `test_zero_duration_event_is_ignored` | un événement de durée nulle ne change pas la fréquence | le ton suivant est bien émis à pleine amplitude |
@@ -365,7 +347,7 @@ Copie de secours MeshCore en EEPROM (`MeshcoreBackup`) : identité, prefs et ré
 | `test_erase_invalidates_backup` | `erase` volontaire efface aussi la copie | après `formatFileSystem()`, aucune restauration possible (0) |
 
 ## test_misc_cli
-Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un fichier de capture : découpage des lignes, commandes inconnues, upload d'image binaire.
+Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un fichier de capture : découpage des lignes, commandes inconnues.
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -375,10 +357,6 @@ Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un 
 | `test_unknown_command_logged` | commande inconnue signalée | `Commande inconnue: frobnicate now` |
 | `test_long_line_truncated_and_tail_dropped` | ligne trop longue | 159 caractères gardés, la fin (même `uptime`) ignorée ; ligne de 2000 caractères sans contaminer la commande suivante, exécutée une fois |
 | `test_mesh_command_without_mesh_task` | `mesh ...` sans tâche mesh | `Radio 868 désactivée` |
-| `test_image_refused_when_aprs_disabled` | `image` avec 433 désactivée | `Radio 433 désactivée` ; la ligne suivante reste lue comme commande (`Uptime:`) et non comme octets d'image |
-| `test_image_wrong_size_not_switched_to_binary` | taille d'image invalide | message citant 230400, `uptime` suivant exécutée, aucun upload en cours |
-| `test_image_upload_binary_with_newlines_not_parsed` | l'upload binaire contenant `\n` et `\r` n'est pas interprété comme des commandes | 230400 octets reçus, upload complet, aucune commande « inconnue », `uptime` suivante exécutée |
-| `test_image_upload_inactivity_timeout_cancels` | upload abandonné | après 10 s d'inactivité : 0 octet écrit, upload non complet, le CLI reprend les commandes |
 
 ## test_misc_mesh
 Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh.
@@ -420,20 +398,6 @@ BME280 (`Bme280Hal`) et tâche capteurs, sur le monde simulé.
 | `test_bme_query_requires_init` | `query` refusée tant que le capteur n'est pas initialisé | `query` faux, la structure n'est pas modifiée |
 | `test_bme_query_units` | conversion d'unités (Pa vers hPa) | température -12,5, humidité 63, pression 1021,7 hPa |
 | `test_sensor_task_updates_telemetry` | la tâche capteurs recopie la mesure dans la télémétrie et suit ses changements | température/pression intérieures = valeurs simulées, `last_update_ms` non nul puis croissant après changement de température, `uptime_s` cohérent |
-
-## test_misc_sstv
-Téléversement et émission SSTV (`SstvTransmitter`) : tailles attendues, découpage, annulation, refus pendant l'émission.
-| Test | But | Résultat attendu |
-|---|---|---|
-| `test_expected_bytes_per_mode_and_fallback` | taille d'image attendue par mode, repli si mode invalide | 230400 (robot36), 245760 (martin1 et mode 7) ; mode 200 : repli 230400 |
-| `test_begin_upload_size_check` | refus d'une taille incorrecte avec message utile | refus pour 1234 et pour taille+1 (message avec 230400 et 1234, `out` nul toléré) ; écriture sans upload refusée ; taille exacte acceptée |
-| `test_chunked_upload_completes_exactly` | envoi par blocs de 1000 octets, dernier bloc tronqué | `isUploadComplete` faux avant la fin, vrai à 230400 octets exactement ; écriture suivante refusée ; fichier de 230400 octets |
-| `test_cancel_resets_and_removes_file` | `cancelUpload` remet à zéro et supprime le fichier | 0 octet écrit, incomplet, fichier absent, écriture refusée ; un nouvel upload repart de 0 |
-| `test_transmit_request_flow` | demande d'émission, consommée une seule fois, image supprimée après émission | « Aucune image » sans image ; ensuite demande acceptée, consommée une fois ; après `transmit` plus d'image ni d'émission en cours ; nouvelle demande refusée |
-| `test_upload_refused_while_transmitting` | pas de nouvel upload pendant l'émission (l'image est relue) | `beginImageUpload` faux, message « en cours », image toujours présente |
-| `test_cancel_does_not_delete_image_while_transmitting` | l'annulation ne supprime pas l'image en cours d'émission | `cancelUpload` faux, image toujours présente |
-| `test_cli_cancel_says_transmission_in_progress` | `image cancel` pendant une émission SSTV | « Émission SSTV en cours » (et non « Upload annulé »), image conservée |
-| `test_send_request_refused_while_transmitting` | pas de seconde émission pendant une émission | `requestTransmit` faux |
 
 ## test_misc_weather_task
 Tâche météo (`taskWeather`) : réception FSK des trames WH65B dans le monde simulé, remplissage de la télémétrie, rejet des trames invalides et relais.

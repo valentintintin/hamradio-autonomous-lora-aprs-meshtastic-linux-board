@@ -65,8 +65,8 @@ static void test_queue_wraps_around_many_times() {
   }
 }
 
-static void test_queue_holds_more_than_one_sstv_line() {
-  TEST_ASSERT_TRUE(FmEventQueue::capacity() >= 2 * 965);  // Martin1 : 965 événements par ligne
+static void test_queue_holds_a_quarter_second_of_afsk() {
+  TEST_ASSERT_TRUE(FmEventQueue::capacity() >= 300);  // 1 événement par bit à 1200 bauds
 }
 
 static void test_silence_gives_zero_deviation() {
@@ -133,7 +133,7 @@ static void test_phase_integrates_inside_sample() {
 }
 
 static void test_event_boundary_not_quantized_to_samples() {
-  // Événements de 2,2 échantillons (137,5 µs, pixel chroma Robot) : leur durée n'est pas arrondie à 2 ou 3 échantillons
+  // Événements de 2,2 échantillons (137,5 µs) : leur durée n'est pas arrondie à 2 ou 3 échantillons
   q.push({ms(10), 2000});
   uint32_t evUnits = 2200;  // 137,5 µs
   FmEventQueue q2;
@@ -185,7 +185,7 @@ int main() {
   RUN_TEST(test_queue_fifo_order_and_empty);
   RUN_TEST(test_queue_full_refuses_then_frees_slot);
   RUN_TEST(test_queue_wraps_around_many_times);
-  RUN_TEST(test_queue_holds_more_than_one_sstv_line);
+  RUN_TEST(test_queue_holds_a_quarter_second_of_afsk);
   RUN_TEST(test_silence_gives_zero_deviation);
   RUN_TEST(test_tone_period_and_amplitude);
   RUN_TEST(test_ramp_up_five_ms_without_click);

@@ -182,7 +182,7 @@ static void test_every_registry_key_survives_save_load() {
   TEST_ASSERT_TRUE(reg.set("aprs.latitude", "45.1234"));
   TEST_ASSERT_TRUE(reg.set("aprs.longitude", "-6.5"));
   TEST_ASSERT_TRUE(reg.set("system.log_level", "trace"));
-  TEST_ASSERT_TRUE(reg.set("sstv.mode", reg.find("sstv.mode")->enumTable[3].name));
+  TEST_ASSERT_TRUE(reg.set("cw.wpm", "30"));
   TEST_ASSERT_TRUE(reg.set("relay.4.boot_on", "false"));
   TEST_ASSERT_TRUE(reg.set("mesh.channel.2.name", "Secours"));
   TEST_ASSERT_TRUE(reg.set("energy.relay_manual_timeout_ms", "0"));

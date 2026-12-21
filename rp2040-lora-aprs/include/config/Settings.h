@@ -47,11 +47,10 @@ struct WeatherSettings {
   uint32_t resend_delay_ms;
 };
 
-struct CwSstvSettings {
-  uint8_t sstv_mode;
+struct CwSettings {
   float freq_mhz;
-  uint8_t cw_wpm;
-  uint8_t cw_repeats;
+  uint8_t wpm;
+  uint8_t repeats;
   int8_t power_dbm;
 };
 
@@ -79,7 +78,7 @@ struct SystemSettings {
   uint8_t log_level;
   // Prise d'effet au reboot (tâches créées une seule fois dans setup()). Énergie, relais, capteurs,
   // historiques et watchdog tournent toujours : seules les radios et leurs tâches sont concernées.
-  bool aprs_enabled;  // radio 433 : APRS, balises, météo WH65B, SSTV
+  bool aprs_enabled;  // radio 433 : APRS, balises, météo WH65B
   bool mesh_enabled;  // radio 868 : répéteur MeshCore
 };
 
@@ -94,7 +93,7 @@ struct Settings {
   WeatherSettings weather;
   EnergySettings energy;
   SystemSettings system;
-  CwSstvSettings cw_sstv;
+  CwSettings cw;
   MeshChannelSettings mesh_channels[MAX_GROUP_CHANNELS];
 
   // L'état ON/OFF courant n'est pas ici (non persisté) : il vit dans RelayHal, restauré seulement
@@ -149,11 +148,10 @@ inline Settings getDefaultSettings(Settings &s) {
   s.weather.resend_power_dbm = 10;
   s.weather.resend_delay_ms = 5000;
 
-  s.cw_sstv.sstv_mode = 0;
-  s.cw_sstv.freq_mhz = 437.000f;
-  s.cw_sstv.cw_wpm = 20;
-  s.cw_sstv.cw_repeats = 3;
-  s.cw_sstv.power_dbm = 22;
+  s.cw.freq_mhz = 437.000f;
+  s.cw.wpm = 20;
+  s.cw.repeats = 3;
+  s.cw.power_dbm = 22;
 
   // Canal 0 = "Public" (PSK bien connue) par défaut, autres slots inutilisés.
   for (auto& ch : s.mesh_channels) {

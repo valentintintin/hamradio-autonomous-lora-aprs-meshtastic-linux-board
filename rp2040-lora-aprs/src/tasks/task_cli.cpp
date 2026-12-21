@@ -2,7 +2,6 @@
 #include "core/Log.h"
 #include "mesh/MeshcoreRepeater.h"
 #include "cli/CommandHandler.h"
-#include "aprs/SstvTransmitter.h"
 #include "tasks/task_heartbeat.h"
 #include <string.h>
 #include <stdlib.h>
@@ -16,47 +15,9 @@
 #endif
 
 extern CommandHandler command_handler;
-extern SstvTransmitter sstv_transmitter;
 
 #define TAG "CLI"
 #define CLI_LINE_MAX 160
-#define IMAGE_UPLOAD_INACTIVITY_TIMEOUT_MS 10000
-
-// Lecture par blocs sans le délai de 20ms de la boucle CLI normale (trop lent
-// pour ~230 Ko) ; heartbeat() maintenu pour le watchdog.
-static void receiveImageBinary(uint32_t expected_bytes) {
-  static uint8_t buf[256];
-  uint32_t received = 0;
-  unsigned long last_byte_time = millis();
-
-  while (received < expected_bytes) {
-    heartbeat(HB_CLI);
-
-    size_t avail = Serial.available();
-    if (avail > 0) {
-      size_t to_read = avail > sizeof(buf) ? sizeof(buf) : avail;
-      size_t n = Serial.readBytes(buf, to_read);
-      if (n > 0) {
-        if (!sstv_transmitter.writeImageChunk(buf, n)) {
-          LOG_W("CLI IMAGE", "Erreur écriture, upload annulé");
-          sstv_transmitter.cancelUpload();
-          return;
-        }
-        received += n;
-        last_byte_time = millis();
-      }
-    } else {
-      if (millis() - last_byte_time > IMAGE_UPLOAD_INACTIVITY_TIMEOUT_MS) {
-        LOG_W("CLI IMAGE", "Timeout upload (inactivité), annulé");
-        sstv_transmitter.cancelUpload();
-        return;
-      }
-      vTaskDelay(pdMS_TO_TICKS(2));
-    }
-  }
-
-  LOG_I("CLI IMAGE", "Upload terminé, tapez 'image send'");
-}
 
 void taskCli(void* params) {
   (void)params;
@@ -97,22 +58,10 @@ void taskCli(void* params) {
               Serial.printf("  -> %s\n", reply_buf);
             }
             LOG_D(TAG, "MeshCore: %s", cmd + 5);
-          } else if (strncmp(cmd, "image ", 6) == 0 && isdigit((unsigned char)cmd[6])) {
-            // Intercepté avant CommandHandler pour basculer en lecture binaire ;
-            // "image send"/"cancel" (non numériques) continuent normalement.
-            uint32_t announced = (uint32_t)strtoul(cmd + 6, nullptr, 10);
-            if (!settings.system.aprs_enabled) {
-              Serial.println("Radio 433 désactivée (aprs.enabled=false)");
-            } else if (sstv_transmitter.beginImageUpload(announced, &Serial)) {
-              LOG_I("CLI IMAGE", "OK, RGB888...");
-              receiveImageBinary(announced);
-            }
 #ifndef NATIVE_BUILD
           } else if (strncmp(cmd, "ota ", 4) == 0) {
             // Image installée dans l'autre slot, lancée à l'essai au reboot (retour auto sur l'ancien si elle ne tient pas).
-            if (sstv_transmitter.isTransmitting()) {
-              Serial.println("Émission SSTV en cours");
-            } else if (AbSlot::otaCommand(cmd + 4, Serial, [] { heartbeat(HB_CLI); })) {
+            if (AbSlot::otaCommand(cmd + 4, Serial, [] { heartbeat(HB_CLI); })) {
               requestReboot(false, REBOOT_DELAY_LOCAL_MS);
             }
 #else

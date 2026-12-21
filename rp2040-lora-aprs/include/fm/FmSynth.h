@@ -3,9 +3,9 @@
 #include <math.h>
 #include "fm/FmQueue.h"
 
-// Contenu de la file : 2048 événements de 8 octets = 16 Ko de RAM, soit 2 lignes SSTV Martin (965 événements)
-// ou 3 lignes Robot36 (650) d'avance, 0,5 à 1 s de marge face à une lecture LittleFS lente.
-#define FM_QUEUE_EVENTS 2048
+// File : 512 événements de 8 octets = 4 Ko de RAM, soit ~430 ms d'AFSK (1 événement par bit) d'avance pour
+// absorber la préemption du producteur. Le producteur attend de la place : la file n'a pas à contenir une trame.
+#define FM_QUEUE_EVENTS 512
 typedef FmQueue<FM_QUEUE_EVENTS> FmEventQueue;
 
 #define FM_SAMPLE_UNITS 1000u  // un échantillon = 62,5 µs = 16 kHz (1000 unités de 1/16 µs)
@@ -17,8 +17,8 @@ typedef FmQueue<FM_QUEUE_EVENTS> FmEventQueue;
 
 // Synthétiseur FM sans matériel : à chaque échantillon, lit la file et rend le décalage de SetRfFrequency
 // (en pas de synthé) autour de la porteuse. Un NCO sinus à phase continue ; la phase intègre la fréquence sur
-// l'échantillon, même si un changement de ton tombe entre deux échantillons (les pixels Robot chroma durent
-// 2,2 échantillons : sans cela leur durée serait arrondie à 2 ou 3).
+// l'échantillon, même si un changement de ton tombe entre deux échantillons (un bit AFSK dure 13,3
+// échantillons : sans cela sa durée serait arrondie à 13 ou 14).
 // Seul le moteur (un seul cœur) appelle step() ; le producteur ne lit que idle()/underruns().
 class FmSynth {
 public:

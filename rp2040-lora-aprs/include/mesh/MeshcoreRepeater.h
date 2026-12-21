@@ -2,7 +2,6 @@
 
 #include "ChannelDetails.h"
 #include "MyMesh.h"
-#include "aprs/SstvTransmitter.h"
 #include "config/Settings.h"
 #include "core/Version.h"
 

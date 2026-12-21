@@ -4,7 +4,6 @@
 #include <Arduino.h>
 #include <RadioLib.h>
 #include <FineOffsetWH65B.h>
-#include "aprs/SstvTransmitter.h"
 #include <task.h>
 #include <target.h>
 
@@ -18,7 +17,7 @@ extern Settings settings;
 #define WH65B_SYNC_WORD_0 0xAA
 #define WH65B_SYNC_WORD_1 0x2D
 
-#define SSTV_TAG "SSTV"
+#define CW_TAG "CW"
 
 // RadioLib exige un pointeur de fonction C brut pour setPacketReceivedAction()
 static TaskHandle_t fsk_waiting_task = nullptr;
@@ -146,61 +145,23 @@ bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t pow
   return true;
 }
 
-void Radio433HwReal::sendCallsignMorse(MorseClient& morse, const char* callsign, uint8_t repeats) {
-  for (uint8_t i = 0; i < repeats; i++) {
-    morse.println(callsign);
-  }
-}
-
-void Radio433HwReal::transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
-                                     int8_t powerDbm, uint8_t modeIndex, const char* modeName,
-                                     uint16_t width, uint16_t height, File& image) {
-  #define SSTV_MODE_PTR_ENTRY(idx, name, mode, w, h) &mode,
-  static const SSTVMode_t* const SSTV_MODE_PTRS[SSTV_MODE_COUNT] = {
-    SSTV_MODE_LIST(SSTV_MODE_PTR_ENTRY)
-  };
-  #undef SSTV_MODE_PTR_ENTRY
-
-  LOG_I(SSTV_TAG, "Début transmission (mode=%s, %dx%d)", modeName, width, height);
+void Radio433HwReal::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm) {
+  LOG_I(CW_TAG, "Début CW");
 
   // switchToFsk() est réutilisée ici car RadioLib SX126x::directMode() refuse
   // le mode direct hors GFSK ; la fréquence WH65B qu'elle configure n'a pas
-  // d'importance, Morse/SSTVClient retendent la porteuse eux-mêmes.
-  bool ok = switchToFskWh65bWeather();
-  if (ok) {
+  // d'importance, MorseClient retend la porteuse lui-même.
+  if (switchToFskWh65bWeather()) {
     _hw.setOutputPower(powerDbm);
-
     MorseClient morse(&_hw);
-    morse.begin(freqMhz, cwWpm);
-    sendCallsignMorse(morse, callsign, cwRepeats);
-
-    SSTVClient sstv(&_hw);
-    int16_t state = sstv.begin(freqMhz, *SSTV_MODE_PTRS[modeIndex]);
-    if (state == RADIOLIB_ERR_NONE) {
-      sstv.sendHeader();
-
-      static uint32_t line[640];  // largeur max supportée, modes actuels: 320px
-      static uint8_t rgb[640 * 3];
-      for (uint16_t y = 0; y < height; y++) {
-        size_t n = image.read(rgb, (size_t)width * 3);
-        if (n != (size_t)width * 3) {
-          LOG_E(SSTV_TAG, "Lecture image incomplète ligne %d (%u/%u octets)", y, (unsigned)n, (unsigned)(width * 3));
-          break;
-        }
-        for (uint16_t x = 0; x < width; x++) {
-          line[x] = ((uint32_t)rgb[x * 3] << 16) | ((uint32_t)rgb[x * 3 + 1] << 8) | (uint32_t)rgb[x * 3 + 2];
-        }
-        sstv.sendLine(line);
-      }
-    } else {
-      LOG_E(SSTV_TAG, "SSTVClient::begin: %d", state);
+    morse.begin(freqMhz, wpm);
+    for (uint8_t i = 0; i < repeats; i++) {
+      morse.println(callsign);
     }
-
-    sendCallsignMorse(morse, callsign, cwRepeats);
     _hw.standby();
   }
 
   switchToLora();
 
-  LOG_I(SSTV_TAG, "Transmission terminée");
+  LOG_I(CW_TAG, "CW terminée");
 }

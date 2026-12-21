@@ -8,7 +8,7 @@
 #include <vector>
 
 #define TAG "APRS-RADIO"
-#define SSTV_TAG "SSTV"
+#define CW_TAG "CW"
 
 bool Radio433HwSim::switchToFskWh65bWeather() {
   SimWorld::instance().fsk_mode = true;
@@ -70,25 +70,6 @@ bool Radio433HwSim::relayWh65bFrame(const uint8_t* data, size_t len, int8_t /*po
   return true;
 }
 
-void Radio433HwSim::transmitCwSstv(const char* callsign, uint8_t cwRepeats, uint8_t cwWpm, float freqMhz,
-                                    int8_t powerDbm, uint8_t modeIndex, const char* modeName,
-                                    uint16_t width, uint16_t height, File& image) {
-  (void)modeIndex;
-  LOG_I(SSTV_TAG, "[SIM] Début transmission (mode=%s, %dx%d)", modeName, width, height);
-  LOG_I(SSTV_TAG, "[SIM] CW indicatif '%s' x%d (%d WPM, %.3f MHz)", callsign, cwRepeats, cwWpm, freqMhz);
-  LOG_I(SSTV_TAG, "[SIM] SSTV début (%.3f MHz, %d dBm)", freqMhz, powerDbm);
-
-  static uint8_t rgb[640 * 3];
-  uint16_t lines_ok = 0;
-  for (uint16_t y = 0; y < height; y++) {
-    size_t n = image.read(rgb, (size_t)width * 3);
-    if (n != (size_t)width * 3) {
-      LOG_E(SSTV_TAG, "[SIM] Lecture image incomplète ligne %d (%u/%u octets)", y, (unsigned)n, (unsigned)(width * 3));
-      break;
-    }
-    lines_ok++;
-  }
-  LOG_I(SSTV_TAG, "[SIM] SSTV: %d/%d lignes envoyées", lines_ok, height);
-
-  LOG_I(SSTV_TAG, "[SIM] CW indicatif '%s' x%d (fin)", callsign, cwRepeats);
+void Radio433HwSim::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm) {
+  LOG_I(CW_TAG, "[SIM] CW indicatif '%s' x%d (%d WPM, %.3f MHz, %d dBm)", callsign, repeats, wpm, freqMhz, powerDbm);
 }

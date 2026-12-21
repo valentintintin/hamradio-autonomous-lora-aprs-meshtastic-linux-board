@@ -3,11 +3,11 @@
 #include <stdint.h>
 
 // Moteur FM : le SX1262 module la porteuse en réécrivant SetRfFrequency à 16 kHz ; un récepteur NFM entend
-// l'audio. Les producteurs (CW, SSTV, AFSK) posent des événements (fréquence audio, durée) dans une file,
+// l'audio. Les producteurs (CW, AFSK) posent des événements (fréquence audio, durée) dans une file,
 // le moteur (cœur 1) les consomme à cadence fixe.
 
-// Unité de durée : 1/16 µs. Le bit AFSK (833,33 µs) et le pixel chroma Robot (137,5 µs) y tombent sans dérive
-// cumulée ; 32 bits couvrent 268 s (le plus long ton, le leader SSTV, dure 300 ms).
+// Unité de durée : 1/16 µs. Le bit AFSK (833,33 µs) y tombe sans dérive cumulée ;
+// 32 bits couvrent 268 s (le plus long événement, un espace de mot Morse, dure moins d'une seconde).
 #define FM_UNITS_PER_US 16u
 
 struct FmEvent {

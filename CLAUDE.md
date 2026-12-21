@@ -60,6 +60,29 @@ Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`
 - **Registres scratch** (`include/core/ScratchRegisters.h`) : survivent à un reset à chaud, pas à une coupure.
   Utilisés pour le compteur de reboots, l'état des relais et le compteur d'auto-réparation. pico-sdk réserve 4 à 7.
 
+### Règles C++ embarqué
+Le code doit rester lisible par un développeur qui n'est expert ni en C++ ni en embarqué : suivre ce que fait déjà
+le reste du firmware, sans tournure savante.
+- **Aucune allocation après le boot** : pas de `new`, `malloc`, `std::unique_ptr`/`shared_ptr` en fonctionnement
+  (la fragmentation du tas plante la carte au bout de semaines). Seule exception : un `new` unique au boot pour créer
+  un objet de pilote (`target.cpp`, `M24M01Hal::begin`). Les tampons sont membres de classe ou `static`.
+- **Pile** : piles de tâche de 2048 mots (`tasks.h`). Pas de tableau local de plus de ~256 octets : membre ou `static`.
+- **Tampon `static` partagé** : dire en commentaire qui le protège (mutex, ou « appelé seulement sous le verrou de
+  X »). `volatile` n'est pas un verrou : `__atomic_*` ou mutex FreeRTOS (`LockGuard`).
+- **Pas de STL ni de `String` Arduino** (`std::string`, `vector`, `map`, `function`) : `char buf[N]` + `snprintf`.
+  Pas d'exceptions, pas de RTTI. Pour écrire dans un tampon via `Print`, utiliser `StringPrint`.
+- **Toujours borner** : `snprintf`/`strncpy`/`strtok_r`, jamais `sprintf`/`strcpy`/`strcat`/`strtok`. Tailles fixes
+  en `#define`/`constexpr`, `static_assert` dès qu'une taille dépend d'une autre.
+- **Classe ou fonction** : une classe quand il y a un état ou du matériel (pilotes `hal/`, managers, moteurs) ;
+  fonctions libres pour un calcul pur, testable sans matériel (`ImageFsk`, `SettingsCodec`). Une interface `virtual`
+  seulement pour substituer une implémentation (matériel réel / simulateur / test).
+- **Pas de lambda qui capture (`[&]`, `[=]`)** : une fonction `static` nommée, avec ses paramètres explicites.
+- **Pas de nouveau template ni de surcharge d'opérateur** : les trois existants (`EepromRing`, `RadioHealthSx126x`,
+  `NotifyingRadioLibWrapper`) suffisent ; sinon du code simple, quitte à se répéter un peu.
+- **Erreurs** : chaque retour (`bool`, nombre d'octets écrits/lus) est vérifié ; une erreur se journalise
+  (`LOG_W`/`LOG_E`) et laisse l'état précédent intact (écrire à côté puis renommer, CRC sur l'EEPROM).
+- **Pas de `#ifdef NATIVE_BUILD`** pour du nouveau code quand un fichier de remplacement dans `native_sim/` suffit.
+
 ### Radios activables
 `aprs.enabled` (radio 433 : tâches aprs, beacon, weather) et `mesh.enabled` (radio 868 : tâche mesh), défaut
 `true`, effet au reboot. Énergie, relais (coupure sous-tension), capteurs, historiques et watchdog tournent toujours.

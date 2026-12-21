@@ -59,6 +59,10 @@ void taskCli(void* params) {
             }
             LOG_D(TAG, "MeshCore: %s", cmd + 5);
 #ifndef NATIVE_BUILD
+          } else if (strncmp(cmd, "img put ", 8) == 0) {
+            imagePut(cmd + 8, Serial, Serial, [] { heartbeat(HB_CLI); });
+          } else if (strncmp(cmd, "img stream ", 11) == 0) {
+            imageStream(cmd + 11, Serial, Serial, [] { heartbeat(HB_CLI); });
           } else if (strncmp(cmd, "ota ", 4) == 0) {
             // Image installée dans l'autre slot, lancée à l'essai au reboot (retour auto sur l'ancien si elle ne tient pas).
             if (AbSlot::otaCommand(cmd + 4, Serial, [] { heartbeat(HB_CLI); })) {

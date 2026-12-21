@@ -11,6 +11,10 @@ public:
   bool switchToLora() override;
   bool receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) override;
   bool relayWh65bFrame(const uint8_t* data, size_t len, int8_t powerDbm) override;
+  bool imageFskBegin(float kbps, float devKhz, float rxBwKhz, float freqMhz, int8_t powerDbm, uint16_t preambleBits) override;
+  bool imageFskStart(const uint8_t* pkt, size_t len) override;
+  bool imageFskWait(uint32_t timeoutMs) override;
+  void imageFskEnd() override;
   void standby() override { _hw.standby(); }
 
 private:

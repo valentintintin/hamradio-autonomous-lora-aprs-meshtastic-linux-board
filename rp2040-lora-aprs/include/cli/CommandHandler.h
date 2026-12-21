@@ -24,4 +24,5 @@ private:
   void cmdEventLog(const char* args, Print& out, bool isLocal);
   void cmdSendAprs(const char* content, Print& out);
   void cmdRelay(const char* args, Print& out);
+  void cmdImg(const char* args, Print& out, bool isLocal);
 };

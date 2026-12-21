@@ -53,6 +53,14 @@ struct MeshChannelSettings {
   char region[31];
 };
 
+// Image FSK (commande `img`). Débit : 12, 30, 50, 100, 150, 200 ou 300 kbit/s (cf. ImageFsk.h).
+struct ImageSettings {
+  uint16_t speed_kbps;
+  float freq_mhz;
+  int8_t power_dbm;  // pas de plafond autre que celui de la puce
+  uint8_t repeat;    // émissions supplémentaires après la première
+};
+
 struct EnergySettings {
   uint32_t poll_interval_ms;
 
@@ -101,6 +109,8 @@ struct Settings {
     bool boot_on; // position imposée au démarrage à froid (les relais bistables gardent la leur)
   };
   Relay relay[RELAY_COUNT];
+
+  ImageSettings image;
 };
 
 inline Settings getDefaultSettings(Settings &s) {
@@ -159,6 +169,11 @@ inline Settings getDefaultSettings(Settings &s) {
   s.system.log_level = 3;
   s.system.aprs_enabled = true;
   s.system.mesh_enabled = true;
+
+  s.image.speed_kbps = 100;
+  s.image.freq_mhz = 434.0f;
+  s.image.power_dbm = 10;
+  s.image.repeat = 0;
 
   for (auto& relay : s.relay) {
     relay.min_voltage_mv = 11750;

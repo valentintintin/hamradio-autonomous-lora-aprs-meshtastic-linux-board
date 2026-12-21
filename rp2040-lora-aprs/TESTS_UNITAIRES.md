@@ -160,6 +160,19 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_status_unk_does_not_reset_level` | un `UNK` ne remet pas le niveau à zéro | l'hystérésis CRIT est conservée après un passage par `UNK` |
 | `test_status_small_buffer_is_safe` | buffer de sortie minuscule | texte tronqué proprement, NUL final toujours présent |
 
+## test_aprs_image_fsk
+Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets, durée estimée. L'émission elle-même (radio, tâche) ne se teste que sur la carte.
+
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_profiles_known_rates` | chaque débit proposé (12, 30, 50, 100, 150, 200, 300 kbit/s) a un profil | profil non nul, `kbps` identique, 0 < déviation < débit |
+| `test_profile_unknown_rate_is_null` | un débit hors table est refusé | `nullptr` pour 0, 13 et 301 |
+| `test_packet_count` | nombre de paquets de 251 octets de données | 0 (vide ou > 131072 o), 1 pour 1 et 251 o, 2 pour 252 o, 237 pour 59290 o |
+| `test_build_packet_header_and_padding` | en-tête `seq`/`total` big-endian, données, complément | octets 0 à 3 = `01 02 03 04`, données recopiées, reste du paquet à 0 |
+| `test_build_packet_full_and_oversize` | un bloc de plus de 251 octets est tronqué | 251 octets recopiés, aucun octet écrit au-delà des 255 |
+| `test_roundtrip` | réassemblage comme le récepteur SDR | les données par `seq` redonnent l'image d'origine, `seq` et `total` corrects |
+| `test_duration` | durée estimée (paquet 0 doublé, 4 ms d'écart) | 0 si image vide ou débit nul ; 238 × 24 ms à 100 kbit/s pour 59290 o ; plus longue à 12 qu'à 300 kbit/s |
+
 ## test_cfg_manager
 `SettingsManager` : persistance des réglages en double (LittleFS prioritaire, copie EEPROM de secours), récupération sur corruption et ménagement de l'usure EEPROM.
 
@@ -211,7 +224,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_list_all` | `listAll` | une ligne par entrée, chaque clé présente, plage `[5..12]` et valeur `F4HVV-15` affichées |
 
 ## test_cli_commands
-`CommandHandler` appelé directement (sortie capturée) : dispatch, `get`/`set`/`list`/`save`/`defaults`, infos, `clockdate`, `history`/`eventlog`, `relay`, commandes APRS et `dfu`, en local (USB) et à distance (radio).
+`CommandHandler` appelé directement (sortie capturée) : dispatch, `get`/`set`/`list`/`save`/`defaults`, infos, `clockdate`, `history`/`eventlog`, `relay`, commandes APRS, `img` et `dfu`, en local (USB) et à distance (radio).
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -255,6 +268,13 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_relay_auto_with_expander_failure` | `relay N auto` avec expandeur en panne | pas de confirmation `=auto`, aucun événement journalisé |
 | `test_aprs_commands_refused_when_disabled` | `beacon`, `wx`, `send aprs` avec 433 désactivée | réponse `Radio 433 désactivée` pour chacune |
 | `test_dfu_refused_from_radio` | `dfu` reçue par radio ne doit jamais mettre la carte en bootloader | `dfu refusée hors USB`, commande traitée, pas de reboot |
+| `test_img_defaults` | réglages image par défaut | `img.speed` 100, `img.repeat` 0, `img.power` 10 |
+| `test_img_info_without_rom` | `img info` sans image | `Pas d'image en ROM` |
+| `test_img_info_with_rom` | `img info` avec une image de 100000 o | `ROM 100000 o, 399 paquets, 100 kbit/s : ~9 s` |
+| `test_img_send_refused_without_image_task` | `img send` sans tâche image (radio 433 inactive), à distance et en USB | `Radio 433 désactivée` |
+| `test_img_rm_refused_from_radio` | `img rm` reçue par radio ne supprime rien | `img rm refusée hors USB`, fichier toujours présent |
+| `test_img_rm_local` | `img rm` en USB | `Image supprimée` et fichier effacé ; une seconde fois : `Rien à supprimer ou émission en cours` |
+| `test_img_usage` | aide de `img` | `put`/`stream` affichés en USB seulement ; `img` sans argument affiche l'aide |
 | `test_aprs_send_commands_reply` | réponses de `send aprs`, `beacon`, `wx` | l'une des deux réponses prévues (succès ou échec d'envoi) ; `send` et `send aprs` sans contenu non traités |
 
 ## test_core_log
@@ -336,6 +356,16 @@ Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un 
 | `test_unknown_command_logged` | commande inconnue signalée | `Commande inconnue: frobnicate now` |
 | `test_long_line_truncated_and_tail_dropped` | ligne trop longue | 159 caractères gardés, la fin (même `uptime`) ignorée ; ligne de 2000 caractères sans contaminer la commande suivante, exécutée une fois |
 | `test_mesh_command_without_mesh_task` | `mesh ...` sans tâche mesh | `Radio 868 désactivée` |
+
+## test_misc_image_task
+Tâche image (`taskImage`) dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
+
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_refusals` | demandes refusées avec la tâche en marche | `Pas d'image en ROM` sans fichier ; `Débit inconnu` pour 7 kbit/s ; aucun paquet émis |
+| `test_start_is_delayed_and_second_request_refused` | l'ack d'une commande radio doit partir avant la prise de la radio : démarrage après le délai demandé | aucun paquet pendant le délai ; une 2e demande répond `Émission en cours` ; les 4 paquets partent ensuite |
+| `test_packet_sequence_and_content` | séquence et contenu des paquets d'une image de 600 o | 4 paquets de 255 o, `seq` 0, 0, 1, 2 (paquet 0 doublé), `total` 3, données = octets du fichier, dernier bloc complété par des 0 |
+| `test_repeat` | `img.repeat` = 1 | 8 paquets au total : deux émissions complètes pour une demande |
 
 ## test_misc_mesh
 Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh.

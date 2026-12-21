@@ -75,6 +75,11 @@ static bool allTasksAlive() {
     LOG_E(TAG, "Tâche weather bloquée");
     return false;
   }
+  // Émission d'image : un heartbeat par paquet ; pire silence = pause() 2 s + attente de fin de paquet.
+  if (isTaskStale(HB_IMAGE, 30000)) {
+    LOG_E(TAG, "Tâche image bloquée");
+    return false;
+  }
   // set radio.aprs.* : pause() jusqu'à 2 s + fin d'émission jusqu'à 10 s, en une seule commande.
   if (isTaskStale(HB_CLI, 20000)) {
     LOG_E(TAG, "Tâche CLI bloquée");

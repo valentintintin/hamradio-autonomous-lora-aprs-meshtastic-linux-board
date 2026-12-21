@@ -352,7 +352,7 @@ static void test_help_only_local() {
   // chaque commande gérée figure dans l'aide
   std::string h = run("help", true);
   const char* cmds[] = {"get", "set", "clockdate", "list", "save", "status", "version", "uptime", "freemem",
-                        "beacon", "wx", "send aprs", "history", "eventlog", "relay", "defaults", "reboot", "dfu"};
+                        "beacon", "wx", "send aprs", "history", "eventlog", "relay", "img", "defaults", "reboot", "dfu"};
   for (const char* c : cmds) {
     TEST_ASSERT_TRUE_MESSAGE(h.find(c) != std::string::npos, c);
   }
@@ -640,6 +640,59 @@ static void test_dfu_refused_from_radio() {
   TEST_ASSERT_EQUAL_STRING("dfu refusée hors USB\n", o.c_str());
 }
 
+// ---------- img ----------
+
+static void writeRom(size_t n) {
+  std::string cmd = std::string("mkdir -p ") + kDir + "/littlefs";
+  TEST_ASSERT_EQUAL(0, system(cmd.c_str()));
+  FILE* f = fopen((std::string(kDir) + "/littlefs/img.webp").c_str(), "wb");
+  std::string data(n, 'x');
+  fwrite(data.data(), 1, n, f);
+  fclose(f);
+}
+
+static void test_img_defaults() {
+  TEST_ASSERT_EQUAL_STRING("img.speed = 100\n", run("get img.speed").substr(0, 16).c_str());
+  TEST_ASSERT_TRUE(run("get img.repeat").find("img.repeat = 0") == 0);
+  TEST_ASSERT_TRUE(run("get img.power").find("img.power = 10") == 0);
+}
+
+static void test_img_info_without_rom() {
+  TEST_ASSERT_EQUAL_STRING("Pas d'image en ROM\n", run("img info", false).c_str());
+}
+
+static void test_img_info_with_rom() {
+  writeRom(100000);
+  // 399 paquets + doublon : 400 x (2040/100 + 4) ms = 9,6 s
+  TEST_ASSERT_EQUAL_STRING("ROM 100000 o, 399 paquets, 100 kbit/s : ~9 s\n", run("img info", false).c_str());
+}
+
+// Pas de tâche image dans les tests (radio 433 inactive) : l'émission est refusée proprement, à distance comme en local.
+static void test_img_send_refused_without_image_task() {
+  writeRom(1000);
+  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("img send", false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("img send 12").c_str());
+}
+
+static void test_img_rm_refused_from_radio() {
+  writeRom(1000);
+  TEST_ASSERT_EQUAL_STRING("img rm refusée hors USB\n", run("img rm", false).c_str());
+  TEST_ASSERT_TRUE(exists("/littlefs/img.webp"));
+}
+
+static void test_img_rm_local() {
+  writeRom(1000);
+  TEST_ASSERT_EQUAL_STRING("Image supprimée\n", run("img rm").c_str());
+  TEST_ASSERT_FALSE(exists("/littlefs/img.webp"));
+  TEST_ASSERT_EQUAL_STRING("Rien à supprimer ou émission en cours\n", run("img rm").c_str());
+}
+
+static void test_img_usage() {
+  TEST_ASSERT_TRUE(run("img zzz", true).find("put <taille>") != std::string::npos);
+  TEST_ASSERT_TRUE(run("img zzz", false).find("put") == std::string::npos);  // put/stream : USB seulement
+  TEST_ASSERT_TRUE(run("img", true).find("img info") == 0);  // sans argument : l'aide, pas « commande inconnue »
+}
+
 int main() {
   if (!mkdtemp(kDir)) return 2;
   UNITY_BEGIN();
@@ -684,6 +737,13 @@ int main() {
   RUN_TEST(test_aprs_commands_refused_when_disabled);
   RUN_TEST(test_dfu_refused_from_radio);
   RUN_TEST(test_aprs_send_commands_reply);
+  RUN_TEST(test_img_defaults);
+  RUN_TEST(test_img_info_without_rom);
+  RUN_TEST(test_img_info_with_rom);
+  RUN_TEST(test_img_send_refused_without_image_task);
+  RUN_TEST(test_img_rm_refused_from_radio);
+  RUN_TEST(test_img_rm_local);
+  RUN_TEST(test_img_usage);
   int r = UNITY_END();
   std::string cmd = std::string("rm -rf ") + kDir;
   if (system(cmd.c_str()) != 0) return 2;

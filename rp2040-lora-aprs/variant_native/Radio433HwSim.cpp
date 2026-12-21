@@ -68,3 +68,9 @@ bool Radio433HwSim::relayWh65bFrame(const uint8_t* data, size_t len, int8_t /*po
   SimWorld::instance().logTx(SimWorld::instance().fsk_log, data, (int)len);
   return true;
 }
+
+// Les paquets d'image sont journalisés comme les trames FSK émises (fsk_log) : les tests relisent la séquence.
+bool Radio433HwSim::imageFskStart(const uint8_t* pkt, size_t len) {
+  SimWorld::instance().logTx(SimWorld::instance().fsk_log, pkt, (int)len);
+  return true;
+}

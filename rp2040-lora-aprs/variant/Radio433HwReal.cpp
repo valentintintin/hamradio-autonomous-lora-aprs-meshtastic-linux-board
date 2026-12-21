@@ -142,3 +142,52 @@ bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t pow
   }
   return true;
 }
+
+// Image FSK : trame RadioLib par défaut (variable, sync 0x12AD, CRC16 matériel, NRZ), mise en forme gaussienne BT 0,5.
+// Même détournement de DIO1 que l'écoute WH65B : la tâche appelante est réveillée à la fin de chaque paquet.
+static TaskHandle_t fsk_tx_task = nullptr;
+static void onFskTxDone() {
+  if (fsk_tx_task) {
+    BaseType_t woken = pdFALSE;
+    vTaskNotifyGiveFromISR(fsk_tx_task, &woken);
+    portYIELD_FROM_ISR(woken);
+  }
+}
+
+bool Radio433HwReal::imageFskBegin(float kbps, float devKhz, float rxBwKhz, float freqMhz, int8_t powerDbm, uint16_t preambleBits) {
+  _hw.clearPacketReceivedAction();
+
+  int16_t state = _hw.beginFSK(freqMhz, kbps, devKhz, rxBwKhz, powerDbm, preambleBits);
+  if (state == RADIOLIB_ERR_NONE) state = _hw.setDataShaping(RADIOLIB_SHAPING_0_5);
+  if (state != RADIOLIB_ERR_NONE) {
+    LOG_E(TAG, "image FSK: %d", state);
+    return false;
+  }
+
+  _hw.setCurrentLimit(APRS_CURRENT_LIMIT);
+  _hw.setDio2AsRfSwitch(APRS_DIO2_AS_RF_SWITCH);
+  _hw.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
+  fsk_tx_task = xTaskGetCurrentTaskHandle();
+  _hw.setPacketReceivedAction(onFskTxDone);
+  return true;
+}
+
+bool Radio433HwReal::imageFskStart(const uint8_t* pkt, size_t len) {
+  ulTaskNotifyTake(pdTRUE, 0);  // notification périmée éventuelle
+  int16_t state = _hw.startTransmit(pkt, len);
+  if (state != RADIOLIB_ERR_NONE) {
+    LOG_E(TAG, "image startTransmit: %d", state);
+    return false;
+  }
+  return true;
+}
+
+bool Radio433HwReal::imageFskWait(uint32_t timeoutMs) {
+  return ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(timeoutMs)) != 0;
+}
+
+void Radio433HwReal::imageFskEnd() {
+  _hw.clearPacketReceivedAction();
+  fsk_tx_task = nullptr;
+  _hw.finishTransmit();
+}

@@ -9,6 +9,7 @@
 #define TASK_PRIO_SENSORS       1   // Lecture capteurs (INA3221/MPPT/BME280/Victron) + historique
 #define TASK_PRIO_ENERGY        1   // Supervision énergie (watchdog MPPT, coupure relais sur sous-tension)
 #define TASK_PRIO_WEATHER       3   // WH65B FSK — prio > beacon, < radio loops
+#define TASK_PRIO_IMAGE         3   // Émission d'image FSK — comme la météo (radio 433)
 #define TASK_PRIO_CLI           1   // Commandes série
 #define TASK_PRIO_WATCHDOG      1   // Nourrit le watchdog matériel RP2040
 
@@ -19,6 +20,7 @@
 #define TASK_STACK_SENSORS      2048
 #define TASK_STACK_ENERGY       2048
 #define TASK_STACK_WEATHER      2048
+#define TASK_STACK_IMAGE        2048
 #define TASK_STACK_CLI          2048
 #define TASK_STACK_WATCHDOG     2048
 
@@ -29,7 +31,19 @@ void taskAprsBeacon(void* params);
 void taskSensors(void* params);
 void taskEnergy(void* params);
 void taskWeather(void* params);
+void taskImage(void* params);
 void taskCli(void* params);
+
+// Image FSK (task_image.cpp). La ROM = /img.webp dans LittleFS, écrite seulement par imagePut().
+// imageRequestSend : lance l'émission de l'image en ROM dans la tâche image ; renvoie nullptr si lancée, sinon la raison du refus.
+// kbps = 0 : débit du réglage img.speed. L'émission démarre après delayMs : par radio, la réponse (ack) doit partir avant
+// que l'émetteur ne prenne la radio 433 (même délai que le reboot, cf. core/Reboot.h).
+const char* imageRequestSend(uint16_t kbps, uint32_t delayMs);
+bool imageRomSize(uint32_t& size);  // false : pas d'image en ROM
+bool imageRomRemove();              // false : émission en cours ou rien à supprimer
+// USB seulement : `args` = "<taille>" (put) ou "<taille> [kbps]" (stream). Écrivent "READY" puis lisent la taille en octets sur `in`.
+bool imagePut(const char* args, Stream& in, Print& out, void (*beat)());
+bool imageStream(const char* args, Stream& in, Print& out, void (*beat)());
 void taskWatchdog(void* params);
 void watchdogEarlyInit();
 extern uint32_t g_wdt_reboot_count;

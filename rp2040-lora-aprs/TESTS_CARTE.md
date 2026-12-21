@@ -175,6 +175,20 @@ qui émet à vide peut griller.
 - [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR
 - [ ] Autres capteurs 433,92 voisins (thermomètres, télécommandes) → au pire « CRC invalide », pas de plantage
 
+### 9 bis. Image FSK 433 MHz (`img`, réglages `img.speed`/`freq`/`power`/`repeat`)
+Matériel : RTL-SDR (jamais relié directement à l'émetteur : −10 dBm max ; à 10 dBm, le défaut : ≥ 5 m sans antenne ou atténuateur, ou `set img.power 0` pour les essais rapprochés), PC avec `send_image.py` (encodage WebP, option `--repeater`) et `sdr_rx.py` (décodage).
+- [ ] `img put <taille>` en USB (via `send_image.py --repeater put`) → « Image en ROM : N octets » ; `img info` = taille, paquets et durée estimée ; coupure du câble en cours de transfert → ancienne image intacte (`img info`)
+- [ ] `img send` en USB → au SDR, 434,000 MHz : image décodée par `sdr_rx.py decode`, octets identiques au WebP envoyé, à chacun des débits 12, 30, 50, 100, 150, 200 et 300 kbit/s (`set img.speed N`) ; largeur occupée proche de 13 / 40 / 60 / 110 / 190 / 250 / 450 kHz
+- [ ] **Débit 300 kbit/s en priorité** : compter les paquets reçus au SDR (`sdr_rx.py decode`) sur plusieurs émissions. Des paquets manquants à haut débit pointent d'abord la lecture de la ROM pendant l'émission (`imageEmit` lit LittleFS paquet par paquet, la tâche doit avoir fini avant la fin du paquet courant, 6,8 ms à 300 kbit/s) puis l'écart entre paquets (réveil par IRQ DIO1) ; comparer avec `img stream` au même débit pour isoler la lecture de la ROM
+- [ ] Durée réelle ≈ estimation de `img info` (écart d'environ 4 ms par paquet à vérifier, le déclenchement se fait par IRQ DIO1 dans la tâche) ; `status`/heartbeats : pas de reboot watchdog pendant l'émission la plus longue (12 kbit/s)
+- [ ] `img send 300` (argument) prend le pas sur `img.speed` ; `img send 7` → « Débit inconnu » ; `set img.speed 7` accepté par la borne mais `img send` refuse
+- [ ] `img send` par APRS (message à l'indicatif) et par MeshCore (`my img send`) avec une image en ROM → réponse « Émission image dans 10 s » reçue par le second poste **avant** le début de l'émission au SDR (≈ 10 s après la commande, comme le reboot) ; en USB : « Émission image lancée », départ après 100 ms ; sans image → « Pas d'image en ROM » ; `img rm` à distance → « img rm refusée hors USB » ; `img put`/`img stream` à distance : non traités
+- [ ] Pendant l'émission : APRS et météo en pause (surdité attendue, mesurer la durée), puis réception LoRa APRS reprise (trame envoyée par le second poste) ; 2e `img send` pendant l'émission → « Émission en cours »
+- [ ] `set img.repeat 2` → trois émissions à la suite ; `img.repeat 6` refusé
+- [ ] `img.power` par défaut 10 dBm ; `set img.power 0` puis `-9` → niveau au SDR en conséquence ; `img.freq` hors 430–440 refusé ; retour à 10 dBm / 434,000 ensuite
+- [ ] `img stream <taille> [kbit/s]` en USB (`send_image.py --repeater stream`) : émission sans rien écrire en flash ; flux USB coupé en route → abandon après ~3 s, radio rendue (APRS reprise) ; `aprs.enabled false` → « Radio 433 désactivée »
+- [ ] Mémoire : `freemem` avant/après une émission identique (pas de fuite) ; `img rm` en USB supprime l'image
+
 ### 10. MeshCore 868 MHz
 - [ ] `mesh ver` → réponse ; `mesh get freq`/`bw`/`sf` → 869.618 / 62.5 / 8
 - [ ] `mesh advert` → le répéteur apparaît dans l'appli compagnon avec son nom

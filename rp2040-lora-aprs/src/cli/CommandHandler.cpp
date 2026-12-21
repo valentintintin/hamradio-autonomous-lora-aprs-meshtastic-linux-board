@@ -14,6 +14,8 @@
 
 #include "aprs/AprsDispatcher.h"
 #include "aprs/AprsEngine.h"
+#include "aprs/ImageFsk.h"
+#include "tasks/tasks.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
 #include "hal/Telemetry.h"
@@ -154,6 +156,11 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     return true;
   }
 
+  if (strcmp(cmd, "img") == 0 || strncmp(cmd, "img ", 4) == 0) {
+    cmdImg(cmd[3] ? cmd + 4 : cmd + 3, out, isLocal);
+    return true;
+  }
+
   if (strcmp(cmd, "reboot") == 0 || strcmp(cmd, "dfu") == 0) {
     const bool dfu = strcmp(cmd, "dfu") == 0;
     // À distance, la carte resterait dans le bootloader jusqu'à une coupure d'alimentation.
@@ -187,6 +194,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
       out.println("Commandes: get <key>, set <key> <value>, clockdate JJ/MM/AA HH:MM:SS,");
       out.println("  list, save, status, version, uptime, freemem, beacon, wx,");
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
+      out.println("  img info/send [kbit/s]/rm/put <o>/stream <o> [kbit/s] (put, stream, rm : USB),");
       out.println("  ota <n> (firmware binaire série, slot inactif), relay <n> on/off/auto, defaults, reboot, dfu, help");
     }
     return true;
@@ -461,4 +469,40 @@ void CommandHandler::cmdSendAprs(const char* content, Print& out) {
   } else {
     out.println("Échec envoi");
   }
+}
+
+// Image FSK. Émission possible à distance seulement depuis la ROM ; put/stream (flux binaire) restent sur l'USB (task_cli).
+void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
+  uint32_t size = 0;
+  if (strcmp(args, "info") == 0) {
+    if (!imageRomSize(size)) {
+      out.println("Pas d'image en ROM");
+      return;
+    }
+    out.printf("ROM %lu o, %u paquets, %u kbit/s : ~%lu s\n", (unsigned long)size, (unsigned)imageFskPacketCount(size),
+               settings.image.speed_kbps, (unsigned long)(imageFskDurationMs(size, settings.image.speed_kbps) / 1000));
+    return;
+  }
+  if (strncmp(args, "send", 4) == 0 && (args[4] == '\0' || args[4] == ' ')) {
+    // Par radio, l'ack n'est mis en file qu'au retour de la commande : même délai que le reboot avant de prendre la radio.
+    const uint32_t delayMs = isLocal ? REBOOT_DELAY_LOCAL_MS : REBOOT_DELAY_RADIO_MS;
+    const char* err = imageRequestSend((uint16_t)atoi(args + 4), delayMs);
+    if (err) {
+      out.println(err);
+    } else if (isLocal) {
+      out.println("Émission image lancée");
+    } else {
+      out.printf("Émission image dans %lu s\n", (unsigned long)(delayMs / 1000));
+    }
+    return;
+  }
+  if (strcmp(args, "rm") == 0) {
+    if (!isLocal) {
+      out.println("img rm refusée hors USB");
+    } else {
+      out.println(imageRomRemove() ? "Image supprimée" : "Rien à supprimer ou émission en cours");
+    }
+    return;
+  }
+  out.println(isLocal ? "img info | send [kbit/s] | rm | put <taille> | stream <taille> [kbit/s]" : "img info | send [kbit/s]");
 }

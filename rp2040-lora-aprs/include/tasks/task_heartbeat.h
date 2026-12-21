@@ -16,6 +16,7 @@ enum HeartbeatTask {
   HB_ENERGY,
   HB_WEATHER,
   HB_CLI,
+  HB_IMAGE,
   HB_COUNT
 };
 

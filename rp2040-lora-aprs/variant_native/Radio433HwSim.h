@@ -8,5 +8,9 @@ public:
   bool switchToLora() override;
   bool receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) override;
   bool relayWh65bFrame(const uint8_t* data, size_t len, int8_t powerDbm) override;
+  bool imageFskBegin(float, float, float, float, int8_t, uint16_t) override { return true; }
+  bool imageFskStart(const uint8_t* pkt, size_t len) override;
+  bool imageFskWait(uint32_t) override { return true; }
+  void imageFskEnd() override {}
   void standby() override {}
 };

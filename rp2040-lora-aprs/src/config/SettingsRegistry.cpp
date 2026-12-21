@@ -73,6 +73,11 @@ void SettingsRegistry::init(Settings& s) {
   add("aprs.enabled",          ST_BOOL,   &s.system.aprs_enabled);
   add("mesh.enabled",          ST_BOOL,   &s.system.mesh_enabled);
 
+  add("img.speed",   ST_UINT16, &s.image.speed_kbps, 12.0f, 300.0f);
+  add("img.freq",    ST_FLOAT,  &s.image.freq_mhz,   430.0f, 440.0f);
+  add("img.power",   ST_INT8,   &s.image.power_dbm,  -9.0f, 22.0f);
+  add("img.repeat",  ST_UINT8,  &s.image.repeat,     0.0f, 5.0f);
+
   add("relay.1.min_mv",      ST_UINT16, &s.relay[0].min_voltage_mv,     11000.0f, 13000.0f);
   add("relay.1.restore_mv",  ST_UINT16, &s.relay[0].restore_voltage_mv, 11000.0f, 13000.0f);
   add("relay.1.debounce_ms", ST_UINT32, &s.relay[0].debounce_ms,        0.0f, 600000.0f);

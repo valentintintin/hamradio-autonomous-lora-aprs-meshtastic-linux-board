@@ -38,6 +38,10 @@ bool LittleFSClass::remove(const char* path) {
   return ::remove(resolvePath(path).c_str()) == 0;
 }
 
+bool LittleFSClass::rename(const char* from, const char* to) {
+  return ::rename(resolvePath(from).c_str(), resolvePath(to).c_str()) == 0;
+}
+
 bool LittleFSClass::mkdir(const char* path) {
   simMkdirs(resolvePath(path));
   return true;

@@ -1,8 +1,10 @@
 #include <unity.h>
 #include "config/SettingsRegistry.h"
+#include "config/SettingsCodec.h"
 #include "core/StringPrint.h"
 #include "core/Log.h"
 #include <cmath>
+#include <algorithm>
 #include <set>
 #include <string>
 
@@ -101,8 +103,6 @@ static void test_unknown_key() {
 // ---------- défauts ----------
 
 static void test_defaults_sane() {
-  TEST_ASSERT_EQUAL_UINT32(SETTINGS_MAGIC, s.magic);
-  TEST_ASSERT_EQUAL_UINT16(SETTINGS_VERSION, s.version);
   TEST_ASSERT_EQUAL_STRING("F4HVV-15", s.aprs.callsign);
   TEST_ASSERT_EQUAL_STRING("APRS", s.aprs.destination);
   TEST_ASSERT_EQUAL_STRING("Public", s.mesh_channels[0].name);
@@ -394,6 +394,92 @@ static void test_enum_unknown_stored_value_prints_question_mark() {
   TEST_ASSERT_EQUAL_STRING("?", getStr("system.log_level").c_str());
 }
 
+// ---------- fichier texte (writeText / applyLine) ----------
+
+static std::string writeText() {
+  static char buf[4096];
+  StringPrint sp(buf, sizeof(buf));
+  TEST_ASSERT_TRUE(reg.writeText(sp));
+  return buf;
+}
+
+// Rejoue le texte sur une struct neuve aux défauts, comme le chargement au boot.
+static void loadText(std::string text, Settings& into, SettingsRegistry& r) {
+  getDefaultSettings(into);
+  r.init(into);
+  char* save = nullptr;
+  for (char* l = strtok_r(&text[0], "\n", &save); l; l = strtok_r(nullptr, "\n", &save)) {
+    TEST_ASSERT_TRUE_MESSAGE(r.applyLine(l), l);
+  }
+}
+
+static void test_text_defaults_write_nothing() {
+  TEST_ASSERT_EQUAL_STRING("", writeText().c_str());
+}
+
+static void test_text_roundtrip() {
+  TEST_ASSERT_TRUE(reg.set("aprs.comment", "Digi  test 1"));
+  TEST_ASSERT_TRUE(reg.set("aprs.path", ""));
+  TEST_ASSERT_TRUE(reg.set("aprs.latitude", "45.123456"));
+  TEST_ASSERT_TRUE(reg.set("radio.aprs.power", "-9"));
+  TEST_ASSERT_TRUE(reg.set("aprs.interval.position", "604800000"));
+  TEST_ASSERT_TRUE(reg.set("system.log_level", "trace"));
+  TEST_ASSERT_TRUE(reg.set("relay.2.boot_on", s.relay[1].boot_on ? "false" : "true"));
+  const std::string text = writeText();
+  TEST_ASSERT_EQUAL_INT(7, (int)std::count(text.begin(), text.end(), '\n'));  // seulement les réglages modifiés
+
+  static Settings s2;
+  static SettingsRegistry r2;
+  loadText(text, s2, r2);
+  TEST_ASSERT_EQUAL_STRING("Digi  test 1", s2.aprs.comment);
+  TEST_ASSERT_EQUAL_STRING("", s2.aprs.path);
+  TEST_ASSERT_EQUAL_FLOAT(s.aprs.latitude, s2.aprs.latitude);
+  TEST_ASSERT_TRUE(s.aprs.latitude == s2.aprs.latitude);  // exact, pas à 4 décimales
+  TEST_ASSERT_EQUAL_INT8(-9, s2.radio.aprs_tx_power);
+  TEST_ASSERT_EQUAL_UINT32(604800000u, s2.aprs.intervalPosition_ms);
+  TEST_ASSERT_EQUAL_UINT8(s.system.log_level, s2.system.log_level);
+  TEST_ASSERT_EQUAL(s.relay[1].boot_on, s2.relay[1].boot_on);
+  TEST_ASSERT_EQUAL_STRING(text.c_str(), [&] {  // relu puis réécrit : texte identique
+    static char b[4096];
+    StringPrint sp(b, sizeof(b));
+    r2.writeText(sp);
+    return std::string(b);
+  }().c_str());
+}
+
+// Fichier écrit par une autre version : seules les lignes fautives sont perdues.
+static void test_apply_line_tolerates_other_versions() {
+  char unknown[] = "aprs.ancienne_cle 12";
+  char refused[] = "radio.aprs.sf 13";
+  char noValue[] = "aprs.callsign";
+  char empty[] = "";
+  char crlf[] = "radio.aprs.sf 9\r\n";
+  TEST_ASSERT_FALSE(reg.applyLine(unknown));
+  TEST_ASSERT_FALSE(reg.applyLine(refused));
+  TEST_ASSERT_FALSE(reg.applyLine(noValue));
+  TEST_ASSERT_FALSE(reg.applyLine(empty));
+  TEST_ASSERT_EQUAL_STRING("F4HVV-15", s.aprs.callsign);
+  TEST_ASSERT_TRUE(reg.applyLine(crlf));
+  TEST_ASSERT_EQUAL_UINT8(9, s.radio.aprs_sf);
+}
+
+// Pire cas (toutes les chaînes pleines, tout modifié) : le texte doit tenir dans SETTINGS_TEXT_MAX (zone EEPROM).
+// Échoue quand l'ajout de réglages fait déborder : agrandir la zone (MESHCORE_BACKUP_ADDR) ou réduire.
+static void test_text_worst_case_fits() {
+  for (int i = 0; i < reg.count(); i++) {
+    const SettingEntry* e = reg.entryAt(i);
+    if (e->type == ST_STRING) { std::string v(e->maxLen - 1, 'x'); reg.set(e->key, v.c_str()); }
+    else if (e->type == ST_BOOL) { char b[8]; reg.get(e->key, b, sizeof b); reg.set(e->key, strcmp(b, "true") ? "true" : "false"); }
+    else if (e->type == ST_ENUM8) reg.set(e->key, "trace");
+    else if (e->type == ST_FLOAT) { char v[32]; snprintf(v, sizeof v, "%.6f", e->hasRange ? e->min + (e->max - e->min) / 3.0f : -1.234567f); reg.set(e->key, v); }
+    else { char v[32]; snprintf(v, sizeof v, "%.0f", e->hasRange ? e->max : 99.0f); reg.set(e->key, v); }
+  }
+  static char buf[SETTINGS_TEXT_MAX + 1];
+  StringPrint sp(buf, sizeof(buf));
+  TEST_ASSERT_TRUE_MESSAGE(reg.writeText(sp), "texte des réglages plus long que SETTINGS_TEXT_MAX");
+  TEST_ASSERT_GREATER_THAN(2000, (int)strlen(buf));  // le test remplit bien tout
+}
+
 // ---------- listAll ----------
 
 static void test_list_all() {
@@ -440,5 +526,9 @@ int main() {
   RUN_TEST(test_enum_error_lists_choices);
   RUN_TEST(test_enum_unknown_stored_value_prints_question_mark);
   RUN_TEST(test_list_all);
+  RUN_TEST(test_text_worst_case_fits);
+  RUN_TEST(test_text_defaults_write_nothing);
+  RUN_TEST(test_text_roundtrip);
+  RUN_TEST(test_apply_line_tolerates_other_versions);
   return UNITY_END();
 }

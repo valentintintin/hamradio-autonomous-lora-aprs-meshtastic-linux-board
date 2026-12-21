@@ -178,11 +178,12 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 
 | Test | But | Résultat attendu |
 |---|---|---|
-| `test_first_boot_loads_defaults_and_persists_both` | premier démarrage sans aucun fichier | valeurs par défaut chargées, magic correct, `settings.json` créé dans LittleFS et dans l'EEPROM |
+| `test_first_boot_loads_defaults_and_persists_both` | premier démarrage sans aucun fichier | valeurs par défaut chargées, `settings.txt` créé dans LittleFS, `settings.bin` dans l'EEPROM simulée |
 | `test_save_then_load_roundtrip` | sauvegarde puis relecture | les valeurs modifiées (indicatif, SF, relais, mesh) sont relues à l'identique |
 | `test_littlefs_wins_and_refreshes_eeprom` | LittleFS prioritaire sur une EEPROM obsolète | le chargement renvoie la version LittleFS ; sans LittleFS, la relecture EEPROM donne aussi cette version (EEPROM rafraîchie) |
 | `test_eeprom_fallback_recreates_littlefs` | LittleFS perdu (flash reformatée) | réglages restaurés depuis l'EEPROM et fichier LittleFS recréé |
-| `test_corrupt_littlefs_falls_back_to_eeprom` | fichier LittleFS corrompu (JSON invalide) | réglages restaurés depuis l'EEPROM |
+| `test_corrupt_littlefs_falls_back_to_eeprom` | fichier LittleFS corrompu (aucune ligne `clé valeur` valide) | réglages restaurés depuis l'EEPROM |
+| `test_eeprom_crc_mismatch_rejected` | copie EEPROM dont un octet du texte est altéré, LittleFS absent | CRC refusé : défauts (`F4HVV-15`, SF 12), pas de réglages faux |
 | `test_both_corrupt_gives_defaults` | les deux copies corrompues | défauts chargés (`F4HVV-15`, SF 12) et les deux stockages sont réparés (relecture correcte) |
 | `test_without_eeprom` | gestionnaire sans EEPROM | sauvegarde réussie, aucun fichier EEPROM, relecture correcte |
 | `test_uninitialized_eeprom_is_ignored` | EEPROM présente mais non initialisée | sauvegarde sans échec, pas de fichier EEPROM, relecture via LittleFS |
@@ -191,7 +192,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_every_registry_key_survives_save_load` | tout réglage du registre survit à l'aller-retour | chaque clé relue après `save`/`load` donne la même valeur texte |
 
 ## test_cfg_registry
-`SettingsRegistry` (clés `set` / `get`) : structure de la table, défauts, bornes, types, chaînes, booléens, énumérés et `listAll`.
+`SettingsRegistry` (clés `set` / `get`) : structure de la table, défauts, bornes, types, chaînes, booléens, énumérés, `listAll` et fichier texte `clé valeur` (`writeText`/`applyLine`).
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -201,7 +202,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_mesh_channel_keys_exist_for_every_slot` | clés `mesh.channel.i.name` et `.region` pour tous les emplacements | pointeurs corrects pour chaque slot, aucune clé au-delà de `MAX_GROUP_CHANNELS` |
 | `test_init_repoints_and_resets_count` | `init()` rappelé (commande `defaults`) sur une autre struct | même nombre d'entrées, `set` agit sur la nouvelle struct et pas sur l'ancienne |
 | `test_unknown_key` | clés inconnues | `find` nul (y compris vide ou casse différente), `get` et `set` faux |
-| `test_defaults_sane` | valeurs par défaut cohérentes | magic, version, indicatif, canal Public, radios activées, seuil min < restauration pour chaque relais et pour le MPPT |
+| `test_defaults_sane` | valeurs par défaut cohérentes | indicatif, canal Public, radios activées, seuil min < restauration pour chaque relais et pour le MPPT |
 | `test_radio_enable_flags` | clés `aprs.enabled` / `mesh.enabled` | `set` bascule les booléens, valeur invalide refusée, `system.mode` n'existe plus |
 | `test_get_set_roundtrip_every_key` | ce que `get` affiche doit être accepté par `set` | pour chaque clé, `set(get)` réussit et la valeur est inchangée |
 | `test_bounds_every_ranged_key` | bornes de toutes les clés à plage | min et max acceptés, juste en dessous et au-dessus refusés, valeur conservée |
@@ -222,6 +223,10 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_enum_error_lists_choices` | erreur d'énuméré | le message cite la valeur fautive et la liste `none/error/warn/info/debug/trace` |
 | `test_enum_unknown_stored_value_prints_question_mark` | valeur stockée hors table | `get` affiche `?` |
 | `test_list_all` | `listAll` | une ligne par entrée, chaque clé présente, plage `[5..12]` et valeur `F4HVV-15` affichées |
+| `test_text_worst_case_fits` | texte au pire (toutes les chaînes pleines, tous les réglages modifiés) | tient dans `SETTINGS_TEXT_MAX` (zone EEPROM des réglages) ; plus de 2000 octets (le test remplit bien tout) |
+| `test_text_defaults_write_nothing` | fichier texte des réglages aux défauts | texte vide (seuls les réglages modifiés sont écrits) |
+| `test_text_roundtrip` | aller-retour texte : chaîne à espaces, chaîne vide, flottant, entier signé, uint32 maximal, énuméré, booléen | 7 lignes ; relu sur une struct neuve, valeurs identiques (flottant exact, pas arrondi à 4 décimales) ; réécrit, texte identique |
+| `test_apply_line_tolerates_other_versions` | lignes écrites par une autre version du firmware | clé inconnue, valeur hors bornes, ligne sans valeur ou vide refusées sans rien modifier ; fin de ligne `\r\n` acceptée |
 
 ## test_cli_commands
 `CommandHandler` appelé directement (sortie capturée) : dispatch, `get`/`set`/`list`/`save`/`defaults`, infos, `clockdate`, `history`/`eventlog`, `relay`, commandes APRS, `img` et `dfu`, en local (USB) et à distance (radio).
@@ -246,9 +251,9 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_set_radio_and_mesh_keys_with_radios_disabled` | radios désactivées : aucun rechargement radio tenté | réponses simples `... (non sauvé)`, canal MeshCore 1 nommé `Secours` |
 | `test_set_radio_key_with_aprs_enabled_reconfigures` | changement de fréquence radio 433 avec APRS actif | `radio.aprs.freq=433.9000 (non sauvé)`, fréquence 433.9, pas de message « échec » ni « occupée » |
 | `test_list_local_vs_remote` | `list` complet en local, réduit à distance | en-tête `--- Configuration ---` en local seulement ; clés `aprs.callsign` et `relay.4.boot_on` listées ; réponse locale plus longue |
-| `test_save_persists_and_reports` | `save` écrit réellement les réglages | `Sauvegardé`, `settings.json` créé, rechargement donne sf = 7 |
+| `test_save_persists_and_reports` | `save` écrit réellement les réglages | `Sauvegardé`, `settings.txt` créé, rechargement donne sf = 7 |
 | `test_save_reports_error_when_storage_fails` | échec d'écriture signalé à l'utilisateur | dossier de données remplacé par un fichier : réponse `Erreur save` |
-| `test_defaults_resets_and_repoints_registry` | `defaults` remet les valeurs d'usine sans sauvegarder | `Défauts chargés (non sauvé)`, sf 12 et indicatif d'origine ; le registre vise toujours la struct globale ; pas de `settings.json` |
+| `test_defaults_resets_and_repoints_registry` | `defaults` remet les valeurs d'usine sans sauvegarder | `Défauts chargés (non sauvé)`, sf 12 et indicatif d'origine ; le registre vise toujours la struct globale ; pas de `settings.txt` |
 | `test_info_commands` | commandes d'information | `uptime`, `status` commencent par `Uptime: ` ; `freemem` par `Heap: ` ; `version` contient ` \| `, `\nUp ` et `Heap ` |
 | `test_help_only_local` | l'aide n'est servie qu'en local (économie d'airtime) | local : contient `Commandes:` et toutes les commandes gérées ; distant : réponse vide mais commande traitée |
 | `test_clockdate_sets_rtc` | `clockdate` règle l'horloge en UTC | `RTC: 20/12/2026 13:45:10 UTC`, horloge à 1797774310 (+5 s max) ; année sur 4 chiffres acceptée |
@@ -295,7 +300,7 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 
 | Test | But | Résultat attendu |
 |---|---|---|
-| `test_layout_constants` | le simulateur recopie ces constantes en dur : elles ne doivent pas dériver | tailles d'en-tête (12), records (22 et 26), adresses 1024 / 3584 / 114688 / 131072 ; télémétrie et journal sans chevauchement, hors `Settings` |
+| `test_layout_constants` | le simulateur recopie ces constantes en dur : elles ne doivent pas dériver | tailles d'en-tête (12), records (22 et 26), adresses 3072 / 5632 / 114688 / 131072 ; télémétrie et journal sans chevauchement |
 | `test_event_codes_stable_and_named` | les codes d'événements déjà écrits ne se renumérotent jamais | codes 0 à 12 aux valeurs fixées ; chaque code connu a un nom distinct ; `EVENT_NONE`, code inconnu et 65535 donnent `?` |
 | `test_begin_blank_eeprom_initialises` | premier démarrage sur EEPROM vierge | `begin()` vrai, anneau initialisé, 5 slots, 0 record, lecture impossible |
 | `test_begin_requires_initialised_eeprom` | EEPROM non initialisée | `begin()` faux, anneau non initialisé, `add` refusé |

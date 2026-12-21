@@ -2,7 +2,6 @@
 #include <Arduino.h>
 
 #include "SimPaths.h"
-#include "SimSettingsJson.h"
 #include "hal/eeprom/TelemetryHistory.h"
 #include "hal/eeprom/EventLogHistory.h"
 #include "hal/eeprom/MeshcoreBackup.h"
@@ -34,7 +33,7 @@ Zone locateZone(uint32_t address, std::string& path) {
   char buf[48];
 
   if (address < MESHCORE_BACKUP_ADDR) {
-    path = dir + "/settings.json";
+    path = dir + "/settings.bin";  // octets bruts de toute la zone (en-tête + texte)
     return Zone::Settings;
   }
   if (address < kTelemetryAddr) {
@@ -182,6 +181,13 @@ bool writeStringToFile(const std::string& path, const std::string& content) {
 
 std::mutex g_eeprom_mutex;
 
+// Zones stockées en octets bruts : réglages et copie MeshCore. false pour les autres.
+bool rawZone(Zone zone, uint32_t& base, uint32_t& size) {
+  if (zone == Zone::Settings) { base = 0; size = MESHCORE_BACKUP_ADDR; return true; }
+  if (zone == Zone::Meshcore) { base = MESHCORE_BACKUP_ADDR; size = MESHCORE_BACKUP_BYTES; return true; }
+  return false;
+}
+
 }  // namespace
 
 bool M24M01Hal::begin() {
@@ -202,12 +208,16 @@ bool M24M01Hal::read(uint32_t address, uint8_t* data, size_t len) {
   std::string path;
   Zone zone = locateZone(address, path);
 
-  if (zone == Zone::Meshcore) {
+  uint32_t base, size;
+  if (rawZone(zone, base, size)) {
+    if (address + len > base + size) {
+      return false;
+    }
     std::string raw;
     readFileToString(path, raw);
-    raw.resize(MESHCORE_BACKUP_BYTES, '\xFF');
-    memcpy(data, raw.data() + (address - MESHCORE_BACKUP_ADDR), len);
-    return address + len <= kTelemetryAddr;
+    raw.resize(size, '\xFF');
+    memcpy(data, raw.data() + (address - base), len);
+    return true;
   }
 
   std::string json;
@@ -218,9 +228,6 @@ bool M24M01Hal::read(uint32_t address, uint8_t* data, size_t len) {
 
   bool ok;
   switch (zone) {
-    case Zone::Settings:
-      ok = settingsFromJson(json, *reinterpret_cast<Settings*>(data));
-      break;
     case Zone::TelemetryHeader:
       ok = headerFromJson(json, *reinterpret_cast<TelemetryHistoryHeader*>(data));
       break;
@@ -249,22 +256,20 @@ bool M24M01Hal::write(uint32_t address, const uint8_t* data, size_t len) {
   std::string path;
   Zone zone = locateZone(address, path);
 
-  if (zone == Zone::Meshcore) {
-    if (address + len > kTelemetryAddr) {
+  uint32_t base, size;
+  if (rawZone(zone, base, size)) {
+    if (address + len > base + size) {
       return false;
     }
     std::string raw;
     readFileToString(path, raw);
-    raw.resize(MESHCORE_BACKUP_BYTES, '\xFF');
-    memcpy(&raw[address - MESHCORE_BACKUP_ADDR], data, len);
+    raw.resize(size, '\xFF');
+    memcpy(&raw[address - base], data, len);
     return writeStringToFile(path, raw);
   }
 
   std::string json;
   switch (zone) {
-    case Zone::Settings:
-      json = settingsToJson(*reinterpret_cast<const Settings*>(data));
-      break;
     case Zone::TelemetryHeader:
       json = headerToJson(*reinterpret_cast<const TelemetryHistoryHeader*>(data));
       break;

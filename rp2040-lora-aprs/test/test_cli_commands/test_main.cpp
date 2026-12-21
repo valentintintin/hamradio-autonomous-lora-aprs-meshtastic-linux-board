@@ -300,7 +300,7 @@ static void test_list_local_vs_remote() {
 static void test_save_persists_and_reports() {
   run("set radio.aprs.sf 7");
   TEST_ASSERT_EQUAL_STRING("Sauvegardé\n", run("save").c_str());
-  TEST_ASSERT_TRUE(exists("/littlefs/settings.json"));
+  TEST_ASSERT_TRUE(exists("/littlefs/settings.txt"));
   Settings loaded{};
   SettingsManager m(&eeprom);
   m.load(loaded);
@@ -326,7 +326,7 @@ static void test_defaults_resets_and_repoints_registry() {
   run("set radio.aprs.sf 6");
   TEST_ASSERT_EQUAL_UINT8(6, settings.radio.aprs_sf);
   // et "defaults" ne sauvegarde pas
-  TEST_ASSERT_FALSE(exists("/littlefs/settings.json"));
+  TEST_ASSERT_FALSE(exists("/littlefs/settings.txt"));
 }
 
 // ---------- infos ----------

@@ -72,6 +72,9 @@ qui émet à vide peut griller.
 - [ ] `set aprs.enabled false` ou `set mesh.enabled false` → « Reboot requis », rien ne change avant `save`+`reboot` ; valeur invalide (`maybe`) → refusée
 - [ ] Réglages croisés non vérifiés : `set relay.1.min_mv 12500` + `set relay.1.restore_mv 12000` accepté → observer le comportement (oscillation ?) puis décider d'une validation
 - [ ] `set energy.mppt_pwr_on_mv 12000` avec `mppt_pwr_off_mv 12500` (on < off) accepté → comportement de la carte MPPT à observer
+- [ ] Fichier `/settings.txt` (texte `clé valeur`, réglages modifiés seulement) : premier boot après la mise à jour depuis le format binaire → « Aucune config trouvée, défauts chargés » (pas de reprise : à refaire à la main), `/settings.bin` supprimé ; réglages modifiés + `save` + reboot → « Chargée depuis LittleFS », valeurs gardées ; LittleFS effacé → « Chargée depuis EEPROM (copie vers LittleFS) », valeurs gardées
+- [ ] Coupure pendant `save` (plusieurs essais, alimentation coupée juste après la commande) → au boot, anciens ou nouveaux réglages complets, jamais un mélange ni les défauts
+- [ ] `aprs.latitude 45.123456` + `save` + reboot → même valeur au 6e chiffre (`get` n'en affiche que 4 : vérifier dans la balise)
 - [ ] `defaults` sans `save` puis `reboot` → config d'avant ; noter que `defaults` n'applique ni niveau de log ni radio ni seuils MPPT avant reboot
 
 ### 4. Horloge (RTC RX8025T)
@@ -96,7 +99,7 @@ qui émet à vide peut griller.
 - [ ] EEPROM absente au boot → « EEPROM non détectée », `history` → « Historique indisponible », `eventlog` → « Eventlog indisponible », reste du firmware normal
 - [ ] EEPROM débranchée à chaud → « Erreur écriture record » en W au prochain enregistrement, pas de blocage ; rebranchée → écritures reprises
 - [ ] Station météo éteinte ou muette > 3 × `weather.wh65b.interval` → les records suivants ont `temp_out` et `hum_out` vides dans `history` (sentinelle INT16_MIN / 0xFF en binaire) ; station rallumée → valeurs revenues
-- [ ] Après flash de ce firmware sur une carte déjà en service : « Historique initialisé » (l'historique repart à zéro, la zone a bougé) ; la capacité passe de 5166 à 5049 records
+- [ ] Après flash de ce firmware sur une carte déjà en service : « Historique initialisé » (l'historique repart à zéro, la zone a bougé) ; la capacité passe de 5049 à 4956 records (zone des réglages portée à 3 Ko) ; copie MeshCore aussi déplacée : réécrite dès ce boot (log « Copie EEPROM MeshCore mise à jour »)
 - [ ] À distance (APRS/MeshCore) : `history` → dernier record seul ; `history 5` → « Distant: dernier seul » ; `history dump` → « Série uniquement » (idem `eventlog`)
 
 ### 6. Mesures d'énergie et capteurs

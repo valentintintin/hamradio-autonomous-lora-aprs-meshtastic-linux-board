@@ -74,13 +74,12 @@ static void test_layout_constants() {
   TEST_ASSERT_EQUAL(22, sizeof(TelemetryRecord));
   TEST_ASSERT_EQUAL(26, sizeof(EventLogRecord));
   TEST_ASSERT_EQUAL(8, sizeof(EepromDumpHeader));
-  TEST_ASSERT_EQUAL_UINT32(1024, MESHCORE_BACKUP_ADDR);
-  TEST_ASSERT_EQUAL_UINT32(3584, TELEMETRY_HISTORY_ADDR);  // juste après la copie MeshCore (2560 octets)
+  TEST_ASSERT_EQUAL_UINT32(3072, MESHCORE_BACKUP_ADDR);
+  TEST_ASSERT_EQUAL_UINT32(5632, TELEMETRY_HISTORY_ADDR);  // juste après la copie MeshCore (2560 octets)
   TEST_ASSERT_EQUAL_UINT32(114688, EVENT_LOG_ADDR);
   TEST_ASSERT_EQUAL_UINT32(131072, M24M01_SIZE_BYTES);
-  // télémétrie et journal ne se chevauchent pas, et ne mordent pas sur Settings
+  // télémétrie et journal ne se chevauchent pas
   TEST_ASSERT_EQUAL_UINT32(M24M01_SIZE_BYTES - TELEMETRY_HISTORY_RESERVED_TAIL_BYTES, EVENT_LOG_ADDR);
-  TEST_ASSERT_TRUE(TELEMETRY_HISTORY_ADDR >= sizeof(Settings));
 }
 
 // Codes d'événements déjà écrits en EEPROM : ne jamais renuméroter.

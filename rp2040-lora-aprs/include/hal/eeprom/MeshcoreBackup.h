@@ -1,7 +1,6 @@
 #pragma once
 
 #include "M24M01Hal.h"
-#include "config/Settings.h"
 #include <FS.h>
 #include <stdint.h>
 
@@ -18,7 +17,7 @@
 // Total 26 + 96 + 1152 + 1162 = 2436 octets, arrondis à 10 pages de 256 = 2560.
 // En-tête (magic, version, longueur + CRC32 par bloc) puis blocs à offsets fixes.
 
-#define MESHCORE_BACKUP_ADDR   1024
+#define MESHCORE_BACKUP_ADDR   3072  // après les réglages (texte, SettingsManager.h)
 #define MESHCORE_BACKUP_BYTES  (10 * 256)
 
 #define MC_BACKUP_MAGIC    0x4D434250  // "MCBP"
@@ -44,8 +43,7 @@ constexpr uint32_t kMcBackupBlockOffset[MC_BLOCK_COUNT] = {
   sizeof(McBackupHeader) + MC_BACKUP_IDENTITY_MAX + MC_BACKUP_PREFS_MAX,
 };
 
-// Pas de chevauchement avec les réglages (avant) ni l'historique de télémétrie (après, cf. TelemetryHistory.h).
-static_assert(sizeof(Settings) <= MESHCORE_BACKUP_ADDR, "les réglages débordent sur la copie MeshCore");
+// Pas de chevauchement avec les réglages (avant, cf. SettingsManager.h) ni l'historique de télémétrie (après, cf. TelemetryHistory.h).
 static_assert(kMcBackupBlockOffset[MC_BLOCK_REGIONS] + MC_BACKUP_REGIONS_MAX <= MESHCORE_BACKUP_BYTES,
               "la copie MeshCore déborde de sa zone");
 static_assert(MESHCORE_BACKUP_BYTES % 256 == 0, "zone alignée sur les pages de l'EEPROM");

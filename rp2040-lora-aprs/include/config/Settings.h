@@ -3,8 +3,6 @@
 #include <stdint.h>
 #include <cstring>
 
-#define SETTINGS_MAGIC    0x34485656  // "4HVV"
-#define SETTINGS_VERSION  1
 
 struct AprsSettings {
   char callsign[10];
@@ -86,9 +84,6 @@ struct SystemSettings {
 #define RELAY_COUNT       4
 
 struct Settings {
-  uint32_t magic;
-  uint16_t version;
-
   AprsSettings aprs;
   RadioSettings radio;
   WeatherSettings weather;
@@ -114,8 +109,6 @@ struct Settings {
 };
 
 inline Settings getDefaultSettings(Settings &s) {
-  s.magic = SETTINGS_MAGIC;
-  s.version = SETTINGS_VERSION;
 
   strncpy(s.aprs.callsign, "F4HVV-15", sizeof(s.aprs.callsign));
   strncpy(s.aprs.destination, "APRS", sizeof(s.aprs.destination));

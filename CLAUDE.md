@@ -66,8 +66,8 @@ Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`
 Les commandes qui ont besoin d'une radio désactivée répondent qu'elle est désactivée. (Anciennement `system.mode`.)
 
 ### Mémoire EEPROM (M24M01, 128 Ko)
-`[0, 1024)` réglages (copie de LittleFS) · `[1024, 3584)` copie de secours MeshCore (identité, prefs, régions :
-`include/hal/eeprom/MeshcoreBackup.h`) · `[3584, 114688)` historique de télémétrie (5049 records) · `[114688, 131072)`
+`[0, 3072)` réglages (même texte que `/settings.txt`, en-tête + CRC32) · `[3072, 5632)` copie de secours MeshCore (identité, prefs, régions :
+`include/hal/eeprom/MeshcoreBackup.h`) · `[5632, 114688)` historique de télémétrie (4956 records) · `[114688, 131072)`
 journal d'événements. Les codes d'événements (`EventCode`) ne se renumérotent jamais (ajouter à la fin). Toute nouvelle
 zone : `static_assert` contre les chevauchements, et indiquer combien d'historique elle coûte. Un changement d'adresse
 ou de capacité d'un anneau le remet à zéro proprement (en-tête invalide).
@@ -102,7 +102,8 @@ Plusieurs builds en parallèle : préfixer par `PLATFORMIO_BUILD_DIR=<dossier pr
     ou retirer la ligne dans le même commit que le test.
   - `rp2040-lora-aprs/TESTS_CARTE.md` : reste à faire et plan de tests physiques sur la carte. Ajouter les tests
     sur carte de toute fonction nouvelle ou modifiée.
-- `SETTINGS_VERSION` : pas besoin de l'incrémenter tant que le projet n'est pas en production.
+- Réglages : texte `clé valeur` (clés du registre, valeurs différentes du défaut) dans LittleFS et en EEPROM, lisible
+  par l'ancien comme le nouveau firmware. Ne jamais réutiliser une clé avec un autre sens ou une autre unité : en créer une.
 - Commentaires courts, en français, sur le pourquoi.
 
 ## Choix de l'utilisateur (ne pas remettre en cause)

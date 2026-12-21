@@ -49,6 +49,12 @@ public:
 
   void listAll(Print& out) const;
 
+  // Fichier de réglages texte : une ligne « clé valeur » (forme de `set`) par réglage différent du défaut.
+  // Tolère les changements de version dans les deux sens (retour auto sur l'ancien slot) : une clé inconnue
+  // ou une valeur refusée ne fait perdre que cette clé. Ne jamais réutiliser une clé avec un autre sens.
+  bool writeText(Print& out) const;  // false : écriture incomplète
+  bool applyLine(char* line);        // false : ligne vide, sans valeur, clé inconnue ou valeur refusée
+
   const SettingEntry* entryAt(int index) const {
     return (index >= 0 && index < _count) ? &_entries[index] : nullptr;
   }
@@ -56,6 +62,9 @@ public:
 private:
   SettingEntry _entries[MAX_SETTINGS]{};
   int _count = 0;
+  Settings* _base = nullptr;  // struct pointée par init() : isDefault() y retrouve l'offset de chaque champ
+
+  bool isDefault(const SettingEntry* e, const Settings& defaults) const;
 
   void add(const char* key, SettingType type, void* ptr, uint8_t maxLen = 0);
   void add(const char* key, SettingType type, void* ptr, float min, float max);

@@ -53,9 +53,8 @@ static void test_first_boot_loads_defaults_and_persists_both() {
   SettingsManager m(eep);
   m.load(s);
   TEST_ASSERT_EQUAL_STRING("F4HVV-15", s.aprs.callsign);
-  TEST_ASSERT_EQUAL_UINT32(SETTINGS_MAGIC, s.magic);
-  TEST_ASSERT_TRUE(exists("/littlefs/settings.json"));
-  TEST_ASSERT_TRUE(exists("/eeprom/settings.json"));
+  TEST_ASSERT_TRUE(exists("/littlefs/settings.txt"));
+  TEST_ASSERT_TRUE(exists("/eeprom/settings.bin"));
 }
 
 static void test_save_then_load_roundtrip() {
@@ -80,7 +79,7 @@ static void test_littlefs_wins_and_refreshes_eeprom() {
   expectModified(s);
 
   SettingsManager fromEeprom(eep);        // supprime LittleFS : relit l'EEPROM
-  TEST_ASSERT_EQUAL(0, remove(path("/littlefs/settings.json").c_str()));
+  TEST_ASSERT_EQUAL(0, remove(path("/littlefs/settings.txt").c_str()));
   Settings r;
   fromEeprom.load(r);
   expectModified(r);
@@ -91,27 +90,43 @@ static void test_eeprom_fallback_recreates_littlefs() {
   SettingsManager m(eep);
   Settings src = modified();
   TEST_ASSERT_TRUE(m.save(src));
-  TEST_ASSERT_EQUAL(0, remove(path("/littlefs/settings.json").c_str()));
+  TEST_ASSERT_EQUAL(0, remove(path("/littlefs/settings.txt").c_str()));
   m.load(s);
   expectModified(s);
-  TEST_ASSERT_TRUE(exists("/littlefs/settings.json"));
+  TEST_ASSERT_TRUE(exists("/littlefs/settings.txt"));
 }
 
 static void test_corrupt_littlefs_falls_back_to_eeprom() {
   SettingsManager m(eep);
   Settings src = modified();
   TEST_ASSERT_TRUE(m.save(src));
-  writeFile("/littlefs/settings.json", "{ pas du json");
+  writeFile("/littlefs/settings.txt", "{ pas du texte de réglages");
   m.load(s);
   expectModified(s);
+}
+
+// Copie EEPROM altérée (un octet du texte) et LittleFS perdu : le CRC la rejette, défauts plutôt que réglages faux.
+static void test_eeprom_crc_mismatch_rejected() {
+  SettingsManager m(eep);
+  Settings src = modified();
+  TEST_ASSERT_TRUE(m.save(src));
+  TEST_ASSERT_EQUAL(0, remove(path("/littlefs/settings.txt").c_str()));
+  FILE* f = fopen(path("/eeprom/settings.bin").c_str(), "r+b");
+  TEST_ASSERT_NOT_NULL(f);
+  fseek(f, sizeof(SettingsEepromHeader) + 2, SEEK_SET);
+  fputc('#', f);
+  fclose(f);
+  m.load(s);
+  TEST_ASSERT_EQUAL_STRING("F4HVV-15", s.aprs.callsign);
+  TEST_ASSERT_EQUAL_UINT8(12, s.radio.aprs_sf);
 }
 
 static void test_both_corrupt_gives_defaults() {
   SettingsManager m(eep);
   Settings src = modified();
   TEST_ASSERT_TRUE(m.save(src));
-  writeFile("/littlefs/settings.json", "\x01\x02garbage");
-  writeFile("/eeprom/settings.json", "[[[");
+  writeFile("/littlefs/settings.txt", "\x01\x02garbage");
+  writeFile("/eeprom/settings.bin", "[[[");
   m.load(s);
   TEST_ASSERT_EQUAL_STRING("F4HVV-15", s.aprs.callsign);
   TEST_ASSERT_EQUAL_UINT8(12, s.radio.aprs_sf);
@@ -126,7 +141,7 @@ static void test_without_eeprom() {
   SettingsManager m(nullptr);
   Settings src = modified();
   TEST_ASSERT_TRUE(m.save(src));
-  TEST_ASSERT_FALSE(exists("/eeprom/settings.json"));
+  TEST_ASSERT_FALSE(exists("/eeprom/settings.bin"));
   m.load(s);
   expectModified(s);
 }
@@ -136,7 +151,7 @@ static void test_uninitialized_eeprom_is_ignored() {
   SettingsManager m(&cold);
   Settings src = modified();
   TEST_ASSERT_TRUE(m.save(src));  // ne doit pas échouer à cause de l'EEPROM absente
-  TEST_ASSERT_FALSE(exists("/eeprom/settings.json"));
+  TEST_ASSERT_FALSE(exists("/eeprom/settings.bin"));
   m.load(s);
   expectModified(s);
 }
@@ -145,10 +160,10 @@ static void test_setEeprom_late_binding() {
   SettingsManager m;
   Settings src = modified();
   TEST_ASSERT_TRUE(m.save(src));
-  TEST_ASSERT_FALSE(exists("/eeprom/settings.json"));
+  TEST_ASSERT_FALSE(exists("/eeprom/settings.bin"));
   m.setEeprom(eep);
   TEST_ASSERT_TRUE(m.save(src));
-  TEST_ASSERT_TRUE(exists("/eeprom/settings.json"));
+  TEST_ASSERT_TRUE(exists("/eeprom/settings.bin"));
 }
 
 // Usure EEPROM : un chargement avec une copie identique ne réécrit pas.
@@ -157,11 +172,11 @@ static void test_identical_eeprom_not_rewritten() {
   Settings src = modified();
   TEST_ASSERT_TRUE(m.save(src));
   struct stat before, after;
-  TEST_ASSERT_EQUAL(0, stat(path("/eeprom/settings.json").c_str(), &before));
+  TEST_ASSERT_EQUAL(0, stat(path("/eeprom/settings.bin").c_str(), &before));
   usleep(20000);
   m.load(s);
   TEST_ASSERT_TRUE(m.save(s));
-  TEST_ASSERT_EQUAL(0, stat(path("/eeprom/settings.json").c_str(), &after));
+  TEST_ASSERT_EQUAL(0, stat(path("/eeprom/settings.bin").c_str(), &after));
   TEST_ASSERT_EQUAL(before.st_mtim.tv_sec, after.st_mtim.tv_sec);
   TEST_ASSERT_EQUAL(before.st_mtim.tv_nsec, after.st_mtim.tv_nsec);
 
@@ -169,7 +184,7 @@ static void test_identical_eeprom_not_rewritten() {
   Settings changed = modified();
   changed.radio.aprs_sf = 11;
   TEST_ASSERT_TRUE(m.save(changed));
-  TEST_ASSERT_EQUAL(0, stat(path("/eeprom/settings.json").c_str(), &after));
+  TEST_ASSERT_EQUAL(0, stat(path("/eeprom/settings.bin").c_str(), &after));
   TEST_ASSERT_TRUE(after.st_mtim.tv_sec != before.st_mtim.tv_sec || after.st_mtim.tv_nsec != before.st_mtim.tv_nsec);
 }
 
@@ -206,6 +221,7 @@ int main() {
   RUN_TEST(test_littlefs_wins_and_refreshes_eeprom);
   RUN_TEST(test_eeprom_fallback_recreates_littlefs);
   RUN_TEST(test_corrupt_littlefs_falls_back_to_eeprom);
+  RUN_TEST(test_eeprom_crc_mismatch_rejected);
   RUN_TEST(test_both_corrupt_gives_defaults);
   RUN_TEST(test_without_eeprom);
   RUN_TEST(test_uninitialized_eeprom_is_ignored);

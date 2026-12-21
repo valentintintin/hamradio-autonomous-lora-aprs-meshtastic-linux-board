@@ -17,6 +17,7 @@ static const EnumNameEntry LOG_LEVEL_NAMES[] = {
 
 void SettingsRegistry::init(Settings& s) {
   _count = 0;
+  _base = &s;
 
   add("aprs.callsign",       ST_STRING, s.aprs.callsign,       sizeof(s.aprs.callsign));
   add("aprs.destination",    ST_STRING, s.aprs.destination,     sizeof(s.aprs.destination));
@@ -358,4 +359,51 @@ void SettingsRegistry::listAll(Print& out) const {
       out.printf("  %-30s = %s\n", _entries[i].key, buf);
     }
   }
+}
+
+static size_t valueSize(const SettingEntry* e) {
+  switch (e->type) {
+    case ST_STRING: return e->maxLen;
+    case ST_FLOAT:
+    case ST_UINT32: return 4;
+    case ST_INT16:
+    case ST_UINT16: return 2;
+    default: return 1;
+  }
+}
+
+bool SettingsRegistry::isDefault(const SettingEntry* e, const Settings& defaults) const {
+  const uint8_t* d = (const uint8_t*)&defaults + ((const uint8_t*)e->ptr - (const uint8_t*)_base);
+  if (e->type == ST_STRING) return strncmp((const char*)e->ptr, (const char*)d, e->maxLen) == 0;
+  return memcmp(e->ptr, d, valueSize(e)) == 0;
+}
+
+bool SettingsRegistry::writeText(Print& out) const {
+  if (!_base) return false;
+  Settings* defaults = new Settings;
+  getDefaultSettings(*defaults);
+  bool ok = true;
+  char value[96], line[160];
+  for (int i = 0; i < _count && ok; i++) {
+    const SettingEntry* e = &_entries[i];
+    if (isDefault(e, *defaults)) continue;
+    if (e->type == ST_FLOAT) {
+      snprintf(value, sizeof(value), "%.9g", *(const float*)e->ptr);  // relecture exacte (get n'affiche que 4 décimales)
+    } else {
+      get(e->key, value, sizeof(value));
+    }
+    const int n = snprintf(line, sizeof(line), "%s %s\n", e->key, value);
+    ok = n > 0 && n < (int)sizeof(line) && out.write((const uint8_t*)line, n) == (size_t)n;
+  }
+  delete defaults;
+  return ok;
+}
+
+bool SettingsRegistry::applyLine(char* line) {
+  const size_t n = strcspn(line, "\r\n");
+  line[n] = '\0';
+  char* sp = strchr(line, ' ');
+  if (!sp) return false;
+  *sp = '\0';
+  return set(line, sp + 1);  // la valeur est le reste de la ligne : espaces des chaînes conservés
 }

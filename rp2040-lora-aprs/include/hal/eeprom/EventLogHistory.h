@@ -7,8 +7,8 @@
 
 #include "target.h"
 
-// Plan mémoire EEPROM (128KB) : [0,1024) Settings · [1024,3584) copie de secours MeshCore
-// (MeshcoreBackup.h) · [3584,114688) TelemetryHistory · [114688=EVENT_LOG_ADDR, 131072) EventLogHistory.
+// Plan mémoire EEPROM (128KB) : [0,3072) réglages en texte (SettingsManager.h) · [3072,5632) copie de secours MeshCore
+// (MeshcoreBackup.h) · [5632,114688) TelemetryHistory · [114688=EVENT_LOG_ADDR, 131072) EventLogHistory.
 // Les tailles réservées doivent rester cohérentes avec TELEMETRY_HISTORY_RESERVED_TAIL_BYTES
 // (static_assert dans TelemetryHistory.h).
 

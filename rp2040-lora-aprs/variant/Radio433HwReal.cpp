@@ -151,6 +151,15 @@ bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t pow
 }
 
 bool Radio433HwReal::emitFm(float freqMhz, int8_t powerDbm, HeartbeatTask hb, FmFill fill, const void* arg) {
+  // Une émission est plafonnée (FM_MAX_EMISSION_MS) : un écrivain flash attend au plus ce temps. On la mesure avant de
+  // passer la porteuse plutôt que de la tronquer en cours de route.
+  FmDurationSink len;
+  fill(len, arg);
+  if (len.ms() + 50 > FM_MAX_EMISSION_MS) {
+    LOG_E(CW_TAG, "Émission de %lu ms refusée (plafond %d ms)", (unsigned long)len.ms(), FM_MAX_EMISSION_MS);
+    return false;
+  }
+
   bool ok = false;
   // beginFSK() (via switchToFsk...) met la puce en GFSK avec DIO2 en commutateur RF, seul état où RadioLib
   // accepte transmitDirect(). Sa fréquence importe peu : setFrequency() règle ensuite la porteuse.
@@ -178,13 +187,15 @@ struct CwJob {
 void Radio433HwReal::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm,
                                 HeartbeatTask hb) {
   LOG_I(CW_TAG, "Début CW (%s x%u, %u WPM, %.3f MHz, %d dBm)", callsign, repeats, wpm, freqMhz, powerDbm);
+  // Un indicatif par émission (le plafond de durée s'applique à chacune) ; entre deux, une écriture flash peut passer.
   const CwJob job = {callsign, repeats, wpm};
-  const bool ok = emitFm(freqMhz, powerDbm, hb, [](FmSink& out, const void* a) {
-    const CwJob& j = *static_cast<const CwJob*>(a);
-    for (uint8_t i = 0; i < j.repeats; i++) {
+  bool ok = true;
+  for (uint8_t i = 0; i < repeats && ok; i++) {
+    ok = emitFm(freqMhz, powerDbm, hb, [](FmSink& out, const void* a) {
+      const CwJob& j = *static_cast<const CwJob*>(a);
       fmMorse(out, j.callsign, j.wpm);
-    }
-  }, &job);
+    }, &job);
+  }
   LOG_I(CW_TAG, "%s", ok ? "CW terminée" : "CW en échec");
 }
 

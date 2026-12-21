@@ -12,6 +12,7 @@
 #else
 #include <AbSlot.h>
 #include "core/Reboot.h"
+#include "fm/FmFlashGuard.h"
 #endif
 
 extern CommandHandler command_handler;
@@ -61,8 +62,16 @@ void taskCli(void* params) {
 #ifndef NATIVE_BUILD
           } else if (strncmp(cmd, "ota ", 4) == 0) {
             // Image installée dans l'autre slot, lancée à l'essai au reboot (retour auto sur l'ancien si elle ne tient pas).
-            if (AbSlot::otaCommand(cmd + 4, Serial, [] { heartbeat(HB_CLI); })) {
-              requestReboot(false, REBOOT_DELAY_LOCAL_MS);
+            // Garde flash prise pour toute la commande : aucune émission FM ne démarre pendant le transfert (une
+            // écriture bloquée jusqu'à 6 s ferait expirer l'hôte) ; refusée si une émission est en cours.
+            if (!fm_flash_guard.tryEnterFlash()) {
+              Serial.println("Émission radio en cours, réessayer");
+            } else {
+              const bool ok = AbSlot::otaCommand(cmd + 4, Serial, [] { heartbeat(HB_CLI); });
+              fm_flash_guard.leaveFlash();
+              if (ok) {
+                requestReboot(false, REBOOT_DELAY_LOCAL_MS);
+              }
             }
 #else
           } else if (simHandleCommand(cmd, Serial)) {

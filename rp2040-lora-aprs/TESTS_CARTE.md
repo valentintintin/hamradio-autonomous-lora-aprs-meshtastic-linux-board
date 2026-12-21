@@ -185,6 +185,12 @@ quand un déclencheur existera.
 - [ ] Journal de fin d'émission `FM : N échantillons, L en retard (max X µs), U sous-alimentations, B BUSY expirés` : `en retard` < 0,1 % des échantillons, 0 sous-alimentation, 0 BUSY expiré, MeshCore actif et trafic 868 pendant l'émission (les IRQ qui tomberaient sur le cœur 1 apparaissent ici)
 - [ ] `save` (écriture flash) pendant l'émission : l'émission continue, quelques `en retard` (cœur 1 gelé le temps de l'écriture), pas de reboot
 - [ ] Émission longue (`cw.wpm 5`, `cw.repeats 10`, environ 3 min) : aucun reboot watchdog, les autres tâches continuent (balise, capteurs, énergie, CLI réactive), journal `FM` en fin
+- [ ] Garde flash : `save` (ou `set` + `save`) pendant une émission FM : la commande attend la fin de l'émission (6 s au plus), répond « Sauvegardé », l'émission n'est pas perturbée (`en retard` ne monte pas) ; la tâche CLI ne reboote pas
+- [ ] Garde flash : émission demandée pendant un `save` : l'émission passe après l'écriture (journal « Écriture flash en cours, émission refusée » seulement si l'écriture dépasse 1 s)
+- [ ] `ota` pendant une émission FM : « Émission radio en cours, réessayer » ; `ota` en cours : une émission demandée est refusée (journal) et le transfert n'est pas ralenti
+- [ ] Confirmation du slot (5 min saines après un `ota`) pendant une émission FM : reportée de 2 s en 2 s, faite à la fin ; aucun reboot watchdog
+- [ ] Émission CW trop longue (`cw.wpm 5`, indicatif de 7 caractères) : refusée sans passer la porteuse (« Émission de N ms refusée (plafond 6000 ms) ») ; à 20 wpm : émise
+- [ ] Écriture MeshCore (tâche mesh : `mesh set name x` pendant l'émission) : attend la fin, aucun reboot
 - [ ] Aucune collision SPI : pendant l'émission, `set radio.aprs.freq ...` → « Radio occupée », cycle météo → « Radio 433 occupée, cycle météo sauté », aucun échec RadioHealth/SelfHeal sur la 433
 - [ ] Radio 433 absente ou BUSY forcé haut : l'émission s'abandonne en moins d'une seconde (journal « ANOMALIE »), carte vivante, pas de reboot, LoRa revenu si la puce répond
 - [ ] Après l'émission : réception LoRa APRS normale (vitesse SPI restaurée), `status` sans erreur radio

@@ -316,6 +316,20 @@ AFSK Bell 202 du moteur FM, sans matériel : CRC, trame AX.25 UI depuis le texte
 | `test_afsk_roundtrip_decodes_to_same_frame_with_valid_fcs` | aller-retour par un décodeur HDLC indépendant | trame identique (octets 0x7E et 0xFF dans l'info : bourrage dense), FCS correcte, résidu AX.25 valide, 12 fanions (10 de préambule + 2 de fin) |
 | `test_afsk_roundtrip_all_ones_and_empty` | trame faite de 1, trame vide ou trop grande | trame retrouvée à l'identique ; trame vide ou plus grande que le plafond : aucun événement |
 
+## test_fm_guard
+Garde flash/FM (`FmFlashGuard`) : une émission FM et une écriture flash ne se recouvrent jamais ; durées contre les plafonds. Sans matériel.
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_fm_and_flash_are_mutually_exclusive` | exclusion mutuelle émission / écriture | pendant l'émission : écriture et 2e émission refusées ; pendant une écriture : émission refusée ; chaque côté repasse une fois l'autre relâché |
+| `test_flash_sections_nest_and_hold_fm_off_until_all_left` | sections d'écriture imbriquées (OTA + pages) | l'émission reste refusée tant que toutes les sections ne sont pas relâchées |
+| `test_flash_never_blocks_without_emission` | pas de blocage sans émission | 20000 entrées/sorties d'écriture réussies, garde libre ensuite |
+| `test_unbalanced_release_is_harmless` | relâchements en trop | l'état ne devient jamais « FM » par erreur, un `leaveFm` ne touche pas une section flash et inversement |
+| `test_no_overlap_under_contention` | course entre un fil « émission » et deux fils « écriture » | 0 recouvrement mesuré, les deux côtés progressent, garde libre à la fin |
+| `test_duration_sink_measures_events` | mesure de durée avant émission | 60 ms + 120 ms = 180 ms |
+| `test_emission_cap_below_watchdog_thresholds` | plafond d'émission = attente maximale d'un écrivain | `FM_MAX_EMISSION_MS` < 8000 (chien matériel) et plafond + attente de begin() < 20 s (seuil CLI) |
+| `test_afsk_worst_case_fits_in_cap` | l'AFSK tient dans le plafond | trame AX.25 maximale (bourrage maximal, TXDELAY 45) et trame APRS courante (< 1,5 s) sous 6 s |
+| `test_cw_callsign_fits_at_normal_speed_and_is_refused_when_too_slow` | la CW tient dans le plafond, sinon refusée | « F4ISE-7 » à 20 wpm passe ; à 5 wpm (~20 s) dépasse : refusée par `emitFm` |
+
 ## test_fm_gen
 Générateur d'événements CW (Morse) du moteur FM (`fmMorse`), sans matériel.
 | Test | But | Résultat attendu |

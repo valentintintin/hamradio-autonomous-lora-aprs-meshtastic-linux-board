@@ -8,6 +8,7 @@
 #define TAG "FM"
 
 FmEngine fm_engine;
+FmFlashGuard fm_flash_guard;
 
 #define FM_SPI_BAUD        16000000u    // maximum du SX126x
 #define FM_PRIORITY        (configMAX_PRIORITIES - 2)  // juste sous IdleCore1 (31), qui doit pouvoir geler le cœur pour une écriture flash
@@ -16,7 +17,7 @@ FmEngine fm_engine;
 #define FM_RESYNC_US       250          // au-delà (4 échantillons : écriture flash, IRQ longue) on perd le temps plutôt que de rattraper en rafale
 #define FM_BUSY_TIMEOUT_US 1000         // mesuré : BUSY max 38 µs ; une puce muette ne doit pas bloquer le cœur
 #define FM_BUSY_FAULT      20           // BUSY expirés consécutifs : radio morte, on abandonne
-#define FM_MAX_SAMPLES     (16000u * 300u)  // plafond d'une émission (5 min) : si l'appelant disparaît, la porteuse s'arrête
+#define FM_MAX_SAMPLES     (FM_MAX_EMISSION_MS * 16u)  // plafond d'une émission (16 échantillons/ms) : borne aussi l'attente des écrivains flash
 #define FM_RAMP_TAIL_US    6000         // silence final : plus long que la rampe de 5 ms
 #define FM_STALL_MS        2000         // plus aucun échantillon consommé : moteur tombé
 
@@ -40,6 +41,12 @@ static inline __attribute__((always_inline)) bool sendCmd(spi_hw_t* hw, uint8_t 
   hw->icr = SPI_SSPICR_RORIC_BITS;
   gpio_put(nss, 1);
   return true;
+}
+
+void FmEngine::releaseGuard() {
+  if (__atomic_exchange_n(&_guardHeld, false, __ATOMIC_ACQ_REL)) {
+    fm_flash_guard.leaveFm();
+  }
 }
 
 void FmEngine::taskEntry(void* self) {
@@ -93,6 +100,7 @@ void __not_in_flash_func(FmEngine::run)() {
   _late = late;
   _maxLagUs = maxLag;
   _busyTimeouts = timeouts;
+  releaseGuard();  // avant _active : un begin() qui enchaîne doit retrouver la garde libre
   _active = false;
 }
 
@@ -104,8 +112,20 @@ bool FmEngine::begin(spi_inst_t* spi, uint8_t nss, uint8_t busy, uint32_t frf, H
     spi_set_baudrate(_spi, _savedBaud);
     _running = false;
   }
+  // Une écriture flash en cours (quelques ms) passe d'abord ; la garde empêche ensuite toute écriture jusqu'à la fin.
+  const uint32_t t0 = millis();
+  while (!fm_flash_guard.tryEnterFm()) {
+    if (millis() - t0 > FM_BEGIN_WAIT_MS) {
+      LOG_W(TAG, "Écriture flash en cours, émission refusée");
+      return false;
+    }
+    vTaskDelay(1);
+    heartbeat(hb);
+  }
+  _guardHeld = true;
   if (!_task && xTaskCreateAffinitySet(taskEntry, "fm", FM_STACK_WORDS, this, FM_PRIORITY, 1u << 1, &_task) != pdPASS) {
     _task = nullptr;
+    releaseGuard();
     LOG_E(TAG, "Création de la tâche impossible");
     return false;
   }
@@ -129,6 +149,7 @@ bool FmEngine::begin(spi_inst_t* spi, uint8_t nss, uint8_t busy, uint32_t frf, H
     _stop = true;  // si la tâche démarre quand même, elle sort aussitôt
     spi_set_baudrate(spi, _savedBaud);
     _running = false;
+    releaseGuard();
     LOG_E(TAG, "Le moteur ne démarre pas");
     return false;
   }

@@ -12,6 +12,7 @@
 #include <Timer.h>
 #ifndef NATIVE_BUILD
 #include <AbSlot.h>
+#include "fm/FmFlashGuard.h"
 #endif
 
 // Le compteur de reboots watchdog consécutifs vit dans un registre "scratch"
@@ -168,6 +169,7 @@ void taskWatchdog(void* params) {
 
   Timer healthy_uptime_timer(WATCHDOG_HEALTHY_UPTIME_MS);
   bool healthy_uptime_reached = false;
+  bool slot_confirm_pending = false;  // posé à l'uptime sain, tenté sans attendre (cf. garde flash/FM)
   Timer rtc_retry_timer(60000);  // sans puce RTC, une tentative par minute seulement
 
   i2c_bus.scan();  // relevé des composants qui répondent, une fois le boot terminé
@@ -212,12 +214,20 @@ void taskWatchdog(void* params) {
         watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = 0;
         LOG_D(TAG, "Uptime sain atteint, compteur de reboots watchdog remis à zéro");
 #ifndef NATIVE_BUILD
-        // Slot à l'essai (après un ota) : le bootloader revient à l'ancien tant qu'il n'est pas confirmé.
+        slot_confirm_pending = true;
+#endif
+      }
+#ifndef NATIVE_BUILD
+      // Slot à l'essai (après un ota) : le bootloader revient à l'ancien tant qu'il n'est pas confirmé. Cette tâche ne
+      // doit jamais attendre (le chien matériel est à 8 s) : pendant une émission FM la confirmation est reportée.
+      if (slot_confirm_pending && fm_flash_guard.tryEnterFlash()) {
+        slot_confirm_pending = false;
         if (!AbSlot::confirm()) {
           LOG_E(TAG, "Confirmation du slot impossible");
         }
-#endif
+        fm_flash_guard.leaveFlash();
       }
+#endif
     } else {
       LOG_E(TAG, "Watchdog non nourri — reboot correcteur imminent (<=%dms)", WATCHDOG_TIMEOUT_MS);
     }

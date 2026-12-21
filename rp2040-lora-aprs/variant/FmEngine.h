@@ -1,6 +1,7 @@
 #pragma once
 
 #include "fm/FmGen.h"
+#include "fm/FmFlashGuard.h"
 #include "fm/FmSynth.h"
 #include "tasks/task_heartbeat.h"
 #include <hardware/spi.h>
@@ -21,10 +22,12 @@ public:
   bool begin(spi_inst_t* spi, uint8_t nss, uint8_t busy, uint32_t frf, HeartbeatTask hb);
   void put(uint16_t hz, uint32_t dur) override;  // attend de la place (heartbeat) ; ignoré si le moteur est tombé
   bool finish();                                 // vide la file, rampe de fin, rend la SPI ; false si anomalie
+  void abort() { _fault = true; _stop = true; }  // arrêt immédiat (à l'échantillon suivant), depuis n'importe quelle tâche
 
 private:
   static void taskEntry(void* self);
   void run();
+  void releaseGuard();  // la garde flash n'est rendue qu'une fois, par la boucle ou par begin() en échec
 
   FmEventQueue _queue;
   FmSynth _synth;
@@ -34,6 +37,7 @@ private:
   uint32_t _frf = 0, _savedBaud = 0;
   HeartbeatTask _hb = HB_CLI;
 
+  volatile bool _guardHeld = false;  // begin() a pris fm_flash_guard
   volatile bool _running = false;  // begin() fait, finish() pas encore terminé
   volatile bool _active = false;   // la boucle serrée tourne
   volatile bool _stop = false;

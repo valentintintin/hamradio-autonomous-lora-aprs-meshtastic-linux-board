@@ -53,6 +53,13 @@ Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`
 - **Moteur FM** (`variant/FmEngine.*`, `include/fm/`) : CW (et AFSK) modulent la porteuse du 433 en réécrivant `SetRfFrequency` à 16 kHz.
   Le producteur appelle `pause()`, la radio en `transmitDirect()`, puis `fm_engine.begin()`/`put()`/`finish()` ; entre `begin()` et `finish()` la
   SPI0 appartient au cœur 1 : aucun appel RadioLib. Le moteur coupe lui-même la porteuse (`SetStandby`) à sa sortie.
+- **Garde flash/FM** (`include/fm/FmFlashGuard.h`, `variant/FmFlashWrap.cpp`) : pendant une émission FM le cœur 1 tourne
+  interruptions masquées et ne peut plus être « idlé » ; une écriture flash (LittleFS, AbSlot) qui l'attendrait bloquerait.
+  Toute écriture passe par `rp2040.idleOtherCore()`, redirigée (`-Wl,--wrap`) vers la garde : elle attend la fin de
+  l'émission (plafond `FM_MAX_EMISSION_MS` = 6 s, sous les 8 s du chien matériel et les 20 s de la tâche CLI), et aucune
+  émission ne démarre pendant une écriture. Une tâche qui ne doit jamais attendre (watchdog) ou qui garde le flash
+  longtemps (`ota`) prend `fm_flash_guard.tryEnterFlash()` elle-même et renonce/diffère si elle échoue. Une nouvelle
+  écriture flash passe par LittleFS/AbSlot (donc par la garde), jamais par `flash_range_*` directement.
 - **Radio 868 / MeshCore** : la boucle MeshCore n'est **pas** thread-safe. Toute action dessus s'exécute dans la tâche
   mesh (`meshRunCommand()`, `requestChannelReload()`), jamais depuis une autre tâche.
 - **I2C** : tout accès passe par `I2CBus::lock()`, y compris dans les pilotes de lib (RTC encapsulée).

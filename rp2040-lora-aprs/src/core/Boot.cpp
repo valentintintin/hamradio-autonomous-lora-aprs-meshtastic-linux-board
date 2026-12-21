@@ -257,23 +257,34 @@ void bootInitMeshAndAprs() {
   }
 }
 
+// Tâche qui touche une radio (donc attachInterrupt() via RadioLib, pause()/resume(), switchToLora()) : épinglée sur
+// le cœur 0. Une IRQ GPIO (DIO1) n'est activée que sur le cœur qui appelle attachInterrupt() ; le cœur 1 est réservé
+// au moteur FM, qui y masque les interruptions pendant l'émission : aucune IRQ radio ne doit y atterrir.
+static void createRadioTask(TaskFunction_t fn, const char* name, uint32_t stack, unsigned prio) {
+#ifndef NATIVE_BUILD
+  xTaskCreateAffinitySet(fn, name, stack, nullptr, prio, 1u << 0, nullptr);
+#else
+  xTaskCreate(fn, name, stack, nullptr, prio, nullptr);
+#endif
+}
+
 void bootCreateTasks() {
   LOG_I("RTOS", "Création des tasks...");
 
   if (settings.system.mesh_enabled) {
-    xTaskCreate(taskMeshLoop, "mesh", TASK_STACK_MESH, nullptr, TASK_PRIO_MESH_LOOP, nullptr);
+    createRadioTask(taskMeshLoop, "mesh", TASK_STACK_MESH, TASK_PRIO_MESH_LOOP);
   }
 
   if (settings.system.aprs_enabled) {
-    xTaskCreate(taskAprsLoop,   "aprs",    TASK_STACK_APRS,    nullptr, TASK_PRIO_APRS_LOOP, nullptr);
+    createRadioTask(taskAprsLoop,   "aprs",    TASK_STACK_APRS,    TASK_PRIO_APRS_LOOP);
     xTaskCreate(taskAprsBeacon, "beacon",  TASK_STACK_BEACON,  nullptr, TASK_PRIO_BEACON,    nullptr);
-    xTaskCreate(taskWeather,    "weather", TASK_STACK_WEATHER, nullptr, TASK_PRIO_WEATHER,   nullptr);
+    createRadioTask(taskWeather,    "weather", TASK_STACK_WEATHER, TASK_PRIO_WEATHER);
   }
 
   xTaskCreate(taskSensors, "sensors", TASK_STACK_SENSORS, nullptr, TASK_PRIO_SENSORS, nullptr);
   xTaskCreate(taskEnergy,  "energy",  TASK_STACK_ENERGY,  nullptr, TASK_PRIO_ENERGY,  nullptr);
 
-  xTaskCreate(taskCli,      "cli", TASK_STACK_CLI,      nullptr, TASK_PRIO_CLI,      nullptr);
+  createRadioTask(taskCli,      "cli", TASK_STACK_CLI,      TASK_PRIO_CLI);
   xTaskCreate(taskWatchdog, "wdt", TASK_STACK_WATCHDOG, nullptr, TASK_PRIO_WATCHDOG, nullptr);
 
   LOG_I("RTOS", "Scheduler démarré");

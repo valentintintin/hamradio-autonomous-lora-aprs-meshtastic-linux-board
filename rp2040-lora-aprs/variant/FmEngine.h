@@ -13,7 +13,8 @@
 //
 // Contrat : la radio est déjà en TX continuous wave (transmitDirect) et la tâche appelante tient la radio 433
 // (AprsDispatcher::pause()). Entre begin() et finish() la SPI appartient au cœur 1 : RadioLib ne doit pas toucher
-// au module. À la sortie le moteur remet la SPI à sa vitesse et met la puce en veille (la porteuse ne reste
+// au module. Pendant la boucle le cœur 1 tourne interruptions masquées (rien ne peut le retarder) : voir
+// fm/FmFlashGuard.h pour ce que cela interdit aux écrivains flash. À la sortie le moteur remet la SPI à sa vitesse et met la puce en veille (la porteuse ne reste
 // jamais allumée, même si l'appelant a disparu).
 class FmEngine : public FmSink {
 public:
@@ -42,6 +43,7 @@ private:
   volatile bool _active = false;   // la boucle serrée tourne
   volatile bool _stop = false;
   volatile bool _fault = false;
+  volatile uint32_t _nvicMask = 0;  // IRQ activées sur le cœur 1 au démarrage de la boucle
   volatile uint32_t _samples = 0, _late = 0, _maxLagUs = 0, _busyTimeouts = 0;
 };
 

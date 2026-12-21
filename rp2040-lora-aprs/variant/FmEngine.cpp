@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <hardware/gpio.h>
 #include <hardware/timer.h>
+#include <hardware/regs/m0plus.h>
+#include <hardware/sync.h>
 #include <pico/platform.h>
 
 #define TAG "FM"
@@ -17,7 +19,7 @@ FmFlashGuard fm_flash_guard;
 #define FM_RESYNC_US       250          // au-delà (4 échantillons : écriture flash, IRQ longue) on perd le temps plutôt que de rattraper en rafale
 #define FM_BUSY_TIMEOUT_US 1000         // mesuré : BUSY max 38 µs ; une puce muette ne doit pas bloquer le cœur
 #define FM_BUSY_FAULT      20           // BUSY expirés consécutifs : radio morte, on abandonne
-#define FM_MAX_SAMPLES     (FM_MAX_EMISSION_MS * 16u)  // plafond d'une émission (16 échantillons/ms) : borne aussi l'attente des écrivains flash
+#define FM_MAX_US          (FM_MAX_EMISSION_MS * 1000u)  // plafond d'une émission, en temps réel (pas en échantillons : un moteur lent ne doit pas dépasser) ; borne l'attente des écrivains flash
 #define FM_RAMP_TAIL_US    6000         // silence final : plus long que la rampe de 5 ms
 #define FM_STALL_MS        2000         // plus aucun échantillon consommé : moteur tombé
 
@@ -54,14 +56,23 @@ void FmEngine::taskEntry(void* self) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);  // bloquée au repos : le cœur 1 sert aux autres tâches
     e->run();
+    e->releaseGuard();  // hors de run() : celle-ci ne contient aucun appel (tout en RAM), la garde utilise des atomiques en flash
+    e->_active = false;  // après la garde : un begin() qui enchaîne doit la retrouver libre
   }
 }
 
 // Boucle serrée du cœur 1, échéances absolues (62/63 µs en alternance = 62,5 µs sans dérive). Pas de log ici.
 void __not_in_flash_func(FmEngine::run)() {
   spi_hw_t* hw = spi_get_hw(_spi);
-  uint32_t next = time_us_32(), n = 0, late = 0, maxLag = 0, timeouts = 0, consecutive = 0;
+  const uint32_t startUs = time_us_32();
+  uint32_t next = startUs, n = 0, late = 0, maxLag = 0, timeouts = 0, consecutive = 0;
+  // IRQ activées sur ce cœur (l'activation est propre à chaque cœur) : seule celle du FIFO inter-cœurs de FreeRTOS est attendue.
+  _nvicMask = *(volatile uint32_t*)(PPB_BASE + M0PLUS_NVIC_ISER_OFFSET);
   _active = true;
+  // Rien ne retarde un échantillon : IPI de FreeRTOS et IRQ éventuelles restent en attente et passent à la restauration.
+  // La sortie est garantie par _stop, les BUSY expirés et le plafond de durée ; la garde flash empêche tout écrivain
+  // d'attendre ce cœur.
+  const uint32_t irqState = save_and_disable_interrupts();
   while (!_stop) {
     uint32_t now;
     while ((int32_t)((now = time_us_32()) - next) < 0) {
@@ -90,18 +101,17 @@ void __not_in_flash_func(FmEngine::run)() {
       }
     }
     _samples = ++n;
-    if (n >= FM_MAX_SAMPLES) {
+    if (now - startUs >= FM_MAX_US) {
       _fault = true;
       break;
     }
   }
   const uint8_t standby[2] = {0x80, 0x00};  // SetStandby(STDBY_RC) : la porteuse ne reste jamais allumée
   sendCmd(hw, _nss, _busy, standby, 2);
+  restore_interrupts(irqState);
   _late = late;
   _maxLagUs = maxLag;
   _busyTimeouts = timeouts;
-  releaseGuard();  // avant _active : un begin() qui enchaîne doit retrouver la garde libre
-  _active = false;
 }
 
 bool FmEngine::begin(spi_inst_t* spi, uint8_t nss, uint8_t busy, uint32_t frf, HeartbeatTask hb) {
@@ -210,5 +220,9 @@ bool FmEngine::finish() {
   LOG_I(TAG, "%lu échantillons, %lu en retard (max %lu µs), %lu sous-alimentations, %lu BUSY expirés%s", (unsigned long)_samples,
         (unsigned long)_late, (unsigned long)_maxLagUs, (unsigned long)_synth.underruns(), (unsigned long)_busyTimeouts,
         _fault ? ", ANOMALIE" : "");
+  if (_nvicMask != (1u << SIO_IRQ_PROC1)) {  // IRQ de périphérique sur le cœur 1 : une tâche radio mal épinglée ?
+    LOG_W(TAG, "IRQ actives sur le cœur 1 : 0x%08lx (attendu 0x%08lx), reportées pendant l'émission", (unsigned long)_nvicMask,
+          (unsigned long)(1u << SIO_IRQ_PROC1));
+  }
   return !_fault;
 }

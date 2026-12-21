@@ -191,6 +191,11 @@ quand un déclencheur existera.
 - [ ] Confirmation du slot (5 min saines après un `ota`) pendant une émission FM : reportée de 2 s en 2 s, faite à la fin ; aucun reboot watchdog
 - [ ] Émission CW trop longue (`cw.wpm 5`, indicatif de 7 caractères) : refusée sans passer la porteuse (« Émission de N ms refusée (plafond 6000 ms) ») ; à 20 wpm : émise
 - [ ] Écriture MeshCore (tâche mesh : `mesh set name x` pendant l'émission) : attend la fin, aucun reboot
+- [ ] Cœur 1 immunisé : le journal de fin d'émission ne contient aucun « IRQ actives sur le cœur 1 : 0x... » (sinon une tâche qui touche une radio n'est pas épinglée sur le cœur 0 : `bootCreateTasks()`)
+- [ ] IRQ MeshCore pendant l'émission : paquet MeshCore reçu au 868 (appli compagnon, `mesh advert` d'un autre nœud) pendant une CW de 4 s : traité (relayé/journalisé) dès la fin de l'émission, perte uniquement si deux paquets arrivent dans la fenêtre ; `en retard` reste à 0 ; le 868 n'est pas gelé après l'émission
+- [ ] Compteur `en retard` avec trafic réel : 10 émissions de suite avec MeshCore actif, balises APRS en file, `status`/`get` en boucle sur la CLI : `en retard` = 0 (le masquage du cœur 1 supprime la gigue des IRQ), noter le max
+- [ ] Tâches radio sur le cœur 0 seul (mesh, aprs, weather, cli) : latence CLI, relais MeshCore et réception APRS inchangées par rapport au firmware précédent (pas de dégradation visible hors émission)
+- [ ] Reprise après émission : tâches du cœur 1 (capteurs, énergie) repartent, aucune alerte watchdog, `freemem` stable après 20 émissions (tâche `fm` créée une seule fois)
 - [ ] Aucune collision SPI : pendant l'émission, `set radio.aprs.freq ...` → « Radio occupée », cycle météo → « Radio 433 occupée, cycle météo sauté », aucun échec RadioHealth/SelfHeal sur la 433
 - [ ] Radio 433 absente ou BUSY forcé haut : l'émission s'abandonne en moins d'une seconde (journal « ANOMALIE »), carte vivante, pas de reboot, LoRa revenu si la puce répond
 - [ ] Après l'émission : réception LoRa APRS normale (vitesse SPI restaurée), `status` sans erreur radio

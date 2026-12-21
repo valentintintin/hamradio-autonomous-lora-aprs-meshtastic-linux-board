@@ -47,12 +47,17 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `test/` | Tests unitaires Unity (un dossier `test_<zone>_<sujet>` par binaire) |
 
 ### Tâches et règles de concurrence
-Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`. Plus `fm` (cœur 1, priorité 30, créée à la première émission FM, bloquée au repos).
+Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`. Plus `fm` (cœur 1, priorité 30, interruptions masquées pendant l'émission, créée à la première émission FM, bloquée au repos).
 - **Radio 433** : partagée par APRS, météo (FSK) et la CLI. Tout accès passe par `AprsDispatcher`
   (`_radio_mutex` récursif ; `pause()`/`resume()` pour un usage long ; `loop()` en try-lock).
 - **Moteur FM** (`variant/FmEngine.*`, `include/fm/`) : CW (et AFSK) modulent la porteuse du 433 en réécrivant `SetRfFrequency` à 16 kHz.
   Le producteur appelle `pause()`, la radio en `transmitDirect()`, puis `fm_engine.begin()`/`put()`/`finish()` ; entre `begin()` et `finish()` la
   SPI0 appartient au cœur 1 : aucun appel RadioLib. Le moteur coupe lui-même la porteuse (`SetStandby`) à sa sortie.
+- **Cœurs et IRQ** : l'activation d'une IRQ (NVIC, GPIO) est propre au cœur qui la demande. Les IRQ GPIO radio (DIO1) sont
+  posées par `attachInterrupt()` de RadioLib, dans la tâche qui appelle `begin()`/`pause()`/`resume()`/`switchToLora()` :
+  toute tâche qui touche une radio est épinglée sur le cœur 0 (`createRadioTask()` dans `Boot.cpp` : mesh, aprs, weather,
+  cli). Le cœur 1 est réservé au moteur FM, qui y masque toutes les interruptions pendant l'émission ; le journal de fin
+  d'émission avertit si une IRQ y est pourtant active.
 - **Garde flash/FM** (`include/fm/FmFlashGuard.h`, `variant/FmFlashWrap.cpp`) : pendant une émission FM le cœur 1 tourne
   interruptions masquées et ne peut plus être « idlé » ; une écriture flash (LittleFS, AbSlot) qui l'attendrait bloquerait.
   Toute écriture passe par `rp2040.idleOtherCore()`, redirigée (`-Wl,--wrap`) vers la garde : elle attend la fin de

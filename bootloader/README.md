@@ -324,7 +324,7 @@ Garde-fous de l'écrivain (testés sur PC, `test_slot_writer.c`) :
    toutes les 8 s, même saine, puis rejetée au 4e démarrage (constaté sur la carte). Un projet qui arme déjà son
    propre watchdog de 8 s (comme ce répéteur) n'a rien à changer. Ne pas le désarmer en essai : c'est lui qui
    transforme un blocage en reboot comptabilisé (`AbSlot::stateName(AbSlot::current())` = `"TRIAL"`).
-4. **Pas d'autre écriture flash pendant une mise à jour** (sauvegarde de réglages, image SSTV, LittleFS) : les
+4. **Pas d'autre écriture flash pendant une mise à jour** (sauvegarde de réglages, LittleFS) : les
    accès flash de l'écrivain arrêtent l'autre cœur mais ne se coordonnent pas avec ceux d'une autre tâche.
 5. Image **un build par slot** (code non relogeable) : l'outil d'envoi choisit lui-même le bon fichier.
 

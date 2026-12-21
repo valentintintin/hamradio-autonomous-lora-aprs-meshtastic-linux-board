@@ -208,11 +208,10 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_enum_log_level` | énuméré `system.log_level` | chaque nom accepté, stocké et relu ; noms inconnus, majuscules, vides ou partiels refusés, valeur conservée |
 | `test_enum_error_lists_choices` | erreur d'énuméré | le message cite la valeur fautive et la liste `none/error/warn/info/debug/trace` |
 | `test_enum_unknown_stored_value_prints_question_mark` | valeur stockée hors table | `get` affiche `?` |
-| `test_enum_sstv_every_name_roundtrips` | énuméré `sstv.mode` | table complète (`SSTV_MODE_COUNT`), chaque nom accepté, stocké et relu |
 | `test_list_all` | `listAll` | une ligne par entrée, chaque clé présente, plage `[5..12]` et valeur `F4HVV-15` affichées |
 
 ## test_cli_commands
-`CommandHandler` appelé directement (sortie capturée) : dispatch, `get`/`set`/`list`/`save`/`defaults`, infos, `clockdate`, `history`/`eventlog`, `relay`, `image`, commandes APRS et `dfu`, en local (USB) et à distance (radio).
+`CommandHandler` appelé directement (sortie capturée) : dispatch, `get`/`set`/`list`/`save`/`defaults`, infos, `clockdate`, `history`/`eventlog`, `relay`, commandes APRS et `dfu`, en local (USB) et à distance (radio).
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -254,7 +253,6 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_relay_bounds_1_and_4` | relais extrêmes 1 et 4 | seuls les relais visés s'éteignent, les autres restent allumés |
 | `test_relay_expander_failure_reports_error_and_logs_nothing` | expandeur TCA9555 absent pendant une commande | réponse contenant « échec », pas de `(manuel)`, état inchangé, aucun événement journalisé |
 | `test_relay_auto_with_expander_failure` | `relay N auto` avec expandeur en panne | pas de confirmation `=auto`, aucun événement journalisé |
-| `test_image_requires_aprs_enabled` | `image` avec radio 433 désactivée | `Radio 433 désactivée (aprs.enabled=false)` pour `image` et `image cancel` ; réactivée : usage / `Upload annulé` ; `imagex` non traité |
 | `test_aprs_commands_refused_when_disabled` | `beacon`, `wx`, `send aprs` avec 433 désactivée | réponse `Radio 433 désactivée` pour chacune |
 | `test_dfu_refused_from_radio` | `dfu` reçue par radio ne doit jamais mettre la carte en bootloader | `dfu refusée hors USB`, commande traitée, pas de reboot |
 | `test_aprs_send_commands_reply` | réponses de `send aprs`, `beacon`, `wx` | l'une des deux réponses prévues (succès ou échec d'envoi) ; `send` et `send aprs` sans contenu non traités |
@@ -328,7 +326,7 @@ Copie de secours MeshCore en EEPROM (`MeshcoreBackup`) : identité, prefs et ré
 | `test_erase_invalidates_backup` | `erase` volontaire efface aussi la copie | après `formatFileSystem()`, aucune restauration possible (0) |
 
 ## test_misc_cli
-Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un fichier de capture : découpage des lignes, commandes inconnues, upload d'image binaire.
+Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un fichier de capture : découpage des lignes, commandes inconnues.
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -338,10 +336,6 @@ Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un 
 | `test_unknown_command_logged` | commande inconnue signalée | `Commande inconnue: frobnicate now` |
 | `test_long_line_truncated_and_tail_dropped` | ligne trop longue | 159 caractères gardés, la fin (même `uptime`) ignorée ; ligne de 2000 caractères sans contaminer la commande suivante, exécutée une fois |
 | `test_mesh_command_without_mesh_task` | `mesh ...` sans tâche mesh | `Radio 868 désactivée` |
-| `test_image_refused_when_aprs_disabled` | `image` avec 433 désactivée | `Radio 433 désactivée` ; la ligne suivante reste lue comme commande (`Uptime:`) et non comme octets d'image |
-| `test_image_wrong_size_not_switched_to_binary` | taille d'image invalide | message citant 230400, `uptime` suivant exécutée, aucun upload en cours |
-| `test_image_upload_binary_with_newlines_not_parsed` | l'upload binaire contenant `\n` et `\r` n'est pas interprété comme des commandes | 230400 octets reçus, upload complet, aucune commande « inconnue », `uptime` suivante exécutée |
-| `test_image_upload_inactivity_timeout_cancels` | upload abandonné | après 10 s d'inactivité : 0 octet écrit, upload non complet, le CLI reprend les commandes |
 
 ## test_misc_mesh
 Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh.
@@ -383,20 +377,6 @@ BME280 (`Bme280Hal`) et tâche capteurs, sur le monde simulé.
 | `test_bme_query_requires_init` | `query` refusée tant que le capteur n'est pas initialisé | `query` faux, la structure n'est pas modifiée |
 | `test_bme_query_units` | conversion d'unités (Pa vers hPa) | température -12,5, humidité 63, pression 1021,7 hPa |
 | `test_sensor_task_updates_telemetry` | la tâche capteurs recopie la mesure dans la télémétrie et suit ses changements | température/pression intérieures = valeurs simulées, `last_update_ms` non nul puis croissant après changement de température, `uptime_s` cohérent |
-
-## test_misc_sstv
-Téléversement et émission SSTV (`SstvTransmitter`) : tailles attendues, découpage, annulation, refus pendant l'émission.
-| Test | But | Résultat attendu |
-|---|---|---|
-| `test_expected_bytes_per_mode_and_fallback` | taille d'image attendue par mode, repli si mode invalide | 230400 (robot36), 245760 (martin1 et mode 7) ; mode 200 : repli 230400 |
-| `test_begin_upload_size_check` | refus d'une taille incorrecte avec message utile | refus pour 1234 et pour taille+1 (message avec 230400 et 1234, `out` nul toléré) ; écriture sans upload refusée ; taille exacte acceptée |
-| `test_chunked_upload_completes_exactly` | envoi par blocs de 1000 octets, dernier bloc tronqué | `isUploadComplete` faux avant la fin, vrai à 230400 octets exactement ; écriture suivante refusée ; fichier de 230400 octets |
-| `test_cancel_resets_and_removes_file` | `cancelUpload` remet à zéro et supprime le fichier | 0 octet écrit, incomplet, fichier absent, écriture refusée ; un nouvel upload repart de 0 |
-| `test_transmit_request_flow` | demande d'émission, consommée une seule fois, image supprimée après émission | « Aucune image » sans image ; ensuite demande acceptée, consommée une fois ; après `transmit` plus d'image ni d'émission en cours ; nouvelle demande refusée |
-| `test_upload_refused_while_transmitting` | pas de nouvel upload pendant l'émission (l'image est relue) | `beginImageUpload` faux, message « en cours », image toujours présente |
-| `test_cancel_does_not_delete_image_while_transmitting` | l'annulation ne supprime pas l'image en cours d'émission | `cancelUpload` faux, image toujours présente |
-| `test_cli_cancel_says_transmission_in_progress` | `image cancel` pendant une émission SSTV | « Émission SSTV en cours » (et non « Upload annulé »), image conservée |
-| `test_send_request_refused_while_transmitting` | pas de seconde émission pendant une émission | `requestTransmit` faux |
 
 ## test_misc_weather_task
 Tâche météo (`taskWeather`) : réception FSK des trames WH65B dans le monde simulé, remplissage de la télémétrie, rejet des trames invalides et relais.

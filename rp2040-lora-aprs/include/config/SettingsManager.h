@@ -5,7 +5,7 @@
 #include "core/Log.h"
 #include "hal/eeprom/M24M01Hal.h"
 #include "hal/eeprom/MeshcoreBackup.h"
-#include <memory>
+#include <string.h>
 
 // Priorité de chargement : LittleFS → EEPROM → défauts. Les deux copies contiennent le même texte (SettingsCodec.h).
 // EEPROM [0, MESHCORE_BACKUP_ADDR) : en-tête (magic, longueur, CRC32) puis le texte.
@@ -26,19 +26,19 @@ public:
     : _eeprom(eeprom) {}
 
   void load(Settings &s) {
-    if (settingsLoadFromLittleFS(s)) {
+    if (settingsLoadFromLittleFS(s, text(), SETTINGS_TEXT_MAX + 1)) {
       LOG_I("CONFIG", "Chargée depuis LittleFS");
       if (eepromReady()) {
-        Block b(s);
-        if (b.len >= 0) saveToEeprom(b);
+        const int len = encode(s);
+        if (len >= 0) saveToEeprom(len);
       }
       return;
     }
 
     if (eepromReady() && loadFromEeprom(s)) {
       LOG_I("CONFIG", "Chargée depuis EEPROM (copie vers LittleFS)");
-      Block b(s);
-      if (b.len >= 0) settingsSaveToLittleFS(b.text(), b.len);
+      const int len = encode(s);
+      if (len >= 0) settingsSaveToLittleFS(text(), len);
       return;
     }
 
@@ -48,14 +48,14 @@ public:
   }
 
   bool save(const Settings& s) {
-    Block b(s);
-    if (b.len < 0) {
+    const int len = encode(s);
+    if (len < 0) {
       LOG_E("CONFIG", "Réglages trop longs (> %d octets) : non sauvés", SETTINGS_TEXT_MAX);
       return false;
     }
-    bool ok = settingsSaveToLittleFS(b.text(), b.len);
+    bool ok = settingsSaveToLittleFS(text(), len);
     if (eepromReady()) {
-      ok &= saveToEeprom(b);
+      ok &= saveToEeprom(len);
     }
     return ok;
   }
@@ -65,13 +65,13 @@ public:
 private:
   M24M01Hal* _eeprom;
 
-  // En-tête EEPROM suivi du texte, en un seul tampon : une seule écriture.
-  struct Block {
-    std::unique_ptr<uint8_t[]> buf{new uint8_t[sizeof(SettingsEepromHeader) + SETTINGS_TEXT_MAX + 1]};
-    int len;
-    explicit Block(const Settings& s) : len(settingsToText(s, text(), SETTINGS_TEXT_MAX + 1)) {}
-    char* text() const { return (char*)buf.get() + sizeof(SettingsEepromHeader); }
-  };
+  // En-tête EEPROM suivi du texte, en un seul tampon : une seule écriture EEPROM. Membre (instance globale, donc
+  // mémoire statique) : ni pile (2 Ko par tâche) ni tas. Non réentrant : load() au boot, save() sous le verrou de
+  // CommandHandler::execute.
+  uint8_t _buf[sizeof(SettingsEepromHeader) + SETTINGS_TEXT_MAX + 1];
+
+  char* text() { return (char*)_buf + sizeof(SettingsEepromHeader); }
+  int encode(const Settings& s) { return settingsToText(s, text(), SETTINGS_TEXT_MAX + 1); }
 
   bool eepromReady() const { return _eeprom && _eeprom->isInitialized(); }
 
@@ -81,27 +81,27 @@ private:
         h.len > SETTINGS_TEXT_MAX) {
       return false;
     }
-    std::unique_ptr<char[]> text(new char[h.len + 1]);
-    if (!_eeprom->read(SETTINGS_EEPROM_ADDR + sizeof(h), (uint8_t*)text.get(), h.len) ||
-        mcBackupCrc32((const uint8_t*)text.get(), h.len) != h.crc) {
+    if (!_eeprom->read(SETTINGS_EEPROM_ADDR + sizeof(h), (uint8_t*)text(), h.len) ||
+        mcBackupCrc32((const uint8_t*)text(), h.len) != h.crc) {
       return false;
     }
-    text[h.len] = '\0';
-    return settingsFromText(s, text.get());
+    text()[h.len] = '\0';
+    return settingsFromText(s, text());
   }
 
   // Comparaison octet à octet (par morceaux) plutôt que sur le seul CRC : évite l'usure si rien n'a changé.
-  bool saveToEeprom(const Block& b) {
-    SettingsEepromHeader h{SETTINGS_EEPROM_MAGIC, (uint16_t)b.len, mcBackupCrc32((const uint8_t*)b.text(), b.len)};
-    memcpy(b.buf.get(), &h, sizeof(h));
-    const size_t total = sizeof(h) + b.len;
+  // Le texte (len octets) est déjà dans _buf (encode) : on pose l'en-tête devant.
+  bool saveToEeprom(int len) {
+    SettingsEepromHeader h{SETTINGS_EEPROM_MAGIC, (uint16_t)len, mcBackupCrc32((const uint8_t*)text(), len)};
+    memcpy(_buf, &h, sizeof(h));
+    const size_t total = sizeof(h) + len;
     uint8_t chunk[64];
     size_t i = 0;
     while (i < total) {
       const size_t n = total - i < sizeof(chunk) ? total - i : sizeof(chunk);
-      if (!_eeprom->read(SETTINGS_EEPROM_ADDR + i, chunk, n) || memcmp(chunk, b.buf.get() + i, n) != 0) break;
+      if (!_eeprom->read(SETTINGS_EEPROM_ADDR + i, chunk, n) || memcmp(chunk, _buf + i, n) != 0) break;
       i += n;
     }
-    return i == total || _eeprom->write(SETTINGS_EEPROM_ADDR, b.buf.get(), total);
+    return i == total || _eeprom->write(SETTINGS_EEPROM_ADDR, _buf, total);
   }
 };

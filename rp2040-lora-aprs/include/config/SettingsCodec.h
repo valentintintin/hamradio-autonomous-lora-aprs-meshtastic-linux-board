@@ -11,8 +11,9 @@
 
 // Longueur du texte écrit dans buf (terminé par NUL), -1 s'il ne tient pas dans cap : jamais tronqué.
 int settingsToText(const Settings& s, char* buf, size_t cap);
-// Défauts, puis chaque ligne rejouée comme un `set`. false : texte non vide sans aucune ligne valide (corrompu).
+// Défauts, puis chaque ligne rejouée comme un `set` (text est découpé sur place). false : texte non vide sans aucune ligne valide (corrompu).
 bool settingsFromText(Settings& s, char* text);
 
-bool settingsLoadFromLittleFS(Settings& s);
+// buf : tampon de travail d'au moins SETTINGS_TEXT_MAX + 1 octets (fourni par l'appelant, pas d'allocation).
+bool settingsLoadFromLittleFS(Settings& s, char* buf, size_t cap);
 bool settingsSaveToLittleFS(const char* text, size_t len);

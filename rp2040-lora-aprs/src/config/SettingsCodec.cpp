@@ -3,29 +3,29 @@
 #include "core/Log.h"
 #include "core/StringPrint.h"
 #include <LittleFS.h>
-#include <memory>
 
 #define SETTINGS_FILE "/settings.txt"
 #define SETTINGS_TMP  "/settings.tmp"
 
-// Registre à part (~4 Ko, le temps de l'opération) sur la struct traitée : le registre global de la CLI
-// reste pointé sur `settings`.
+// Registre à part (~4 Ko) pointé sur la struct traitée : le registre global de la CLI reste pointé sur `settings`.
+// Statique, pas sur la pile (2 Ko par tâche) ni en tas (fragmentation) : non réentrant, appelé au boot puis sous le
+// verrou de CommandHandler::execute (commande save).
+static SettingsRegistry s_reg;
+
 int settingsToText(const Settings& s, char* buf, size_t cap) {
-  std::unique_ptr<SettingsRegistry> reg(new SettingsRegistry);
-  reg->init(const_cast<Settings&>(s));  // writeText ne fait que lire
+  s_reg.init(const_cast<Settings&>(s));  // writeText ne fait que lire
   StringPrint out(buf, cap);
-  return reg->writeText(out) ? (int)strlen(buf) : -1;
+  return s_reg.writeText(out) ? (int)strlen(buf) : -1;
 }
 
 bool settingsFromText(Settings& s, char* text) {
-  std::unique_ptr<SettingsRegistry> reg(new SettingsRegistry);
   getDefaultSettings(s);
-  reg->init(s);
+  s_reg.init(s);
   int applied = 0;
   const bool empty = text[0] == '\0';
   char* save = nullptr;
   for (char* line = strtok_r(text, "\n", &save); line; line = strtok_r(nullptr, "\n", &save)) {
-    if (reg->applyLine(line)) {
+    if (s_reg.applyLine(line)) {
       applied++;
     } else if (line[0] != '\0') {
       LOG_W("CONFIG", "Ligne ignorée : %s", line);
@@ -34,21 +34,20 @@ bool settingsFromText(Settings& s, char* text) {
   return applied > 0 || empty;
 }
 
-bool settingsLoadFromLittleFS(Settings& s) {
+bool settingsLoadFromLittleFS(Settings& s, char* buf, size_t cap) {
   File f = LittleFS.open(SETTINGS_FILE, "r");
   if (!f) {
     return false;
   }
   const size_t size = f.size();
-  if (size > SETTINGS_TEXT_MAX) {
+  if (size >= cap) {
     f.close();
     return false;
   }
-  std::unique_ptr<char[]> text(new char[size + 1]);
-  const bool ok = f.read((uint8_t*)text.get(), size) == size;
+  const bool ok = f.read((uint8_t*)buf, size) == size;
   f.close();
-  text[size] = '\0';
-  return ok && settingsFromText(s, text.get());
+  buf[size] = '\0';
+  return ok && settingsFromText(s, buf);
 }
 
 // Écrit à côté puis renomme (atomique dans LittleFS) : une coupure laisse l'ancien fichier entier.

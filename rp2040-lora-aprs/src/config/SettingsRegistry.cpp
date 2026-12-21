@@ -380,13 +380,13 @@ bool SettingsRegistry::isDefault(const SettingEntry* e, const Settings& defaults
 
 bool SettingsRegistry::writeText(Print& out) const {
   if (!_base) return false;
-  Settings* defaults = new Settings;
-  getDefaultSettings(*defaults);
+  static Settings defaults;  // statique (trop gros pour la pile) : non réentrant, comme SettingsCodec
+  getDefaultSettings(defaults);
   bool ok = true;
   char value[96], line[160];
   for (int i = 0; i < _count && ok; i++) {
     const SettingEntry* e = &_entries[i];
-    if (isDefault(e, *defaults)) continue;
+    if (isDefault(e, defaults)) continue;
     if (e->type == ST_FLOAT) {
       snprintf(value, sizeof(value), "%.9g", *(const float*)e->ptr);  // relecture exacte (get n'affiche que 4 décimales)
     } else {
@@ -395,7 +395,6 @@ bool SettingsRegistry::writeText(Print& out) const {
     const int n = snprintf(line, sizeof(line), "%s %s\n", e->key, value);
     ok = n > 0 && n < (int)sizeof(line) && out.write((const uint8_t*)line, n) == (size_t)n;
   }
-  delete defaults;
   return ok;
 }
 

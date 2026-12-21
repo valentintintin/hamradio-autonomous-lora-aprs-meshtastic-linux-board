@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" font-family="DejaVu Sans, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <style>
+      .b{fill:#fff;stroke:#333;stroke-width:1.5}
+      .pw{fill:#fff3e0;stroke:#e65100;stroke-width:1.5}
+      .i0{fill:#e3f2fd;stroke:#1565c0;stroke-width:1.5}
+      .i1{fill:#e8f5e9;stroke:#2e7d32;stroke-width:1.5}
+      .rf{fill:#f3e5f5;stroke:#6a1b9a;stroke-width:1.5}
+      .ext{fill:#fafafa;stroke:#777;stroke-width:1.2;stroke-dasharray:5 4}
+      .l{stroke:#333;stroke-width:1.5;fill:none;marker-end:url(#a)}
+      .lp{stroke:#e65100;stroke-width:2.5;fill:none;marker-end:url(#a)}
+      .l0{stroke:#1565c0;stroke-width:2;fill:none}
+      .l1{stroke:#2e7d32;stroke-width:2;fill:none}
+      .t{text-anchor:middle}
+      .h{font-weight:bold;font-size:15}
+      .s{font-size:11;fill:#555}
+      .zone{fill:none;stroke:#bbb;stroke-width:1;stroke-dasharray:3 3}
+    </style>
+  </defs>
+  <rect width="1400" height="900" fill="#fff"/>
+  <text x="700" y="22" class="t h" font-size="18">Carte interface « Remote F1ZIC » V1.0 : synoptique</text>
+
+  <!-- ============ ALIMENTATION ============ -->
+  <rect x="10" y="35" width="1380" height="275" class="zone"/>
+  <text x="18" y="52" class="h" fill="#e65100">Alimentation et mesure</text>
+
+  <rect x="20" y="70" width="140" height="55" class="pw"/>
+  <text x="90" y="93" class="t h">Batterie 12 V</text><text x="90" y="112" class="t s">VBAT, bornier K5</text>
+  <rect x="200" y="75" width="130" height="45" class="pw"/>
+  <text x="265" y="95" class="t">R39 33 mΩ</text><text x="265" y="111" class="t s">INA voie 1</text>
+  <rect x="370" y="70" width="120" height="55" class="pw"/>
+  <text x="430" y="95" class="t h">VDD 12 V</text><text x="430" y="112" class="t s">batterie mesurée</text>
+  <path d="M160,97 H198" class="lp"/><path d="M330,97 H368" class="lp"/>
+
+  <rect x="540" y="60" width="150" height="30" class="b"/><text x="615" y="80" class="t">RLY1 4 A → K6</text>
+  <rect x="540" y="100" width="150" height="30" class="b"/><text x="615" y="120" class="t">RLY2 4 A → K7</text>
+  <rect x="540" y="140" width="150" height="30" class="b"/><text x="615" y="160" class="t">H2 broches 34, 36</text>
+  <path d="M490,97 H515 V75 H538" class="lp"/><path d="M515,97 V115 H538" class="lp"/><path d="M515,115 V155 H538" class="lp"/>
+
+  <rect x="200" y="210" width="140" height="55" class="pw"/>
+  <text x="270" y="232" class="t">U2 AP64500</text><text x="270" y="250" class="t s">12 V → 5 V, 5 A</text>
+  <path d="M90,125 V237 H198" class="lp"/>
+  <text x="365" y="230" class="s">P5V</text>
+  <rect x="390" y="215" width="120" height="45" class="pw"/>
+  <text x="450" y="235" class="t">R48 33 mΩ</text><text x="450" y="251" class="t s">INA voie 3</text>
+  <rect x="545" y="210" width="100" height="55" class="pw"/>
+  <text x="595" y="242" class="t h">+5V</text>
+  <path d="M340,237 H388" class="lp"/><path d="M510,237 H543" class="lp"/>
+
+  <rect x="700" y="185" width="170" height="26" class="b"/><text x="785" y="203" class="t">RLY3 4 A → K9</text>
+  <rect x="700" y="217" width="170" height="26" class="b"/><text x="785" y="235" class="t">RLY4 4 A → K10</text>
+  <rect x="700" y="249" width="170" height="26" class="b"/><text x="785" y="267" class="t">D1 SS24 → carte fille</text>
+  <rect x="700" y="281" width="170" height="24" class="b"/><text x="785" y="298" class="t s">logique 5 V de la carte</text>
+  <path d="M645,237 H675 V198 H698" class="lp"/><path d="M675,230 H698" class="lp"/><path d="M675,230 V262 H698" class="lp"/><path d="M675,262 V293 H698" class="lp"/>
+
+  <rect x="930" y="70" width="140" height="55" class="pw"/>
+  <text x="1000" y="93" class="t h">Solaire</text><text x="1000" y="112" class="t s">bornier K8 (en série)</text>
+  <rect x="1110" y="75" width="130" height="45" class="pw"/>
+  <text x="1175" y="95" class="t">R45 33 mΩ</text><text x="1175" y="111" class="t s">INA voie 2</text>
+  <path d="M1070,97 H1108" class="lp"/>
+
+  <rect x="930" y="170" width="440" height="100" class="i0"/>
+  <text x="1150" y="192" class="t h">U11 INA3221, 0x42, Wire</text>
+  <text x="945" y="214">V1 batterie · V2 solaire · V3 +5V (shunts 33 mΩ)</text>
+  <text x="945" y="234">Courant ±4,96 A, résolution 1,2 mA</text>
+  <text x="945" y="254">Tension bus 0 à 26 V, résolution 8 mV</text>
+
+  <!-- ============ CARTE FILLE ============ -->
+  <rect x="20" y="330" width="1360" height="70" class="rf"/>
+  <text x="700" y="358" class="t h">Carte fille RP-LoRA_Mini_v3_dual : Pico W + E22-900M30S (868 MHz) + E22-400M33S (433 MHz)</text>
+  <text x="700" y="382" class="t s">K2 (12 broches) ⇅ H3 : GP0/1, GP2/3, GP4/5, GP8/9 · K3 (20 broches) ⇅ H1 : +5V, +3V3, GP26/27</text>
+
+  <!-- ============ WIRE (I2C0) ============ -->
+  <rect x="20" y="430" width="300" height="40" class="i0"/>
+  <text x="170" y="448" class="t h">Wire (I2C0) GP4 / GP5</text><text x="170" y="463" class="t s">3,3 V</text>
+  <path d="M170,400 V430" class="l0"/>
+  <path d="M40,470 V730" class="l0"/>
+  <g>
+    <rect x="60" y="490" width="260" height="40" class="i0"/><text x="190" y="508" class="t">INA3221 · 0x42</text><text x="190" y="523" class="t s">mesure U/I</text>
+    <rect x="60" y="545" width="260" height="40" class="i0"/><text x="190" y="563" class="t">RX8025T · 0x32</text><text x="190" y="578" class="t s">RTC, pile · INT# → GP3 (non utilisé)</text>
+    <rect x="60" y="600" width="260" height="40" class="i0"/><text x="190" y="618" class="t">M24M01 · 0x50</text><text x="190" y="633" class="t s">EEPROM 128 Ko</text>
+    <rect x="60" y="655" width="260" height="40" class="i0"/><text x="190" y="673" class="t">BME280 · 0x76</text><text x="190" y="688" class="t s">bornier K13</text>
+    <rect x="60" y="710" width="260" height="40" class="ext"/><text x="190" y="728" class="t">MPPT MakerPower · 0x12</text><text x="190" y="743" class="t s">hors schéma</text>
+    <path d="M40,510 H58 M40,565 H58 M40,620 H58 M40,675 H58 M40,730 H58" class="l0"/>
+  </g>
+
+  <!-- ============ WIRE1 (I2C1) ============ -->
+  <rect x="360" y="430" width="500" height="40" class="i1"/>
+  <text x="610" y="448" class="t h">Wire1 (I2C1) GP26 / GP27</text><text x="610" y="463" class="t s">3,3 V → BSS138 → bus 5 V SDAH / SCLH</text>
+  <path d="M610,400 V430" class="l1"/>
+  <path d="M480,470 V490 M740,470 V490" class="l1"/>
+
+  <rect x="360" y="490" width="240" height="40" class="i1"/>
+  <text x="480" y="508" class="t h">U10 TCA9555 · 0x20</text><text x="480" y="523" class="t s">INT# → GP2 (non utilisé)</text>
+  <path d="M380,530 V697" class="l1"/>
+  <rect x="400" y="545" width="200" height="34" class="b"/><text x="500" y="560" class="t">P00–P07</text><text x="500" y="574" class="t s">bobines RLY1..4 (pair = set)</text>
+  <rect x="400" y="590" width="200" height="34" class="b"/><text x="500" y="605" class="t">P10–P14 ←</text><text x="500" y="619" class="t s">DTMF H4 : Q1..Q4, NSTQ</text>
+  <rect x="400" y="635" width="200" height="34" class="b"/><text x="500" y="650" class="t">P15 CAM, P16 CCW</text><text x="500" y="664" class="t s">commandes du CD4066</text>
+  <rect x="400" y="680" width="200" height="34" class="b"/><text x="500" y="695" class="t">P17 CPTT</text><text x="500" y="709" class="t s">PC817 → PTT (K11.3)</text>
+  <path d="M380,562 H398 M380,607 H398 M380,652 H398 M380,697 H398" class="l1"/>
+
+  <rect x="630" y="490" width="220" height="40" class="i1"/>
+  <text x="740" y="508" class="t h">U4 TCA9546A · 0x70</text><text x="740" y="523" class="t s">multiplexeur, 4 voies</text>
+  <rect x="630" y="560" width="220" height="40" class="i1"/>
+  <text x="740" y="578" class="t">4 × P82B715</text><text x="740" y="593" class="t s">extenseurs de bus</text>
+  <rect x="630" y="630" width="220" height="40" class="ext"/>
+  <text x="740" y="648" class="t">K1 … K4</text><text x="740" y="663" class="t s">I2C longue distance</text>
+  <path d="M740,530 V558" class="l"/><path d="M740,600 V628" class="l"/>
+
+  <!-- ============ UART / AUDIO ============ -->
+  <rect x="900" y="430" width="470" height="40" class="b"/>
+  <text x="1135" y="448" class="t h">UART et liaison transceiver</text><text x="1135" y="463" class="t s">UART0 GP0/1 · UART1 GP8/9</text>
+  <path d="M1135,400 V430" class="l"/>
+
+  <rect x="900" y="490" width="200" height="40" class="b"/><text x="1000" y="508" class="t">UART0 (Serial1)</text><text x="1000" y="523" class="t s">U0TX / U0RX</text>
+  <rect x="1150" y="490" width="220" height="40" class="ext"/><text x="1260" y="508" class="t">H2 broches 2 / 4</text><text x="1260" y="523" class="t s">extension (VE.Direct)</text>
+  <path d="M1100,510 H1148" class="l"/>
+
+  <rect x="900" y="545" width="200" height="40" class="b"/><text x="1000" y="563" class="t">UART1 GP8/9</text><text x="1000" y="578" class="t s">SN74LVC1T45 3,3 ↔ 5 V</text>
+  <rect x="1150" y="545" width="220" height="40" class="ext"/><text x="1260" y="563" class="t">K12 RJ45 AnyTone D578</text><text x="1260" y="578" class="t s">1 URX · 3 UTX · 4 SPK · 6 CW</text>
+  <path d="M1100,565 H1148" class="l"/>
+
+  <rect x="900" y="610" width="200" height="34" class="b"/><text x="1000" y="625" class="t">GENCW (H2.30)</text><text x="1000" y="638" class="t s">filtre RC → CW (K12.6)</text>
+  <rect x="900" y="655" width="200" height="34" class="b"/><text x="1000" y="670" class="t">SPK (K12.4)</text><text x="1000" y="683" class="t s">filtre RC → AM</text>
+  <rect x="1130" y="610" width="110" height="79" class="b"/><text x="1185" y="638" class="t h">CD4066</text><text x="1185" y="656" class="t s">A : CW (CCW)</text><text x="1185" y="671" class="t s">B : AM (CAM)</text>
+  <path d="M1100,627 H1128" class="l"/><path d="M1100,672 H1128" class="l"/>
+  <rect x="1270" y="630" width="100" height="40" class="b"/><text x="1320" y="648" class="t">MIC</text><text x="1320" y="663" class="t s">K11.2</text>
+  <path d="M1240,650 H1268" class="l"/>
+
+  <rect x="900" y="710" width="470" height="70" class="ext"/>
+  <text x="1135" y="730" class="t h">K11 TRX Telco</text>
+  <text x="1135" y="750" class="t">1 DTMF (H4.7) · 2 MIC · 3 PTT (PC817, collecteur ouvert) · 4 GND</text>
+  <text x="1135" y="768" class="t s">H4 : module DTMF, Q1..Q4 et NSTQ lus par le TCA9555</text>
+
+  <!-- légende -->
+  <g font-size="11">
+    <rect x="360" y="805" width="16" height="12" class="pw"/><text x="382" y="815">puissance</text>
+    <rect x="460" y="805" width="16" height="12" class="i0"/><text x="482" y="815">Wire 3,3 V</text>
+    <rect x="570" y="805" width="16" height="12" class="i1"/><text x="592" y="815">Wire1 / bus 5 V</text>
+    <rect x="700" y="805" width="16" height="12" class="ext"/><text x="722" y="815">connecteur ou carte externe</text>
+  </g>
+  <text x="1380" y="885" class="s" text-anchor="end">Source : SCH_Interface_2026-07-21.pdf · détail dans CARTES.md</text>
+</svg>

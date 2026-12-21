@@ -76,12 +76,17 @@ le reste du firmware, sans tournure savante.
 - **Classe ou fonction** : une classe quand il y a un état ou du matériel (pilotes `hal/`, managers, moteurs) ;
   fonctions libres pour un calcul pur, testable sans matériel (`ImageFsk`, `SettingsCodec`). Une interface `virtual`
   seulement pour substituer une implémentation (matériel réel / simulateur / test).
-- **Pas de lambda qui capture (`[&]`, `[=]`)** : une fonction `static` nommée, avec ses paramètres explicites.
-- **Pas de nouveau template ni de surcharge d'opérateur** : les trois existants (`EepromRing`, `RadioHealthSx126x`,
-  `NotifyingRadioLibWrapper`) suffisent ; sinon du code simple, quitte à se répéter un peu.
+- **Aucune lambda** : une fonction `static` nommée, avec ses paramètres explicites (aussi pour un callback :
+  `void (*beat)()` reçoit `beatCli`, pas `[] { ... }`).
+- **Templates permis** quand ils évitent de recopier la même logique pour plusieurs types (ex. `EepromRing<Record>`) :
+  un ou deux paramètres simples, pas de métaprogrammation (`enable_if`, `constexpr if` en cascade, traits).
+  Pas de surcharge d'opérateur.
 - **Erreurs** : chaque retour (`bool`, nombre d'octets écrits/lus) est vérifié ; une erreur se journalise
   (`LOG_W`/`LOG_E`) et laisse l'état précédent intact (écrire à côté puis renommer, CRC sur l'EEPROM).
-- **Pas de `#ifdef NATIVE_BUILD`** pour du nouveau code quand un fichier de remplacement dans `native_sim/` suffit.
+- **Aucun `#ifdef` carte/simulateur** (la macro `NATIVE_BUILD` n'existe plus) : tout le code de `src/` et `include/`
+  est le même sur la carte et dans les tests. Ce qui diffère vit dans un fichier remplacé par `platformio.ini` :
+  `variant/` ↔ `variant_native/` (constantes et fonctions de la cible : `target.h`, `targetCommand`, `logTee`),
+  pilote réel ↔ `native_sim/sim/*Sim.cpp`, en-tête de lib ↔ `native_sim/compat/`.
 
 ### Radios activables
 `aprs.enabled` (radio 433 : tâches aprs, beacon, weather) et `mesh.enabled` (radio 868 : tâche mesh), défaut

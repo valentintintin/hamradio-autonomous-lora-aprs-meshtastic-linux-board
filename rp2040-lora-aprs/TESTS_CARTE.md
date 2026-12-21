@@ -56,7 +56,7 @@ qui émet à vide peut griller.
 - [ ] Coller 20 commandes d'un coup (`uptime` ×20) → 20 réponses, pas de reboot watchdog
 - [ ] `get` d'une clé inconnue → « Inconnue: x » ; `set aprs.comment` sans valeur → « Usage: set <key> <value> »
 - [ ] `reboot` → « Redémarrage... », redémarrage en ~0,1 s ; coller `reboot` deux fois → « Redémarrage déjà prévu »
-- [ ] `dfu` → le lecteur RPI-RP2 apparaît sur le PC ; sortie par reflash ou coupure d'alim (sur site : carte perdue jusqu'à une coupure, cf. §19)
+- [ ] `dfu` → le lecteur RPI-RP2 apparaît sur le PC ; sortie par reflash ou coupure d'alim (sur site : carte perdue jusqu'à une coupure, cf. §18)
 
 ### 3. Réglages : saisie, validation, persistance
 - [ ] Chaîne : `set aprs.comment Digi test 1` → espaces conservés ; chaîne trop longue (40 car.) → tronquée à 31 sans écraser la clé suivante (`get aprs.altitude` inchangé)
@@ -175,7 +175,7 @@ qui émet à vide peut griller.
 - [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR
 - [ ] Autres capteurs 433,92 voisins (thermomètres, télécommandes) → au pire « CRC invalide », pas de plantage
 
-### 11. MeshCore 868 MHz
+### 10. MeshCore 868 MHz
 - [ ] `mesh ver` → réponse ; `mesh get freq`/`bw`/`sf` → 869.618 / 62.5 / 8
 - [ ] `mesh advert` → le répéteur apparaît dans l'appli compagnon avec son nom
 - [ ] Relais : compagnon A → compagnon B hors de portée directe (atténuateurs ou distance) → message reçu via le répéteur ; latence mesurée
@@ -189,7 +189,7 @@ qui émet à vide peut griller.
 - [ ] `set mesh.channel.1.name ` (valeur vide) → slot libéré ; `set mesh.channel.1.region …` pris en compte
 - [ ] `mesh.enabled false` (+ `save` + `reboot`) → `mesh ver` → « Radio 868 désactivée (mesh.enabled=false) », pas d'« Init radio 868 »
 
-### 11 bis. Copie de secours MeshCore en EEPROM (identité, prefs, régions)
+### 10 bis. Copie de secours MeshCore en EEPROM (identité, prefs, régions)
 - [ ] Noter le « Repeater ID » du boot, `mesh get name`, `mesh get freq`, un `mesh set name test`, une région (`mesh region put x` + `mesh region save`) ; la copie est écrite après chaque enregistrement (log « Copie EEPROM MeshCore mise à jour »)
 - [ ] LittleFS effacé (effacement complet de la flash ou `picotool erase`, puis reflash ; pas `mesh erase`, volontaire, voir plus bas) puis reboot → LittleFS reformaté, « /identity/_main.id absent de LittleFS : restauré depuis l'EEPROM », **même Repeater ID**, même nom, mêmes réglages radio, mêmes régions ; événement MESHCORE_RESTORED dans `eventlog`
 - [ ] Modifier un réglage depuis l'appli MeshCore connectée en admin (nom, tx power) puis vider LittleFS → la modification est bien restaurée (la copie suit les enregistrements distants)
@@ -201,7 +201,7 @@ qui émet à vide peut griller.
 - [ ] Coupure d'alim pendant l'écriture d'un `mesh set` (difficile : tenter 10 fois) → au boot, soit l'ancienne soit la nouvelle valeur, jamais une carte sans identité
 - [ ] Le journal d'événements et l'historique ne sont pas touchés par la copie (`history`, `eventlog` identiques avant/après une série de `mesh set`)
 
-### 12. Mises à jour (OTA série sur bootloader double slot, DFU)
+### 11. Mises à jour (OTA série sur bootloader double slot, DFU)
 Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash = `bootloader/ab_slot/tools/full_image.py`
 (bootloader + slot 0) en BOOTSEL ; ensuite OTA avec `ota_send.py` et le `.bin` de l'env du slot inactif
 (`rp2040_lora_dual` = slot 0, `rp2040_lora_dual_slot1` = slot 1). Déjà validé sur un RP de test (hors firmware réel) : voir README.
@@ -218,7 +218,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Opération longue (OTA ~630 Ko, ~1 min) sans reboot watchdog ni « Tâche CLI bloquée »
 - [ ] `version` à distance (APRS/MeshCore) affiche bien la ligne du slot (réponse non tronquée)
 
-### 13. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
+### 12. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
 - [ ] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâches aprs/beacon/weather ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent
 - [ ] `aprs.enabled false` : `history` continue de s'enrichir, `relay 1 off`/`on` agit, la coupure sous-tension fonctionne toujours (baisser l'alimentation sous `relay.N.min_mv`), l'historique garde ses valeurs batterie/solaire
 - [ ] `mesh.enabled false` : pas d'« Init radio 868 », pas de tâche mesh ; APRS, balises, météo OK ; `mesh ver` → « Radio 868 désactivée (mesh.enabled=false) »
@@ -227,7 +227,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Les deux à `true` (défaut) : comportement normal ; chaque combinaison tourne 30 min sans reboot watchdog (tâches absentes non surveillées)
 - [ ] `system.mode` n'existe plus : `get system.mode` → « Inconnue: system.mode »
 
-### 14. Pannes injectées et récupération
+### 13. Pannes injectées et récupération
 - [ ] Au boot, chaque carte I2C absente tour à tour (EEPROM, RTC, INA3221, MPPT, BME280, TCA9555) → message W correspondant, le reste fonctionne, aucun reboot
 - [ ] À chaud, chaque carte débranchée 2 min puis rebranchée → logs W (« Erreur lecture INA3221 », « Erreur lecture chargeur solaire », « Erreur lecture BME280 »), pas de blocage, valeurs revenues après rebranchement
 - [ ] INA3221 et MPPT débranchés ensemble à chaud → « Impossible de lire la tension », aucune coupure ni rallumage de relais sur une tension fausse
@@ -250,7 +250,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] USB débranché/rebranché en fonctionnement → pas de plantage, logs revenus
 - [ ] Terminal ouvert mais figé (picocom suspendu) 5 min en log debug → pas de reboot watchdog (les tâches qui loguent ne doivent pas bloquer sur l'USB)
 
-### 15. Watchdog
+### 14. Watchdog
 - [ ] Log « Watchdog matériel armé (8000 ms) » ; `eventlog` sans WDT_REBOOT après un boot normal
 - [ ] 6 `reboot` en moins de 5 min → jamais « Reboot cause par watchdog » (reset logiciel non compté)
 - [ ] Opérations longues légitimes sans reboot : `history` texte complet (~30 s), `eventlog` complet, OTA complet, `weather.wh65b.timeout 120000` + `resend_delay_ms 60000`
@@ -258,7 +258,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche ; 5 min saines → « Uptime sain : watchdog réarmé »
 - [ ] Même build, blocage dans `setup()` → la boucle de reboot s'arrête après 5
 
-### 16. Alimentation : cas limites
+### 15. Alimentation : cas limites
 - [ ] Montée lente 0 → 13 V (0,1 V/s) → un seul démarrage propre, pas de boucle de reboot près du seuil ; noter la tension de démarrage
 - [ ] Descente lente 12,5 → 9 V → relais coupés à 11,75 V, carte MPPT coupée à son seuil, arrêt sans corruption (historique et config intacts au redémarrage)
 - [ ] Batterie vide puis soleil : batterie à 10,5 V (tout éteint), puis entrée panneau alimentée et batterie remontée → redémarrage au seuil `mppt_pwr_on_mv`, relais selon `boot_on` puis coupés si la tension retombe (pas d'oscillation ON/OFF)
@@ -270,7 +270,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Froid : carte au congélateur 2 h, alimentée → démarrage à froid OK, RTC à l'heure, porteuses dans ±2 kHz, liaisons APRS et MeshCore OK, écritures EEPROM OK (attention à la condensation à la sortie)
 - [ ] Chaud : boîtier fermé au soleil → BME280 interne < 60 °C, pas de reboot
 
-### 17. Concurrence
+### 16. Concurrence
 - [ ] Balise APRS à 2 W + trafic MeshCore → le 868 relaie pendant l'émission 433 ; mesurer la désensibilisation du 868 quand le 433 émet à 2 W
 - [ ] `history` texte complet pendant le trafic APRS → APRS en attente du verrou pendant le dump (trames perdues ?), MeshCore non affecté, pas de reboot
 - [ ] `./dump_eeprom_csv.sh … history` pendant une sous-tension simulée → impulsions relais réussies (verrou I2C 500 ms) ou retentées au poll suivant
@@ -279,7 +279,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Commande APRS distante pendant une commande CLI longue → exécutée après, réponse correcte
 - [ ] `mesh …` pendant un relais MeshCore chargé → réponse sous 5 s, sinon « Mesh occupé, commande abandonnée » sans effet de bord
 
-### 18. Endurance
+### 17. Endurance
 - [ ] 72 h en mode full, antennes ou charges, trafic APRS du second poste (1 trame/min), trafic MeshCore, météo toutes les 10 min, logs enregistrés : `uptime` jamais remis à zéro
 - [ ] Après 72 h : `eventlog 50` sans WDT_REBOOT, RADIO_*, I2C_DEAD_REBOOT ; une nuit sans RADIO_RX_RESTARTED (sinon faux positif du contrôle de santé)
 - [ ] `freemem` relevé toutes les heures (script) → stable à ±1 Ko après la première heure (pas de fuite de tas)
@@ -291,12 +291,12 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] 100 `save` d'affilée → aucune « Erreur save »
 - [ ] Cycle périodique relais sur 72 h → nombre de bascules conforme, aucune ratée
 
-### 19. Sécurité de l'accès distant
+### 18. Sécurité de l'accès distant
 - [ ] N'importe quelle station APRS peut envoyer `set …`, `save`, `defaults`, `relay N off`, `reboot` à l'indicatif (`dfu` est refusée hors USB) : le confirmer sur table et décider d'un filtrage avant de monter
 - [ ] `dfu` par APRS (message à l'indicatif) et par MeshCore (`my dfu`) → « dfu refusée hors USB », la carte ne bascule pas en bootloader ; `reboot` à distance fonctionne toujours ; `dfu` en USB → lecteur RPI-RP2
 - [ ] Mot de passe admin MeshCore par défaut (« password ») → changé et testé
 
-### 20. Check-list avant de monter
+### 19. Check-list avant de monter
 - [ ] Firmware final flashé (bootloader + slot 0, `version` = « slot 0 OK »), `version` et commit git notés ; OTA de test vers le slot 1 puis retour réussi avant de partir
 - [ ] Si `Settings` a changé : `defaults` + `save` + `reboot`, puis réapplication de la config de prod (script de commandes `set`)
 - [ ] `aprs.callsign` (indicatif + SSID), `aprs.latitude`/`longitude`/`altitude`, `aprs.symbol`/`symbolTable`, `aprs.comment`, `aprs.path` WIDE1-1, `aprs.pathTelemetry`

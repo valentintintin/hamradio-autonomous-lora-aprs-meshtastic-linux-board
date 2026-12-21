@@ -75,3 +75,10 @@ void Radio433HwSim::transmitCw(const char* callsign, uint8_t repeats, uint8_t wp
   (void)hb;
   LOG_I(CW_TAG, "[SIM] CW indicatif '%s' x%d (%d WPM, %.3f MHz, %d dBm)", callsign, repeats, wpm, freqMhz, powerDbm);
 }
+
+bool Radio433HwSim::transmitAfsk(const uint8_t* ax25, size_t len, float freqMhz, int8_t powerDbm, HeartbeatTask hb) {
+  (void)ax25;
+  (void)hb;
+  LOG_I(CW_TAG, "[SIM] AFSK %u octets (%.3f MHz, %d dBm)", (unsigned)len, freqMhz, powerDbm);
+  return true;
+}

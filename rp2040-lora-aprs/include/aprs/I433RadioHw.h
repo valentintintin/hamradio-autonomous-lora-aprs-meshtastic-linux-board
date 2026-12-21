@@ -19,5 +19,9 @@ public:
   virtual void transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm,
                           HeartbeatTask hb) = 0;
 
+  // Émission AFSK Bell 202 1200 bauds d'une trame AX.25 UI (sans FCS, cf. fmAx25Ui()), même moteur et mêmes
+  // règles que transmitCw(). Rend false si la radio n'a pas pu démarrer ou si le moteur a signalé une anomalie.
+  virtual bool transmitAfsk(const uint8_t* ax25, size_t len, float freqMhz, int8_t powerDbm, HeartbeatTask hb) = 0;
+
   virtual void standby() = 0;
 };

@@ -5,6 +5,7 @@
 #include <RadioLib.h>
 #include <FineOffsetWH65B.h>
 #include "FmEngine.h"
+#include "fm/FmAfsk.h"
 #include <task.h>
 #include <target.h>
 
@@ -149,28 +150,56 @@ bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t pow
   return true;
 }
 
-void Radio433HwReal::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm,
-                                HeartbeatTask hb) {
-  LOG_I(CW_TAG, "Début CW (%s x%u, %u WPM, %.3f MHz, %d dBm)", callsign, repeats, wpm, freqMhz, powerDbm);
-
+bool Radio433HwReal::emitFm(float freqMhz, int8_t powerDbm, HeartbeatTask hb, FmFill fill, const void* arg) {
+  bool ok = false;
   // beginFSK() (via switchToFsk...) met la puce en GFSK avec DIO2 en commutateur RF, seul état où RadioLib
-  // accepte transmitDirect(). Sa fréquence importe peu : setFrequency() règle ensuite la porteuse CW.
+  // accepte transmitDirect(). Sa fréquence importe peu : setFrequency() règle ensuite la porteuse.
   if (switchToFskWh65bWeather() && _hw.setFrequency(freqMhz) == RADIOLIB_ERR_NONE) {
     _hw.setOutputPower(powerDbm);
     // Porteuse non modulée par RadioLib ; le moteur prend alors la SPI jusqu'à finish().
     if (_hw.transmitDirect() == RADIOLIB_ERR_NONE) {
       const uint32_t frf = (uint32_t)((double)freqMhz * 1e6 / FM_FRF_STEP_HZ + 0.5);
       if (fm_engine.begin(APRS_SPI_HW, P_APRS_NSS, P_APRS_BUSY, frf, hb)) {
-        for (uint8_t i = 0; i < repeats; i++) {
-          fmMorse(fm_engine, callsign, wpm);
-        }
-        fm_engine.finish();
+        fill(fm_engine, arg);
+        ok = fm_engine.finish();
       }
     }
     _hw.standby();  // après le moteur : la SPI est rendue
   }
-
   switchToLora();
+  return ok;
+}
 
-  LOG_I(CW_TAG, "CW terminée");
+struct CwJob {
+  const char* callsign;
+  uint8_t repeats, wpm;
+};
+
+void Radio433HwReal::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm,
+                                HeartbeatTask hb) {
+  LOG_I(CW_TAG, "Début CW (%s x%u, %u WPM, %.3f MHz, %d dBm)", callsign, repeats, wpm, freqMhz, powerDbm);
+  const CwJob job = {callsign, repeats, wpm};
+  const bool ok = emitFm(freqMhz, powerDbm, hb, [](FmSink& out, const void* a) {
+    const CwJob& j = *static_cast<const CwJob*>(a);
+    for (uint8_t i = 0; i < j.repeats; i++) {
+      fmMorse(out, j.callsign, j.wpm);
+    }
+  }, &job);
+  LOG_I(CW_TAG, "%s", ok ? "CW terminée" : "CW en échec");
+}
+
+struct AfskJob {
+  const uint8_t* ax25;
+  size_t len;
+};
+
+bool Radio433HwReal::transmitAfsk(const uint8_t* ax25, size_t len, float freqMhz, int8_t powerDbm, HeartbeatTask hb) {
+  LOG_I(CW_TAG, "Début AFSK (%u octets, %.3f MHz, %d dBm)", (unsigned)len, freqMhz, powerDbm);
+  const AfskJob job = {ax25, len};
+  const bool ok = emitFm(freqMhz, powerDbm, hb, [](FmSink& out, const void* a) {
+    const AfskJob& j = *static_cast<const AfskJob*>(a);
+    fmAfsk(out, j.ax25, j.len, FM_AFSK_PREAMBLE_FLAGS);
+  }, &job);
+  LOG_I(CW_TAG, "%s", ok ? "AFSK terminé" : "AFSK en échec");
+  return ok;
 }

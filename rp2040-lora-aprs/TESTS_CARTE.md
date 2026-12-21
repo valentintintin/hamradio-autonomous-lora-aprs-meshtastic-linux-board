@@ -190,6 +190,14 @@ quand un déclencheur existera.
 - [ ] Après l'émission : réception LoRa APRS normale (vitesse SPI restaurée), `status` sans erreur radio
 - [ ] Consommation et chaleur en émission FM continue (E22-400M33S, 2 W)
 
+### 10 bis. AFSK en FM (moteur FM)
+Comme la CW : `radio_433_hw.transmitAfsk()` n'a pas d'appelant (aucune commande, aucune tâche), test avec un firmware temporaire qui lui passe une trame `fmAx25Ui("F4XXX-7>APRS,WIDE1-1:>test")` sous `pause()`/`resume()`.
+- [ ] Récepteur NFM + Direwolf (ou radio APRS) sur 437,000 : trame décodée, indicatif, chemin et info exacts, FCS valide ; plusieurs essais d'affilée, taux de décodage noté (1200 bauds)
+- [ ] Trame longue (info de 200 octets) et trame très courte : décodées, durée mesurée = nombre de bits / 1200 s
+- [ ] Niveau d'écoute/décodage correct à la déviation de 2,5 kHz (si Direwolf voit un niveau audio faible ou saturé, ajuster `FM_DEV_HZ`)
+- [ ] Journal `FM : ... en retard` à 0 pendant l'AFSK (un bit dure 13 échantillons : un retard de 1 échantillon sur 13 déforme le bit) ; avec trafic MeshCore actif sur le 868
+- [ ] Mêmes contrôles qu'en CW : watchdog, autres tâches, aucune collision SPI avec RadioHealth, retour LoRa et vitesse SPI restaurée, radio muette sans reboot
+
 ### 11. MeshCore 868 MHz
 - [ ] `mesh ver` → réponse ; `mesh get freq`/`bw`/`sf` → 869.618 / 62.5 / 8
 - [ ] `mesh advert` → le répéteur apparaît dans l'appli compagnon avec son nom

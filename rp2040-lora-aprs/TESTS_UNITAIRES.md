@@ -301,6 +301,21 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | `test_telemetry_dump_text_and_binary` | exports de la télémétrie | CSV avec colonnes et valeurs attendues, « dernier seul » ; binaire : en-tête (magic télémétrie, taille 22, count 2) + 2 records |
 | `test_telemetry_full_ring_wraps` | rebouclage de l'historique pleine taille (~5400 slots) | capacité + 3 ajouts : le plus ancien est le 4e écrit, le dernier est correct ; identique après reboot |
 
+## test_fm_afsk
+AFSK Bell 202 du moteur FM, sans matériel : CRC, trame AX.25 UI depuis le texte TNC2, HDLC (fanions, bourrage, NRZI), durée. Les tests d'aller-retour décodent les événements avec un décodeur HDLC écrit à part.
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_crc16_x25_check_value` | CRC-16/X.25 de la FCS AX.25 | « 123456789 » -> 0x906E (valeur de contrôle du standard) |
+| `test_crc16_residue_of_frame_with_fcs` | résidu d'une trame suivie de sa FCS | CRC de (trame + FCS) = 0x0F47 (0xF0B8 avant l'inversion finale) |
+| `test_ax25_ui_known_bytes` | encodage d'adresses AX.25 | `N0CALL>APRS,WIDE1-1:>hi` -> octets décalés d'un bit, SSID, bit de fin sur la dernière adresse, 0x03 0xF0, info |
+| `test_ax25_ui_no_path_ssid_and_repeated_bit` | SSID, minuscules, bit H, trame sans relais | SSID 7 dans l'octet 6 de l'adresse, minuscules passées en majuscules, `DIGI*` -> 0xE0, dernière adresse marquée |
+| `test_ax25_ui_rejects_invalid` | entrées invalides | rien (0) pour : pas de `>` ni `:`, indicatif de plus de 6 caractères, SSID 16, source vide, tampon trop petit, plus de 8 relais |
+| `test_afsk_flag_nrzi_tones_and_bit_duration` | fanion 0x7E en NRZI | 8 bits : 2200 Hz x7 puis 1200 Hz, chaque bit 13333 unités (833,33 µs) à 1 unité près |
+| `test_afsk_bit_stuffing_vector` | bourrage de bits | 0xFF : un 0 inséré après le cinquième 1 (1 1 1 1 1 0 1 1 1) ; préambule = fanions 0 1 1 1 1 1 1 0 |
+| `test_afsk_duration_exact_without_drift` | durée sans dérive | durée totale = nombre de bits / 1200 s à 1 unité de 1/16 µs près, soit bien moins de 0,01 % (trame APRS réelle, TXDELAY 45) |
+| `test_afsk_roundtrip_decodes_to_same_frame_with_valid_fcs` | aller-retour par un décodeur HDLC indépendant | trame identique (octets 0x7E et 0xFF dans l'info : bourrage dense), FCS correcte, résidu AX.25 valide, 12 fanions (10 de préambule + 2 de fin) |
+| `test_afsk_roundtrip_all_ones_and_empty` | trame faite de 1, trame vide ou trop grande | trame retrouvée à l'identique ; trame vide ou plus grande que le plafond : aucun événement |
+
 ## test_fm_gen
 Générateur d'événements CW (Morse) du moteur FM (`fmMorse`), sans matériel.
 | Test | But | Résultat attendu |

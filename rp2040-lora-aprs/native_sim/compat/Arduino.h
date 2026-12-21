@@ -199,6 +199,11 @@ inline char* itoa(int value, char* str, int base) { return ltoa(value, str, base
 
 void pinMode(uint8_t pin, uint8_t mode);  // INPUT_PULLUP remonte la broche à HIGH, comme la résistance réelle
 
+// Esclave I2C simulé qui tient SDA bas (reboot au milieu d'un octet) : relâché après `clocks` fronts montants de
+// SCL, jamais si clocks < 0. clocks = 0 : plus rien de tenu. simSclRisingEdges() compte les fronts depuis l'appel.
+void simHoldSdaLow(uint8_t sda, uint8_t scl, int clocks);
+int simSclRisingEdges();
+
 // pico-sdk (hardware/gpio.h) : rend une broche à un périphérique ; rien à faire en simulation.
 #define GPIO_FUNC_I2C 3
 inline void gpio_set_function(unsigned, int) {}

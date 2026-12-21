@@ -181,13 +181,37 @@ constexpr uint8_t kMaxPins = 64;
 uint8_t g_pin_mode[kMaxPins] = {0};
 uint8_t g_pin_level[kMaxPins] = {0};
 NativeIsr g_pin_isr[kMaxPins] = {nullptr};
+
+// Esclave qui tient SDA bas (simHoldSdaLow).
+uint8_t g_hold_sda = 255;
+uint8_t g_hold_scl = 255;
+int g_hold_left = 0;  // fronts SCL avant relâchement, < 0 : jamais
+int g_scl_edges = 0;
 }  // namespace
+
+void simHoldSdaLow(uint8_t sda, uint8_t scl, int clocks) {
+  g_hold_sda = clocks == 0 ? 255 : sda;
+  g_hold_scl = scl;
+  g_hold_left = clocks;
+  g_scl_edges = 0;
+  if (scl < kMaxPins) {
+    g_pin_level[scl] = HIGH;  // repos du bus : SCL haut, pas de front compté au premier pinMode
+  }
+}
+
+int simSclRisingEdges() { return g_scl_edges; }
 
 void pinMode(uint8_t pin, uint8_t mode) {
   if (pin < kMaxPins) {
     g_pin_mode[pin] = mode;
     if (mode == INPUT_PULLUP) {
-      g_pin_level[pin] = HIGH;  // personne ne tire la broche en simulation : la résistance la remonte
+      if (pin == g_hold_scl && g_pin_level[pin] == LOW) {  // front montant de SCL : l'esclave avance d'un bit
+        g_scl_edges++;
+        if (g_hold_left > 0 && --g_hold_left == 0) {
+          g_hold_sda = 255;
+        }
+      }
+      g_pin_level[pin] = HIGH;  // la résistance remonte la broche ; SDA tenu par l'esclave : cf. digitalRead
     }
   }
 }
@@ -199,6 +223,9 @@ void digitalWrite(uint8_t pin, uint8_t val) {
 }
 
 int digitalRead(uint8_t pin) {
+  if (pin == g_hold_sda) {
+    return LOW;
+  }
   return (pin < kMaxPins) ? g_pin_level[pin] : LOW;
 }
 

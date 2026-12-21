@@ -362,6 +362,17 @@ Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un 
 | `test_long_line_truncated_and_tail_dropped` | ligne trop longue | 159 caractères gardés, la fin (même `uptime`) ignorée ; ligne de 2000 caractères sans contaminer la commande suivante, exécutée une fois |
 | `test_mesh_command_without_mesh_task` | `mesh ...` sans tâche mesh | `Radio 868 désactivée` |
 
+## test_misc_i2c_bus
+Bus I2C bloqué : un esclave simulé tient SDA bas (`simHoldSdaLow`, relâché après N fronts montants de SCL ou jamais), comme après un reboot au milieu d'un octet lu.
+
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_free_bus_untouched` | bus libre au démarrage | aucun coup d'horloge, aucun log « Bus bloqué » |
+| `test_stuck_sda_freed_at_begin` | SDA tenu bas, libéré après 3 coups d'horloge | `begin()` débloque : SDA haut, exactement 3 fronts, `déblocage réussi` |
+| `test_stuck_forever_gives_up_after_9_clocks` | esclave définitivement coincé | 9 fronts au plus (un octet + ACK), `déblocage ÉCHOUÉ`, pas de boucle infinie |
+| `test_recover_frees_stuck_bus` | blocage survenu en marche | `recover()` rend true et débloque à chaud (SDA haut) |
+| `test_scan_refused_on_stuck_bus` | relevé des composants avec SDA bas | aucun composant relevé, log `SDA bas avant relevé` |
+
 ## test_misc_image_task
 Tâche image (`taskImage`), réception USB (`imagePut`) et émission au fil de l'eau (`imageStream`) dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
 

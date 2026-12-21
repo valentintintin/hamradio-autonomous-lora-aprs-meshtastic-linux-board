@@ -84,7 +84,7 @@ void taskWeather(void* params) {
       LOG_T(TAG, "Début cycle FSK");
 
       if (!aprs_dispatcher.pause(pdMS_TO_TICKS(1000))) {
-        LOG_W(TAG, "Radio 433 occupée (SSTV ?), cycle météo sauté");
+        LOG_W(TAG, "Radio 433 occupée, cycle météo sauté");
       } else {
       bool ok = radio_433_hw.switchToFskWh65bWeather();
       if (ok) {

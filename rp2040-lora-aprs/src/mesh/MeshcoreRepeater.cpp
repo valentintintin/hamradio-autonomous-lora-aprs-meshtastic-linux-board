@@ -9,6 +9,7 @@
 #include <LittleFS.h>
 #include <target.h>
 
+extern Settings settings;
 extern CommandHandler command_handler;
 extern MeshcoreBackup meshcore_backup;
 

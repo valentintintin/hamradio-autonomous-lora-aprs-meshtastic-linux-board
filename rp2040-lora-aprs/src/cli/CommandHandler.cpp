@@ -14,7 +14,6 @@
 
 #include "aprs/AprsDispatcher.h"
 #include "aprs/AprsEngine.h"
-#include "aprs/SstvTransmitter.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
 #include "hal/Telemetry.h"
@@ -33,7 +32,6 @@ extern MpptChargerHal mppt;
 extern MeshcoreRepeater the_mesh;
 extern RelayHal relay_hal;
 extern SettingsManager settings_manager;
-extern SstvTransmitter sstv_transmitter;
 
 static bool aprsOff(Print& out) {
   if (settings.system.aprs_enabled) {
@@ -139,13 +137,6 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     return true;
   }
 
-  // L'upload binaire "image <n>" est intercepté en amont par tasks/task_cli.cpp et n'atteint jamais ce dispatch.
-  if (strncmp(cmd, "image", 5) == 0 && (cmd[5] == '\0' || cmd[5] == ' ')) {
-    const char* args = (cmd[5] == ' ') ? cmd + 6 : "";
-    cmdImage(args, out, isLocal);
-    return true;
-  }
-
   if (strncmp(cmd, "history", 7) == 0 && (cmd[7] == '\0' || cmd[7] == ' ')) {
     const char* args = (cmd[7] == ' ') ? cmd + 8 : "";
     cmdHistory(args, out, isLocal);
@@ -196,7 +187,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
       out.println("Commandes: get <key>, set <key> <value>, clockdate JJ/MM/AA HH:MM:SS,");
       out.println("  list, save, status, version, uptime, freemem, beacon, wx,");
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
-      out.println("  image <n> (upload binaire série)/send/cancel, ota <n> (firmware binaire série, slot inactif), relay <n> on/off/auto, defaults, reboot, dfu, help");
+      out.println("  ota <n> (firmware binaire série, slot inactif), relay <n> on/off/auto, defaults, reboot, dfu, help");
     }
     return true;
   }
@@ -470,23 +461,4 @@ void CommandHandler::cmdSendAprs(const char* content, Print& out) {
   } else {
     out.println("Échec envoi");
   }
-}
-
-void CommandHandler::cmdImage(const char* args, Print& out, bool isLocal) {
-  if (aprsOff(out)) {
-    return;
-  }
-
-  // N'arme qu'une demande, l'émission tourne dans tasks/task_sstv.cpp.
-  if (strcmp(args, "send") == 0) {
-    sstv_transmitter.requestTransmit(&out);
-    return;
-  }
-
-  if (strcmp(args, "cancel") == 0) {
-    out.println(sstv_transmitter.cancelUpload() ? "Upload annulé" : "Émission SSTV en cours");
-    return;
-  }
-
-  out.println("Usage: image <n>/send/cancel");
 }

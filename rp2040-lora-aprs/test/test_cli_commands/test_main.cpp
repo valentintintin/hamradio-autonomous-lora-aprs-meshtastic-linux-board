@@ -352,7 +352,7 @@ static void test_help_only_local() {
   // chaque commande gérée figure dans l'aide
   std::string h = run("help", true);
   const char* cmds[] = {"get", "set", "clockdate", "list", "save", "status", "version", "uptime", "freemem",
-                        "beacon", "wx", "send aprs", "history", "eventlog", "image", "relay", "defaults", "reboot", "dfu"};
+                        "beacon", "wx", "send aprs", "history", "eventlog", "relay", "defaults", "reboot", "dfu"};
   for (const char* c : cmds) {
     TEST_ASSERT_TRUE_MESSAGE(h.find(c) != std::string::npos, c);
   }
@@ -612,19 +612,6 @@ static void test_relay_auto_with_expander_failure() {
   TEST_ASSERT_EQUAL_UINT16(0, event_log_history.getCount());
 }
 
-// ---------- image ----------
-
-static void test_image_requires_aprs_enabled() {
-  run("set aprs.enabled false");
-  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée (aprs.enabled=false)\n", run("image").c_str());
-  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée (aprs.enabled=false)\n", run("image cancel").c_str());
-  run("set aprs.enabled true");
-  TEST_ASSERT_EQUAL_STRING("Usage: image <n>/send/cancel\n", run("image").c_str());
-  TEST_ASSERT_EQUAL_STRING("Usage: image <n>/send/cancel\n", run("image foo").c_str());
-  TEST_ASSERT_EQUAL_STRING("Upload annulé\n", run("image cancel").c_str());
-  TEST_ASSERT_FALSE(handled("imagex"));  // pas un préfixe de mot
-}
-
 static void test_aprs_send_commands_reply() {
   std::string o = run("send aprs hello");
   TEST_ASSERT_TRUE_MESSAGE(o == "Envoyé\n" || o == "Échec envoi\n", o.c_str());
@@ -694,7 +681,6 @@ int main() {
   RUN_TEST(test_relay_bounds_1_and_4);
   RUN_TEST(test_relay_expander_failure_reports_error_and_logs_nothing);
   RUN_TEST(test_relay_auto_with_expander_failure);
-  RUN_TEST(test_image_requires_aprs_enabled);
   RUN_TEST(test_aprs_commands_refused_when_disabled);
   RUN_TEST(test_dfu_refused_from_radio);
   RUN_TEST(test_aprs_send_commands_reply);

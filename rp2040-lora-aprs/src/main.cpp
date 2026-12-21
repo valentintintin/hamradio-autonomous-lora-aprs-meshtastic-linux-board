@@ -32,7 +32,6 @@
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
 #include "cli/CommandHandler.h"
-#include "aprs/SstvTransmitter.h"
 
 LogLevel g_log_level = LOG_INFO;
 
@@ -84,8 +83,6 @@ MpptShutdownMonitor mppt_shutdown_monitor;
 
 SettingsManager settings_manager(&eeprom);
 SettingsRegistry settings_registry;
-
-SstvTransmitter sstv_transmitter;
 
 CommandHandler command_handler;
 

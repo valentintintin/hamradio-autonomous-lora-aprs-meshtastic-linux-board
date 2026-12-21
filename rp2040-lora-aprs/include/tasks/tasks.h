@@ -11,7 +11,6 @@
 #define TASK_PRIO_WEATHER       3   // WH65B FSK — prio > beacon, < radio loops
 #define TASK_PRIO_CLI           1   // Commandes série
 #define TASK_PRIO_WATCHDOG      1   // Nourrit le watchdog matériel RP2040
-#define TASK_PRIO_SSTV          1   // Émission CW+SSTV — basse prio, découplée du CLI (cf. aprs/SstvTransmitter.h)
 
 // Stack sizes (en words, 1 word = 4 bytes sur ARM)
 #define TASK_STACK_MESH         4096
@@ -22,7 +21,6 @@
 #define TASK_STACK_WEATHER      2048
 #define TASK_STACK_CLI          2048
 #define TASK_STACK_WATCHDOG     2048
-#define TASK_STACK_SSTV         2048
 
 // Task functions
 void taskMeshLoop(void* params);
@@ -36,7 +34,6 @@ void taskWatchdog(void* params);
 void watchdogEarlyInit();
 extern uint32_t g_wdt_reboot_count;
 extern bool g_wdt_disarmed_by_reboots;
-void taskSstv(void* params);
 
 // Exécute une commande MeshCore dans la tâche mesh (MeshCore n'est pas thread-safe).
 // INACTIVE : pas de tâche mesh ; BUSY : pas de réponse en 5 s (reply non modifié).

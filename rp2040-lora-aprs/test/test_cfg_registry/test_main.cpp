@@ -2,7 +2,6 @@
 #include "config/SettingsRegistry.h"
 #include "core/StringPrint.h"
 #include "core/Log.h"
-#include "aprs/SstvTransmitter.h"
 #include <cmath>
 #include <set>
 #include <string>
@@ -395,18 +394,6 @@ static void test_enum_unknown_stored_value_prints_question_mark() {
   TEST_ASSERT_EQUAL_STRING("?", getStr("system.log_level").c_str());
 }
 
-static void test_enum_sstv_every_name_roundtrips() {
-  const SettingEntry* e = reg.find("sstv.mode");
-  TEST_ASSERT_NOT_NULL(e);
-  TEST_ASSERT_EQUAL(ST_ENUM8, e->type);
-  TEST_ASSERT_EQUAL(SSTV_MODE_COUNT, e->enumTableCount);
-  for (uint8_t i = 0; i < e->enumTableCount; i++) {
-    TEST_ASSERT_TRUE_MESSAGE(reg.set("sstv.mode", e->enumTable[i].name), e->enumTable[i].name);
-    TEST_ASSERT_EQUAL_UINT8(e->enumTable[i].value, s.cw_sstv.sstv_mode);
-    TEST_ASSERT_EQUAL_STRING(e->enumTable[i].name, getStr("sstv.mode").c_str());
-  }
-}
-
 // ---------- listAll ----------
 
 static void test_list_all() {
@@ -452,7 +439,6 @@ int main() {
   RUN_TEST(test_enum_log_level);
   RUN_TEST(test_enum_error_lists_choices);
   RUN_TEST(test_enum_unknown_stored_value_prints_question_mark);
-  RUN_TEST(test_enum_sstv_every_name_roundtrips);
   RUN_TEST(test_list_all);
   return UNITY_END();
 }

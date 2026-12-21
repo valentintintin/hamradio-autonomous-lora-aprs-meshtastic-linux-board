@@ -29,7 +29,6 @@
 #include "config/Settings.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
-#include "aprs/SstvTransmitter.h"
 
 #ifdef NATIVE_BUILD
 #include "SimWebBridge.h"
@@ -56,7 +55,6 @@ extern EventLogHistory event_log_history;
 extern RelayHal relay_hal;
 extern SettingsManager settings_manager;
 extern SettingsRegistry settings_registry;
-extern SstvTransmitter sstv_transmitter;
 
 // Radio 868 initialisée ? Sinon BUSY peut rester bloqué : randomByte() attendrait ~1 s par commande SPI
 // (identité > 8 s, reboots watchdog en boucle). Source d'aléa sans radio dans ce cas.
@@ -270,7 +268,6 @@ void bootCreateTasks() {
     xTaskCreate(taskAprsLoop,   "aprs",    TASK_STACK_APRS,    nullptr, TASK_PRIO_APRS_LOOP, nullptr);
     xTaskCreate(taskAprsBeacon, "beacon",  TASK_STACK_BEACON,  nullptr, TASK_PRIO_BEACON,    nullptr);
     xTaskCreate(taskWeather,    "weather", TASK_STACK_WEATHER, nullptr, TASK_PRIO_WEATHER,   nullptr);
-    xTaskCreate(taskSstv,       "sstv",    TASK_STACK_SSTV,    nullptr, TASK_PRIO_SSTV,      nullptr);
   }
 
   xTaskCreate(taskSensors, "sensors", TASK_STACK_SENSORS, nullptr, TASK_PRIO_SENSORS, nullptr);

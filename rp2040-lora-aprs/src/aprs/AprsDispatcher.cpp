@@ -104,7 +104,7 @@ void AprsDispatcher::resume() {
   }
 }
 
-// Ne jamais bloquer dans loop() : un SSTV de 2 min ferait dépasser le heartbeat watchdog.
+// Ne jamais bloquer dans loop() : une pause longue ferait dépasser le heartbeat watchdog.
 struct RadioTryLock {
   SemaphoreHandle_t sem;
   bool ok;

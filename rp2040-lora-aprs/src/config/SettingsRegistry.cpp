@@ -1,6 +1,5 @@
 #include "config/SettingsRegistry.h"
 #include "core/Log.h"
-#include "aprs/SstvTransmitter.h"
 #include <string.h>
 #include <errno.h>
 #include <stdio.h>
@@ -51,12 +50,6 @@ void SettingsRegistry::init(Settings& s) {
   add("weather.resend.enabled", ST_BOOL,   &s.weather.resend_enabled);
   add("weather.resend_power_dbm", ST_INT8, &s.weather.resend_power_dbm, -9.0f, 22.0f);
   add("weather.resend_delay_ms",  ST_UINT32, &s.weather.resend_delay_ms, 0.0f, 60000.0f);
-
-  add("sstv.mode",     &s.cw_sstv.sstv_mode, SSTV_MODE_NAMES, SSTV_MODE_COUNT);
-  add("sstv.freq_mhz", ST_FLOAT, &s.cw_sstv.freq_mhz,   400.0f, 470.0f);
-  add("sstv.cw_wpm",   ST_UINT8, &s.cw_sstv.cw_wpm,      5.0f, 40.0f);
-  add("sstv.cw_repeats", ST_UINT8, &s.cw_sstv.cw_repeats, 1.0f, 10.0f);
-  add("sstv.power_dbm", ST_INT8, &s.cw_sstv.power_dbm,  -9.0f, 22.0f);
 
   // static obligatoire : add() garde le pointeur de la clé tel quel (pas de copie), une variable
   // locale ici laisserait un pointeur pendouillant après le retour de la boucle.

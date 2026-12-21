@@ -193,7 +193,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_get_set_roundtrip_every_key` | ce que `get` affiche doit être accepté par `set` | pour chaque clé, `set(get)` réussit et la valeur est inchangée |
 | `test_bounds_every_ranged_key` | bornes de toutes les clés à plage | min et max acceptés, juste en dessous et au-dessus refusés, valeur conservée |
 | `test_range_error_message` | message de dépassement de plage | `set radio.aprs.sf 13` refusé avec « Hors limites », valeur restée à 12 |
-| `test_known_limits` | bornes critiques du matériel (SX1262, positions, relais) contrôlées en dur | valeurs limites acceptées, valeurs juste hors limites refusées (fréquence 70 cm, SF, CR, puissance, latitude, intervalles, tensions relais) |
+| `test_known_limits` | bornes critiques du matériel (SX1262, positions, relais) contrôlées en dur | valeurs limites acceptées, valeurs juste hors limites refusées (fréquences APRS et FSK WH65B en 70 cm, SF, CR, puissance, latitude, intervalles, tensions relais) |
 | `test_integer_type_limits` | limites des types entiers et absence de troncature | int8, uint16, uint32 et int16 refusent les dépassements, négatifs et nombres géants ; le champ voisin n'est pas touché |
 | `test_numeric_garbage_rejected_value_kept` | texte non numérique | refusé pour entiers et flottants, valeur précédente conservée |
 | `test_numeric_accepted_forms` | formes numériques tolérées | espaces de tête et de fin, signe `+`, décimaux et notation scientifique acceptés |

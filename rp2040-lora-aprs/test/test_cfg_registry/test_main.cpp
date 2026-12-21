@@ -196,6 +196,8 @@ static void test_range_error_message() {
 static void test_known_limits() {
   TEST_ASSERT_TRUE(reg.set("radio.aprs.freq", "433.775"));
   TEST_ASSERT_FALSE(reg.set("radio.aprs.freq", "868.0"));  // hors bande 70 cm
+  TEST_ASSERT_TRUE(reg.set("weather.wh65b.freq", "434.0"));
+  TEST_ASSERT_FALSE(reg.set("weather.wh65b.freq", "868.0"));
   TEST_ASSERT_FALSE(reg.set("radio.aprs.sf", "4"));
   TEST_ASSERT_TRUE(reg.set("radio.aprs.sf", "5"));
   TEST_ASSERT_FALSE(reg.set("radio.aprs.cr", "4"));

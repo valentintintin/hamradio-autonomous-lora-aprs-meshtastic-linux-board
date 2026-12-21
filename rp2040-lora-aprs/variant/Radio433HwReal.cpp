@@ -12,7 +12,6 @@ extern Settings settings;
 
 #define TAG "APRS-RADIO"
 
-#define WH65B_FREQ        433.92f
 #define WH65B_BITRATE     8.21f
 #define WH65B_FREQ_DEV    57.136f
 #define WH65B_RX_BW       270.0f
@@ -35,7 +34,7 @@ bool Radio433HwReal::switchToFskWh65bWeather() {
   _hw.clearPacketReceivedAction();
 
   int16_t state = _hw.beginFSK(
-    WH65B_FREQ, WH65B_BITRATE, WH65B_FREQ_DEV, WH65B_RX_BW, settings.weather.resend_power_dbm, 8);
+    settings.weather.wh65b_freq_mhz, WH65B_BITRATE, WH65B_FREQ_DEV, WH65B_RX_BW, settings.weather.resend_power_dbm, 8);
 
   if (state != RADIOLIB_ERR_NONE) {
     LOG_E(TAG, "beginFSK: %d", state);

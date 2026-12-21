@@ -39,6 +39,7 @@ struct WeatherSettings {
   bool wh65b_enabled;
   uint32_t wh65b_interval_ms;
   uint32_t wh65b_rx_timeout_ms;
+  float wh65b_freq_mhz;  // écoute et retransmission FSK ; prise en compte au prochain cycle météo
 
   // Retransmission RF brute d'une trame WH65B décodée (mêmes octets, même fréquence) : pas une conversion APRS.
   bool resend_enabled;
@@ -143,6 +144,7 @@ inline Settings getDefaultSettings(Settings &s) {
   s.weather.wh65b_enabled = true;
   s.weather.wh65b_interval_ms = 600000;
   s.weather.wh65b_rx_timeout_ms = 60000;
+  s.weather.wh65b_freq_mhz = 433.92f;
   s.weather.resend_enabled = false;
   s.weather.resend_power_dbm = 10;
   s.weather.resend_delay_ms = 5000;

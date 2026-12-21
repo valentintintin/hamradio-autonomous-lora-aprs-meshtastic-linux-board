@@ -47,6 +47,7 @@ void SettingsRegistry::init(Settings& s) {
   add("weather.wh65b.enabled",  ST_BOOL,   &s.weather.wh65b_enabled);
   add("weather.wh65b.interval", ST_UINT32, &s.weather.wh65b_interval_ms,  60000.0f, 3600000.0f);
   add("weather.wh65b.timeout",  ST_UINT32, &s.weather.wh65b_rx_timeout_ms, 5000.0f, 120000.0f);
+  add("weather.wh65b.freq",     ST_FLOAT,  &s.weather.wh65b_freq_mhz,    430.0f, 440.0f);
   add("weather.resend.enabled", ST_BOOL,   &s.weather.resend_enabled);
   add("weather.resend_power_dbm", ST_INT8, &s.weather.resend_power_dbm, -9.0f, 22.0f);
   add("weather.resend_delay_ms",  ST_UINT32, &s.weather.resend_delay_ms, 0.0f, 60000.0f);

@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string>
 
-void nativeLogTee(const char* prefix, const char* uptime, const char* tag, const char* fmt, ...) {
+void logTee(const char* prefix, const char* uptime, const char* tag, const char* fmt, ...) {
   char msg[256];
   va_list args;
   va_start(args, fmt);

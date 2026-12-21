@@ -30,10 +30,6 @@
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
 
-#ifdef NATIVE_BUILD
-#include "SimWebBridge.h"
-#endif
-
 extern StdRNG fast_rng;
 extern Settings settings;
 extern MeshcoreRepeater the_mesh;
@@ -83,10 +79,6 @@ void bootInitCore() {
 
   board.begin();
   LittleFS.begin();
-
-#ifdef NATIVE_BUILD
-  startSimWebBridge();
-#endif
 }
 
 // Toujours exécuté avant bootLoadConfig() : celui-ci peut retomber sur l'EEPROM si LittleFS est vide/corrompu.

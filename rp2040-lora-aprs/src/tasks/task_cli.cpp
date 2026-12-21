@@ -7,12 +7,9 @@
 #include <stdlib.h>
 #include <ctype.h>
 
-#ifdef NATIVE_BUILD
-#include "SimCli.h"
-#else
-#include <AbSlot.h>
+#include "target.h"
 #include "core/Reboot.h"
-#endif
+#include <AbSlot.h>
 
 extern CommandHandler command_handler;
 
@@ -61,7 +58,6 @@ void taskCli(void* params) {
               Serial.printf("  -> %s\n", reply_buf);
             }
             LOG_D(TAG, "MeshCore: %s", cmd + 5);
-#ifndef NATIVE_BUILD
           } else if (strncmp(cmd, "img put ", 8) == 0) {
             imagePut(cmd + 8, Serial, Serial, beatCli);
           } else if (strncmp(cmd, "img stream ", 11) == 0) {
@@ -71,9 +67,7 @@ void taskCli(void* params) {
             if (AbSlot::otaCommand(cmd + 4, Serial, beatCli)) {
               requestReboot(false, REBOOT_DELAY_LOCAL_MS);
             }
-#else
-          } else if (simHandleCommand(cmd, Serial)) {
-#endif
+          } else if (targetCommand(cmd, Serial)) {
           } else if (!command_handler.execute(cmd, Serial)) {
             LOG_W("CLI", "Commande inconnue: %s (tapez 'help')\n", cmd);
           }

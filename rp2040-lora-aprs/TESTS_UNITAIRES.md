@@ -363,7 +363,7 @@ Tâche CLI série (`taskCli`) avec stdin remplacé par un tube et stdout par un 
 | `test_mesh_command_without_mesh_task` | `mesh ...` sans tâche mesh | `Radio 868 désactivée` |
 
 ## test_misc_image_task
-Tâche image (`taskImage`) dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
+Tâche image (`taskImage`), réception USB (`imagePut`) et émission au fil de l'eau (`imageStream`) dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -371,6 +371,11 @@ Tâche image (`taskImage`) dans le monde simulé : la radio simulée journalise 
 | `test_start_is_delayed_and_second_request_refused` | l'ack d'une commande radio doit partir avant la prise de la radio : démarrage après le délai demandé | aucun paquet pendant le délai ; une 2e demande répond `Émission en cours` ; les 4 paquets partent ensuite |
 | `test_packet_sequence_and_content` | séquence et contenu des paquets d'une image de 600 o | 4 paquets de 255 o, `seq` 0, 0, 1, 2 (paquet 0 doublé), `total` 3, données = octets du fichier, dernier bloc complété par des 0 |
 | `test_repeat` | `img.repeat` = 1 | 8 paquets au total : deux émissions complètes pour une demande |
+| `test_put_bad_size_refused` | `img put 0` | `Taille invalide`, rien d'écrit |
+| `test_put_writes_rom` | `img put 300` avec les 300 octets | `READY` puis `Image en ROM : 300 octets, 2 paquets` ; `/img.webp` identique aux octets envoyés |
+| `test_put_interrupted_keeps_old_image` | `img put 600` coupé après 100 octets | `Échec après 100 octets` ; l'image précédente (300 o) intacte, pas de `/img.tmp` laissé |
+| `test_stream_emits_packets` | `img stream 600 100` | `Image émise` ; 4 paquets (0 doublé), le dernier porte `seq` 2 et les octets du flux |
+| `test_stream_short_input_fails` | flux plus court que la taille annoncée | `Échec de l'émission` |
 
 ## test_misc_mesh
 Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh.

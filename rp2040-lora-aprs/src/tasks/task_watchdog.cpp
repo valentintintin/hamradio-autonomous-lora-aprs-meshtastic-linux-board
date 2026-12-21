@@ -10,9 +10,7 @@
 #include "tasks/task_heartbeat.h"
 #include <hardware/structs/watchdog.h>
 #include <Timer.h>
-#ifndef NATIVE_BUILD
 #include <AbSlot.h>
-#endif
 
 // Le compteur de reboots watchdog consécutifs vit dans un registre "scratch"
 // du périphérique watchdog (survit à un reset matériel, contrairement à la
@@ -216,12 +214,10 @@ void taskWatchdog(void* params) {
         healthy_uptime_reached = true;
         watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = 0;
         LOG_D(TAG, "Uptime sain atteint, compteur de reboots watchdog remis à zéro");
-#ifndef NATIVE_BUILD
         // Slot à l'essai (après un ota) : le bootloader revient à l'ancien tant qu'il n'est pas confirmé.
         if (!AbSlot::confirm()) {
           LOG_E(TAG, "Confirmation du slot impossible");
         }
-#endif
       }
     } else {
       LOG_E(TAG, "Watchdog non nourri — reboot correcteur imminent (<=%dms)", WATCHDOG_TIMEOUT_MS);

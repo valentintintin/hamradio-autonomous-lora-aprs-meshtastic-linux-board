@@ -125,6 +125,7 @@ public:
   virtual int available() = 0;
   virtual int read() = 0;
   virtual int peek() = 0;
+  void setTimeout(unsigned long) {}  // pas d'attente simulée : readBytes rend ce qui est disponible
   virtual size_t readBytes(uint8_t* buf, size_t len) {
     size_t n = 0;
     while (n < len) {
@@ -201,7 +202,11 @@ inline char* ltoa(long value, char* str, int base) {
 }
 inline char* itoa(int value, char* str, int base) { return ltoa(value, str, base); }
 
-void pinMode(uint8_t pin, uint8_t mode);
+void pinMode(uint8_t pin, uint8_t mode);  // INPUT_PULLUP remonte la broche à HIGH, comme la résistance réelle
+
+// pico-sdk (hardware/gpio.h) : rend une broche à un périphérique ; rien à faire en simulation.
+#define GPIO_FUNC_I2C 3
+inline void gpio_set_function(unsigned, int) {}
 void digitalWrite(uint8_t pin, uint8_t val);
 int digitalRead(uint8_t pin);
 

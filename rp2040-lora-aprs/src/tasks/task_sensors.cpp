@@ -1,4 +1,5 @@
 #include "tasks/tasks.h"
+#include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
 #include "hal/Telemetry.h"
@@ -17,12 +18,6 @@ extern TelemetryHistory telemetry_history;
 extern ChargeControllerHal* active_charger;
 
 #define TAG "SENSORS"
-#ifdef  NATIVE_BUILD
-#define SENSORS_BOOT_DELAY_MS 0
-#else
-#define SENSORS_BOOT_DELAY_MS (10 * 1000)
-#endif
-
 void taskSensors(void* params) {
   (void)params;
   vTaskDelay(pdMS_TO_TICKS(SENSORS_BOOT_DELAY_MS));

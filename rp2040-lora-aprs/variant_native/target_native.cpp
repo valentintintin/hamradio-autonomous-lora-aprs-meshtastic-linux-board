@@ -7,6 +7,7 @@
 #include "core/Log.h"
 #include "Radio433HwSim.h"
 #include "ExternalRtcSim.h"
+#include "SimCli.h"
 
 MyBoard board;
 
@@ -51,4 +52,8 @@ void radio_set_params(float freq, float bw, uint8_t sf, uint8_t cr) {
 
 void radio_set_tx_power(int8_t power_dbm) {
   LOG_I("MESH-RADIO", "radio_set_tx_power(%d) — ignoré en simulateur", power_dbm);
+}
+
+bool targetCommand(const char* cmd, Print& out) {
+  return simHandleCommand(cmd, out);
 }

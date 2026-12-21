@@ -95,30 +95,23 @@ public:
 
 private:
   bool sdaStuckLow() {
-#ifdef NATIVE_BUILD
-    return false;
-#else
     pinMode(_sda, INPUT_PULLUP);  // le scan se fait avant tout accès : le contrôleur reprend la broche au prochain begin/transfert
     delayMicroseconds(5);
     bool low = !digitalRead(_sda);
     gpio_set_function(_sda, GPIO_FUNC_I2C);
     return low;
-#endif
   }
 
   void restart() {
     // MyBoard::begin() a déjà fait Wire.begin() : sans end(), le Wire.begin() ci-dessous
     // est ignoré et clearBus() laisserait SDA/SCL en GPIO (I2C mort après chaque boot).
     _wire->end();
-#ifndef NATIVE_BUILD
     clearBus();
-#endif
     _wire->setSDA(_sda);
     _wire->setSCL(_scl);
     _wire->begin();
   }
 
-#ifndef NATIVE_BUILD
   // Bus clear (spec I2C 3.1.16) : un reboot au milieu d'un octet lu laisse l'esclave
   // (alimenté en permanence) tenir SDA bas ; seuls des coups d'horloge le libèrent.
   // Open-drain simulé : on ne conduit jamais une broche à l'état haut.
@@ -147,7 +140,6 @@ private:
     delayMicroseconds(5);
     LOG_W("I2C", "Bus bloqué (SDA bas) : déblocage %s", freed ? "réussi" : "ÉCHOUÉ");
   }
-#endif
 
   TwoWire* _wire;
   int _sda, _scl;

@@ -186,6 +186,9 @@ NativeIsr g_pin_isr[kMaxPins] = {nullptr};
 void pinMode(uint8_t pin, uint8_t mode) {
   if (pin < kMaxPins) {
     g_pin_mode[pin] = mode;
+    if (mode == INPUT_PULLUP) {
+      g_pin_level[pin] = HIGH;  // personne ne tire la broche en simulation : la résistance la remonte
+    }
   }
 }
 

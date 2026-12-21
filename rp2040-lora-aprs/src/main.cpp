@@ -40,11 +40,6 @@ StdRNG fast_rng;
 
 Settings settings;
 
-#ifndef NATIVE_BUILD
-// Le hook idle du 2e cœur (SMP) est vide par défaut : sans ça il tourne à vide en permanence.
-void passiveIdle() { __wfe(); }
-#endif
-
 static SimpleMeshTables mesh_tables;
 MeshcoreRepeater the_mesh(board, mesh_radio_driver, ms_clock, fast_rng, rtc_clock, mesh_tables);
 

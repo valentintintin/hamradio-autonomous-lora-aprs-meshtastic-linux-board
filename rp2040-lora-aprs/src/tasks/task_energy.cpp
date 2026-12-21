@@ -1,4 +1,5 @@
 #include "tasks/tasks.h"
+#include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
 #include "hal/relay/Relay.h"
@@ -25,12 +26,6 @@ extern InaChargerHal ina_charger;
 #define HAL_RETRY_PERIOD_MS (60 * 1000)
 
 #define TAG "ENERGY"
-#ifdef  NATIVE_BUILD
-#define ENERGY_BOOT_DELAY_MS 0
-#else
-#define ENERGY_BOOT_DELAY_MS (10 * 1000)
-#endif
-
 // Prend le mini des sources dispo (plus prudent qu'une seule) ; une source
 // non initialisée est ignorée plutôt que de faire chuter le mini à 0, ce qui
 // couperait en permanence.

@@ -146,7 +146,6 @@ void taskImage(void* params) {
   }
 }
 
-#ifndef NATIVE_BUILD
 // Taille annoncée par le PC, puis les octets bruts. Écrit dans /img.tmp puis renomme : une coupure en route
 // laisse l'ancienne image intacte (rename remplace atomiquement dans LittleFS).
 bool imagePut(const char* args, Stream& in, Print& out, void (*beat)()) {
@@ -217,4 +216,3 @@ bool imageStream(const char* args, Stream& in, Print& out, void (*beat)()) {
   out.println(ok ? "Image émise" : "Échec de l'émission");
   return ok;
 }
-#endif

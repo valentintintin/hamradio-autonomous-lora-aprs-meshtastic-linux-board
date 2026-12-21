@@ -11,6 +11,7 @@ public:
   bool mkdir(const char* path) override;
   bool exists(const char* path) override;
   bool format() { return true; }
+  bool info(FSInfo& i) { i.totalBytes = 1024 * 1024; i.usedBytes = 0; return true; }  // place libre fixe simulée
 };
 
 extern LittleFSClass LittleFS;

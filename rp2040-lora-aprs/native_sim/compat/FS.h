@@ -58,6 +58,12 @@ private:
   FILE* _fp;
 };
 
+// Sous-ensemble de FSInfo d'arduino-pico utilisé par le projet.
+struct FSInfo {
+  size_t totalBytes;
+  size_t usedBytes;
+};
+
 namespace fs {
 
 class FS {

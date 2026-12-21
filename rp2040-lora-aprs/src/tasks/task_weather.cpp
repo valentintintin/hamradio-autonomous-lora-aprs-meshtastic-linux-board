@@ -21,12 +21,6 @@ static void setIfPresent(float& dst, float v) {
   if (!isnan(v)) dst = v;
 }
 
-#ifdef NATIVE_BUILD
-#define WEATHER_BOOT_DELAY_MS 0
-#else
-#define WEATHER_BOOT_DELAY_MS (120 * 1000)
-#endif
-
 // raw_out (optionnel) reçoit une copie des octets bruts pour le relais FSK ;
 // non rempli si retour false avant lecture d'un paquet.
 static bool listenAndDecode(uint8_t* raw_out = nullptr) {

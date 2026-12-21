@@ -8,9 +8,7 @@
 #include <RTClib.h>
 #include <cstring>
 #include <cstdio>
-#ifndef NATIVE_BUILD
 #include <AbSlot.h>
-#endif
 
 #include "aprs/AprsDispatcher.h"
 #include "aprs/AprsEngine.h"
@@ -360,9 +358,7 @@ void CommandHandler::cmdStatus(Print& out) {
 void CommandHandler::cmdVersion(Print& out) {
   out.printf("%s | %s | %s\n", the_mesh.getFirmwareVer(), the_mesh.getBuildDate(), board.getManufacturerName());
   out.printf("Up %lus Heap %u\n", telemetry.uptime_s, (unsigned)rp2040.getFreeHeap());
-#ifndef NATIVE_BUILD
   AbSlot::printStatus(out);  // slot courant et état (OK / TRIAL), visible aussi à distance
-#endif
 }
 
 void CommandHandler::cmdDefaults(Print& out) {

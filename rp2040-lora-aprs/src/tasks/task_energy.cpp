@@ -85,7 +85,6 @@ static void retryUninitializedHals() {
   if (!mppt.isInitialized() && mppt.begin()) {
     LOG_I(TAG, "MPPT récupéré après échec au boot");
     applyMpptThresholds();
-    mppt_shutdown_monitor.begin();
     active_charger = &mppt;  // priorité au MPPT sur Victron/INA
   }
   if (!bme280.isInitialized() && bme280.begin()) {
@@ -98,7 +97,6 @@ void taskEnergy(void* params) {
   vTaskDelay(pdMS_TO_TICKS(ENERGY_BOOT_DELAY_MS));
   LOG_D(TAG, "Task démarrée");
 
-  mppt_shutdown_monitor.begin();
   applyMpptThresholds();
 
   unsigned long next_retry = millis() + HAL_RETRY_PERIOD_MS;

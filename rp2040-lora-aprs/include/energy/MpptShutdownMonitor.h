@@ -10,14 +10,8 @@ extern EventLogHistory event_log_history;
 
 class MpptShutdownMonitor {
 public:
-  // À appeler au démarrage de la tâche, pas au constructeur global : pinMode/attachInterrupt doivent
-  // s'exécuter après l'init de l'Arduino core.
-  void begin();
-
   void update();
 
 private:
   bool _alert_sent = false;
-
-  static void onShutdownAlert();
 };

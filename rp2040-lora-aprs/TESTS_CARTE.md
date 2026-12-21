@@ -255,9 +255,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] NRESET relâché après le mode dégradé → la radio revient au contrôle suivant
 - [ ] Radio en reset pendant le boot puis relâchée → « Init radio 433 FAIL » ; est-elle récupérée par le contrôle de santé ? (si le pilote ne se croit pas en RX, jamais contrôlée)
 - [ ] Victron débranché à chaud → après max(60 s, 2 × poll) « Erreur lecture chargeur solaire », tension MPPT à 0, relais pilotés par l'INA seul, aucune fausse coupure ; rebranché → reprise
-- [ ] Alerte MPPT : 3,3 V via 1 kΩ sur GP26 (MPPT présent) → « MPPT: extinction imminente détectée (GPIO) », MPPT_SHUTDOWN (0), statut APRS « ALERTE MPPT: extinction imminente » ; maintenue → une seule alerte
-- [ ] Même chose sans carte MPPT détectée → aucune réaction (broche ignorée)
-- [ ] Alim batterie sous le seuil `energy.mppt_pwr_off_mv` → alerte « (I2C) » de la carte avant sa coupure
+- [ ] Alim batterie sous le seuil `energy.mppt_pwr_off_mv` → « MPPT: extinction imminente détectée », MPPT_SHUTDOWN (1), statut APRS « ALERTE MPPT: extinction imminente » avant la coupure de la carte ; maintenue → une seule alerte
 - [ ] `set energy.mppt_pwr_off_mv 11800` → la carte MPPT coupe bien vers 11,8 V (vérifier qu'elle a reçu la valeur) ; MPPT absent → « MPPT: non détecté/échec »
 - [ ] USB débranché/rebranché en fonctionnement → pas de plantage, logs revenus
 - [ ] Terminal ouvert mais figé (picocom suspendu) 5 min en log debug → pas de reboot watchdog (les tâches qui loguent ne doivent pas bloquer sur l'USB)

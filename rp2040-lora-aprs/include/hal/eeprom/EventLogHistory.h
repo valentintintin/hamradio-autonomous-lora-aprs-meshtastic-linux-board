@@ -22,7 +22,7 @@ enum EventCode : uint16_t {
   EVENT_NONE = 0,
   EVENT_WATCHDOG_REBOOT,           // data0 = nb de reboots watchdog consécutifs
   EVENT_WATCHDOG_TOO_MANY_REBOOTS, // data0 = nb de reboots watchdog consécutifs (chien désarmé pour ce cycle)
-  EVENT_MPPT_SHUTDOWN_ALERT,       // data0 = source (0=GPIO, 1=I2C ALERT)
+  EVENT_MPPT_SHUTDOWN_ALERT,       // data0 = source (1=I2C ALERT ; 0=GPIO, anciens firmwares)
   EVENT_LOW_VOLTAGE_CUTOFF,        // data0 = numéro de relais (1..RELAY_COUNT), data1 = tension mV
   EVENT_LOW_VOLTAGE_RESTORE,       // data0 = numéro de relais (1..RELAY_COUNT), data1 = tension mV
   EVENT_RELAY_MANUAL_SET,          // data0 = numéro de relais (1..RELAY_COUNT), data1 = 1 (on) / 0 (off)

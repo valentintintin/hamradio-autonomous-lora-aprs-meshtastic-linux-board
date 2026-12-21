@@ -8,10 +8,6 @@
 
 // MakePower MPPT Charger, I2C addr 0x12.
 
-// Pin d'interruption "extinction imminente" de la carte MPPT (actif haut).
-// TODO: ajuster selon le câblage réel de la carte.
-#define MPPT_ALERT_PIN 26
-
 class MpptChargerHal : public ChargeControllerHal {
 public:
   MpptChargerHal(I2CBus& bus) : _bus(&bus), _initialized(false) {}
@@ -87,8 +83,7 @@ public:
     return ok;
   }
 
-  // Lecture I2C de l'ALERT, redondante avec le GPIO MPPT_ALERT_PIN — utile
-  // si l'interruption matérielle est manquée ou non câblée.
+  // Seule source de l'alerte : la broche ALERT de la carte n'est pas câblée au Pico.
   bool isAlertEnabled(bool& alert) {
     if (!_initialized) {
       return false;

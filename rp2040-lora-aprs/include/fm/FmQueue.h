@@ -32,7 +32,7 @@ public:
     return true;
   }
 
-  bool pop(FmEvent& e) {
+  inline __attribute__((always_inline)) bool pop(FmEvent& e) {
     uint32_t t = _tail;
     if (__atomic_load_n(&_head, __ATOMIC_ACQUIRE) == t) {
       return false;

@@ -47,9 +47,12 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `test/` | Tests unitaires Unity (un dossier `test_<zone>_<sujet>` par binaire) |
 
 ### Tâches et règles de concurrence
-Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`.
+Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`. Plus `fm` (cœur 1, priorité 30, créée à la première émission FM, bloquée au repos).
 - **Radio 433** : partagée par APRS, météo (FSK) et la CLI. Tout accès passe par `AprsDispatcher`
   (`_radio_mutex` récursif ; `pause()`/`resume()` pour un usage long ; `loop()` en try-lock).
+- **Moteur FM** (`variant/FmEngine.*`, `include/fm/`) : CW (et AFSK) modulent la porteuse du 433 en réécrivant `SetRfFrequency` à 16 kHz.
+  Le producteur appelle `pause()`, la radio en `transmitDirect()`, puis `fm_engine.begin()`/`put()`/`finish()` ; entre `begin()` et `finish()` la
+  SPI0 appartient au cœur 1 : aucun appel RadioLib. Le moteur coupe lui-même la porteuse (`SetStandby`) à sa sortie.
 - **Radio 868 / MeshCore** : la boucle MeshCore n'est **pas** thread-safe. Toute action dessus s'exécute dans la tâche
   mesh (`meshRunCommand()`, `requestChannelReload()`), jamais depuis une autre tâche.
 - **I2C** : tout accès passe par `I2CBus::lock()`, y compris dans les pilotes de lib (RTC encapsulée).

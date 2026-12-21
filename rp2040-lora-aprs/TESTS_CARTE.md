@@ -102,6 +102,7 @@ qui émet à vide peut griller.
 
 ### 6. Mesures d'énergie et capteurs
 - [ ] Carte interface : « INA3221 OK » au boot (adresse 0x42, A0 relié à SDA)
+- [ ] Carte interface : relais 1 à 4 commandés par `relay N on|off` (TCA9555 0x20 sur Wire1, GP26/GP27) : clic et tension sur K6, K7, K9, K10 ; analyseur logique sur GP26/27 pendant l'impulsion
 - [ ] INA3221 voie 1 (batterie) : tension à ±1 % du multimètre, courant à ±5 % de l'ampèremètre (shunt 33 mΩ) au repos, en TX 433, en TX 868
 - [ ] INA3221 voie 2 (panneau) et voie 3 (5 V carte) cohérentes avec le multimètre
 - [ ] Carte MPPT : tension/courant batterie et panneau (trace `MPPT Bat:`) cohérents avec le multimètre, panneau simulé par la seconde voie de l'alim
@@ -246,6 +247,8 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] INA3221 et MPPT débranchés ensemble à chaud → « Impossible de lire la tension », aucune coupure ni rallumage de relais sur une tension fausse
 - [ ] Connecteur I2C entier débranché > 10 min → sondes ratées chaque minute, puis « Bus I2C muet depuis 600 s : reboot », I2C_DEAD_REBOOT (perdu si l'EEPROM est sur ce bus)
 - [ ] Bus toujours muet → au plus 3 reboots, puis « mode dégradé, plus de reboot » ; rebranché + 10 min sans problème → « compteur de reboots d'auto-réparation remis à zéro »
+- [ ] SDA de Wire1 (GP26) à la masse 30 s puis relâché → « Bus bloqué (SDA bas) », « Bus I2C1 débloqué à chaud » ; capteurs (Wire) non affectés ; relais de nouveau commandables
+- [ ] Câble de la carte interface retiré > 10 min avec Wire1 seul muet → « Bus I2C1 muet depuis 600 s : reboot », I2C_DEAD_REBOOT data1 = 1
 - [ ] SDA (GP4) à la masse 30 s puis relâché → « Bus bloqué (SDA bas) : déblocage ÉCHOUÉ » tant que tenu, mesures revenues après (« Bus I2C débloqué à chaud » si libéré entre sonde et déblocage)
 - [ ] SCL (GP5) à la masse 30 s puis relâché → pas de blocage définitif, mesures revenues
 - [ ] SDA à la masse pendant le boot, relâché 30 s après → « déblocage ÉCHOUÉ » au boot ; les capteurs et relais restent-ils absents jusqu'au reboot suivant ? (probable : HAL non réinitialisés, plus de coupure sous-tension)

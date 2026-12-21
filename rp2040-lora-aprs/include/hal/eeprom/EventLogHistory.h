@@ -30,7 +30,7 @@ enum EventCode : uint16_t {
   EVENT_RADIO_RX_RESTARTED,        // data0 = radio (1=868 MeshCore, 2=433 APRS) : puce hors RX, remise en réception
   EVENT_RADIO_REINIT,              // data0 = radio : puce muette, reset matériel + reconfiguration
   EVENT_RADIO_DEAD_REBOOT,         // data0 = radio : 3 réinitialisations en échec, reboot
-  EVENT_I2C_DEAD_REBOOT,           // data0 = secondes sans réponse d'un composant I2C détecté au boot, reboot
+  EVENT_I2C_DEAD_REBOOT,           // data0 = secondes sans réponse d'un composant I2C détecté au boot, data1 = bus (0 Wire, 1 Wire1), reboot
   EVENT_MESHCORE_RESTORED,         // data0 = nb de fichiers MeshCore (identité, prefs, régions) recréés depuis l'EEPROM au boot
 };
 

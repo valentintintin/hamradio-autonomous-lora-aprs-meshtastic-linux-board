@@ -9,6 +9,7 @@
 #include "SimWorld.h"
 
 extern I2CBus i2c_bus;
+extern I2CBus i2c_bus1;
 extern Tca9555Hal relay_expander;
 
 void setUp() {
@@ -146,8 +147,22 @@ static void test_pulse_fails_when_chip_gone_before_or_during() {
   t.join();
 }
 
+// Carte interface : le TCA9555 des relais est sur Wire1. Le verrou de Wire ne doit pas le bloquer, celui de Wire1 si.
+static void test_relay_expander_uses_wire1() {
+  TEST_ASSERT_TRUE(i2c_bus.lock());
+  TEST_ASSERT_TRUE_MESSAGE(relay_expander.pulsePin(1, true, 10), "verrou de Wire tenu : le relais doit passer");
+  i2c_bus.unlock();
+  TEST_ASSERT_TRUE(i2c_bus1.lock());
+  bool ok = true;
+  std::thread t([&] { ok = relay_expander.pulsePin(1, true, 10); });
+  t.join();
+  i2c_bus1.unlock();
+  TEST_ASSERT_FALSE_MESSAGE(ok, "verrou de Wire1 tenu : le relais doit attendre puis échouer");
+}
+
 int main() {
   i2c_bus.begin();
+  i2c_bus1.begin();  // bus du TCA9555 (relais)
   UNITY_BEGIN();
   RUN_TEST(test_min_confirmed_only_after_delay);
   RUN_TEST(test_exact_thresholds_count_as_beyond);
@@ -158,6 +173,7 @@ int main() {
   RUN_TEST(test_i2c_native_wire_nacks_everything);
   RUN_TEST(test_i2c_probe_reports_busy_when_lock_taken);
   RUN_TEST(test_pulse_returns_to_inverse_level);
+  RUN_TEST(test_relay_expander_uses_wire1);
   RUN_TEST(test_pulse_high_during_delay);
   RUN_TEST(test_pulse_fails_when_chip_gone_before_or_during);
   return UNITY_END();

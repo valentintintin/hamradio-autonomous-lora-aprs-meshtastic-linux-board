@@ -155,11 +155,13 @@ static void test_no_restore_without_periodic() {
 // Impulsion I2C en échec : état et drapeau inchangés, aucun événement, réessai au tour suivant.
 extern Tca9555Hal relay_expander;
 extern I2CBus i2c_bus;
+extern I2CBus i2c_bus1;
 extern Settings settings;
 static void test_failed_pulse_keeps_state_and_logs_nothing() {
   auto& w = SimWorld::instance();
   w.tca9555_present = true;
   i2c_bus.begin();  // crée le mutex
+  i2c_bus1.begin();  // bus du TCA9555 (relais)
   RelayHal hal(relay_expander);
   TEST_ASSERT_TRUE(hal.begin());
   TEST_ASSERT_TRUE(hal.setState(0, true));

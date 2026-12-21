@@ -436,6 +436,7 @@ Briques bas niveau : `ThresholdDebounce` (seuils temporisés), `I2CBus` (verrou,
 | `test_pulse_returns_to_inverse_level` | l'impulsion revient au niveau inverse de celui demandé | niveau haut : sortie 0 ; niveau bas : sortie bit 5 à 1 (repos haut), même si déjà haute |
 | `test_pulse_high_during_delay` | la broche reste au niveau actif pendant la durée d'impulsion | bit 2 à 1 en milieu d'impulsion (80 ms) |
 | `test_pulse_fails_when_chip_gone_before_or_during` | échec signalé si le TCA9555 disparaît avant ou pendant l'impulsion | `pulsePin` faux dans les deux cas (retour au repos raté inclus) |
+| `test_relay_expander_uses_wire1` | le TCA9555 des relais est sur le bus Wire1 de la carte interface | impulsion réussie verrou de Wire tenu ; échec verrou de Wire1 tenu |
 
 ## test_nrg_energy
 Choix de la tension batterie dans `taskEnergy`, observé par la coupure sous-tension d'un relais (vraie tâche lancée dans un thread).

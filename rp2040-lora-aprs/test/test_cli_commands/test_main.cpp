@@ -24,6 +24,7 @@ extern M24M01Hal eeprom;
 extern RelayHal relay_hal;
 extern Tca9555Hal relay_expander;
 extern I2CBus i2c_bus;
+extern I2CBus i2c_bus1;
 extern MpptChargerHal mppt;
 
 static char kDir[] = "/tmp/cli_commands_XXXXXX";  // dossier de données simulé, créé dans main()
@@ -48,6 +49,7 @@ void setUp() {
   w.tca9555_present = true;
   w.mppt_present = true;
   i2c_bus.begin();  // crée le mutex du bus
+  i2c_bus1.begin();  // bus du TCA9555 (relais)
   eeprom.begin();   // recrée les dossiers EEPROM du simulateur effacés ci-dessus
 }
 void tearDown() {}
@@ -253,6 +255,8 @@ static void test_set_mppt_thresholds() {
   run("set energy.mppt_pwr_on_mv 12600");
 
   i2c_bus.begin();
+
+  i2c_bus1.begin();  // bus du TCA9555 (relais)
   TEST_ASSERT_TRUE(mppt.begin());
   out = run("set energy.mppt_pwr_off_mv 11800");
   TEST_ASSERT_EQUAL_UINT16(11800, settings.energy.mppt_pwr_off_mv);
@@ -510,6 +514,7 @@ static void test_eventlog_commands() {
 
 static void initRelays() {
   i2c_bus.begin();
+  i2c_bus1.begin();  // bus du TCA9555 (relais)
   SimWorld::instance().tca9555_present = true;
   TEST_ASSERT_TRUE(relay_hal.begin());
 }

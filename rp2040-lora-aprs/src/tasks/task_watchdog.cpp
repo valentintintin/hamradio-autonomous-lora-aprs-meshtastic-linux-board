@@ -23,6 +23,7 @@
 extern Settings settings;
 extern EventLogHistory event_log_history;
 extern I2CBus i2c_bus;
+extern I2CBus i2c_bus1;
 
 #define TAG "WDT"
 #define WATCHDOG_TIMEOUT_MS         8000              // proche du max matériel RP2040 (~8.3s)
@@ -88,30 +89,38 @@ static bool allTasksAlive() {
 // Bus I2C muet alors que des composants y répondaient au boot : un esclave qui tient SDA bas
 // ne se voit pas autrement. D'abord déblocage à chaud à chaque sonde ratée ; reboot en dernier
 // recours si le bus reste muet 10 min (réinitialise aussi les HAL).
-static void checkI2cBus() {
-  static unsigned long next_probe = 0;
-  static bool logged = false;
-  if (!i2c_bus.hasDetected()) {
+// Un état par bus : 0 = Wire (capteurs, EEPROM, RTC), 1 = Wire1 (relais).
+struct I2cWatch {
+  I2CBus* bus;
+  unsigned long next_probe;
+  bool logged;
+};
+static I2cWatch i2c_watch[] = {{&i2c_bus, 0, false}, {&i2c_bus1, 0, false}};
+
+static void checkI2cBus(I2cWatch& w, uint8_t num) {
+  I2CBus& bus = *w.bus;
+  if (!bus.hasDetected()) {
     return;
   }
-  if ((long)(millis() - next_probe) >= 0) {
-    next_probe = millis() + I2C_PROBE_PERIOD_MS;
+  if ((long)(millis() - w.next_probe) >= 0) {
+    w.next_probe = millis() + I2C_PROBE_PERIOD_MS;
     bool busy;
-    if (!i2c_bus.probe(&busy) && !busy) {  // verrou pris ailleurs : bus occupé, pas une panne
+    if (!bus.probe(&busy) && !busy) {  // verrou pris ailleurs : bus occupé, pas une panne
       selfHealProblem();
-      if (i2c_bus.recover() && i2c_bus.probe()) {
-        LOG_W(TAG, "Bus I2C débloqué à chaud");
+      if (bus.recover() && bus.probe()) {
+        LOG_W(TAG, "Bus I2C%u débloqué à chaud", num);
       }
     }
   }
-  if (i2c_bus.msSinceOk() < I2C_DEAD_MS) {
+  if (bus.msSinceOk() < I2C_DEAD_MS) {
     return;
   }
   selfHealProblem();
-  if (!logged) {
-    logged = true;
-    LOG_E(TAG, "Bus I2C muet depuis %lu s : reboot (limité à 3 consécutifs)", i2c_bus.msSinceOk() / 1000);
-    event_log_history.log(EVENT_I2C_DEAD_REBOOT, (int32_t)(i2c_bus.msSinceOk() / 1000));  // échoue si l'EEPROM est sur ce bus : sans conséquence
+  if (!w.logged) {
+    w.logged = true;
+    LOG_E(TAG, "Bus I2C%u muet depuis %lu s : reboot (limité à 3 consécutifs)", num, bus.msSinceOk() / 1000);
+    // data1 = numéro du bus ; échoue si l'EEPROM est sur ce bus : sans conséquence
+    event_log_history.log(EVENT_I2C_DEAD_REBOOT, (int32_t)(bus.msSinceOk() / 1000), num);
   }
   selfHealReboot();  // false une fois la limite atteinte : mode dégradé
 }
@@ -162,6 +171,7 @@ void taskWatchdog(void* params) {
   Timer rtc_retry_timer(60000);  // sans puce RTC, une tentative par minute seulement
 
   i2c_bus.scan();  // relevé des composants qui répondent, une fois le boot terminé
+  i2c_bus1.scan();
 
   for (;;) {
     // Retenté ici tant que la puce RTC externe n'est pas détectée (glitch I2C
@@ -176,7 +186,8 @@ void taskWatchdog(void* params) {
     }
 
     selfHealTick();
-    checkI2cBus();
+    checkI2cBus(i2c_watch[0], 0);
+    checkI2cBus(i2c_watch[1], 1);
 
     if (!wdt_armed) {
       // Une série transitoire de reboots ne doit pas laisser la carte sans

@@ -13,6 +13,7 @@
 extern EventLogHistory event_log_history;
 extern Tca9555Hal relay_expander;
 extern I2CBus i2c_bus;
+extern I2CBus i2c_bus1;
 extern Settings settings;
 extern M24M01Hal eeprom;
 
@@ -55,6 +56,7 @@ void setUp() {
   setPresent(true);
   setResetReason(RP2040::PWRON_RESET);
   i2c_bus.begin();
+  i2c_bus1.begin();  // bus du TCA9555 (relais)
   for (auto& r : settings.relay) {
     r = {};
     r.min_voltage_mv = 11000;

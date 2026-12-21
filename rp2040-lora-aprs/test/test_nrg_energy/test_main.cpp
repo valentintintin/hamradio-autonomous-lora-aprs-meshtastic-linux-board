@@ -17,6 +17,7 @@ extern MpptChargerHal mppt;
 extern ChargeControllerHal* active_charger;
 extern RelayHal relay_hal;
 extern I2CBus i2c_bus;
+extern I2CBus i2c_bus1;
 extern Tca9555Hal relay_expander;
 
 void setUp() {}
@@ -61,6 +62,7 @@ int main() {
   auto& w = SimWorld::instance();
   w.tca9555_present = true;
   i2c_bus.begin();
+  i2c_bus1.begin();  // bus du TCA9555 (relais)
   char dir[] = "/tmp/nrg_sim_XXXXXX";  // EEPROM simulée (événements de relais) hors du dépôt
   setenv("SIM_DATA_DIR", mkdtemp(dir), 1);
   TEST_ASSERT_TRUE(ina3221.begin());

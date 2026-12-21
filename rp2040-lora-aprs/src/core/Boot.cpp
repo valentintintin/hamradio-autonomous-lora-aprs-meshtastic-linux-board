@@ -42,6 +42,7 @@ extern AprsDispatcher aprs_dispatcher;
 extern AprsEngine aprs_engine;
 extern AprsEventHandler aprs_event_handler;
 extern I2CBus i2c_bus;
+extern I2CBus i2c_bus1;
 extern Ina3221Hal ina3221;
 extern MpptChargerHal mppt;
 extern Bme280Hal bme280;
@@ -88,7 +89,8 @@ void bootInitCore() {
 // Toujours exécuté avant bootLoadConfig() : celui-ci peut retomber sur l'EEPROM si LittleFS est vide/corrompu.
 void bootInitEeprom() {
   i2c_bus.begin();
-  LOG_I("I2C", "Bus initialisé");
+  i2c_bus1.begin();  // tôt : son verrou doit exister avant tout accès aux relais
+  LOG_I("I2C", "Bus initialisés");
 
   if (eeprom.begin()) {
     LOG_I("I2C", "EEPROM M24M01 OK");

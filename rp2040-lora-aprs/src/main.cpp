@@ -55,6 +55,7 @@ AprsEngine aprs_engine;
 TelemetryData telemetry = {};
 
 I2CBus i2c_bus(Wire, 4, 5);
+I2CBus i2c_bus1(Wire1, 26, 27);  // carte interface : TCA9555 des relais (et TCA9546), derrière l'adaptateur 3,3/5 V
 Ina3221Hal ina3221(i2c_bus);
 MpptChargerHal mppt(i2c_bus);
 Bme280Hal bme280(i2c_bus);
@@ -76,7 +77,7 @@ Relay relays[RELAY_COUNT] = {
   Relay(2, settings.relay[2], event_log_history),
   Relay(3, settings.relay[3], event_log_history),
 };
-Tca9555Hal relay_expander(i2c_bus, TCA9555_RELAY_ADDR);
+Tca9555Hal relay_expander(i2c_bus1, TCA9555_RELAY_ADDR);
 RelayHal relay_hal(relay_expander);
 
 MpptShutdownMonitor mppt_shutdown_monitor;

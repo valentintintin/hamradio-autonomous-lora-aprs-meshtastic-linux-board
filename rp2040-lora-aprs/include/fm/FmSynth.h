@@ -1,0 +1,114 @@
+#pragma once
+
+#include <math.h>
+#include "fm/FmQueue.h"
+
+// Contenu de la file : 2048 événements de 8 octets = 16 Ko de RAM, soit 2 lignes SSTV Martin (965 événements)
+// ou 3 lignes Robot36 (650) d'avance, 0,5 à 1 s de marge face à une lecture LittleFS lente.
+#define FM_QUEUE_EVENTS 2048
+typedef FmQueue<FM_QUEUE_EVENTS> FmEventQueue;
+
+#define FM_SAMPLE_UNITS 1000u  // un échantillon = 62,5 µs = 16 kHz (1000 unités de 1/16 µs)
+#define FM_RAMP_MS      5      // montée/descente de l'enveloppe : pas de clic en CW
+#define FM_DEV_HZ       2500   // déviation crête pour un sinus pleine échelle (NFM 12,5 kHz)
+
+// Pas du synthé SX126x : 32 MHz / 2^25 = 0,9537 Hz.
+#define FM_FRF_STEP_HZ  (32000000.0 / 33554432.0)
+
+// Synthétiseur FM sans matériel : à chaque échantillon, lit la file et rend le décalage de SetRfFrequency
+// (en pas de synthé) autour de la porteuse. Un NCO sinus à phase continue ; la phase intègre la fréquence sur
+// l'échantillon, même si un changement de ton tombe entre deux échantillons (les pixels Robot chroma durent
+// 2,2 échantillons : sans cela leur durée serait arrondie à 2 ou 3).
+// Seul le moteur (un seul cœur) appelle step() ; le producteur ne lit que idle()/underruns().
+class FmSynth {
+public:
+  explicit FmSynth(FmEventQueue& q) : _q(q) {}
+
+  void begin(uint32_t devHz) {
+    if (!_lutReady) {
+      for (int i = 0; i < 256; i++) {
+        _lut[i] = (int16_t)(sinf(i * 6.2831853f / 256.0f) * 32767.0f);
+      }
+      _lutReady = true;
+    }
+    _dev = (int32_t)(((uint64_t)devHz << 25) / 32000000u);
+    _hz = _last = 0;
+    _rem = 0;
+    _phase = 0;
+    _gain = 0;
+    _primed = _starved = _draining = false;
+    _underruns = 0;
+  }
+
+  // Fin de flux annoncée : une file vide n'est plus une sous-alimentation.
+  void setDraining(bool d) { _draining = d; }
+
+  // Tout consommé, enveloppe retombée à 0 : la porteuse peut être coupée.
+  // Appelée depuis l'autre cœur : lectures atomiques plutôt que des membres volatile dans la boucle chaude.
+  bool idle() const {
+    return __atomic_load_n(&_primed, __ATOMIC_RELAXED) && __atomic_load_n(&_rem, __ATOMIC_RELAXED) == 0 &&
+           __atomic_load_n(&_gain, __ATOMIC_RELAXED) == 0 && _q.empty();
+  }
+  uint32_t underruns() const { return _underruns; }
+
+  inline __attribute__((always_inline)) int32_t step() {
+    uint32_t left = FM_SAMPLE_UNITS, inc = 0;
+    while (left) {
+      if (_rem == 0) {
+        FmEvent e;
+        if (_q.pop(e)) {
+          if (e.dur == 0) {
+            continue;
+          }
+          _hz = e.hz;
+          _rem = e.dur;
+          _primed = true;
+          _starved = false;
+          continue;
+        }
+        // File vide : on garde la dernière fréquence jusqu'au prochain événement (la ligne de temps ne
+        // s'arrête pas), et on compte l'épisode une fois.
+        if (_primed && !_draining && !_starved) {
+          _starved = true;
+          _underruns++;
+        }
+        _rem = left;
+      }
+      uint32_t n = left < _rem ? left : _rem;
+      uint32_t f = _hz ? _hz : _last;  // descente de rampe : la note continue jusqu'au silence
+      // f Hz pendant n/16 µs : f * n * 2^32 / 16e6 = f * n * 268,435456 (= 17592186/65536) cycles de phase
+      inc += (uint32_t)(((uint64_t)(f * n) * 17592186u) >> 16);
+      if (_hz) {
+        _last = _hz;
+      }
+      _rem -= n;
+      left -= n;
+    }
+    _phase += inc;
+
+    const int32_t target = _hz ? 32767 : 0;
+    const int32_t ramp = (int32_t)(32767u * FM_SAMPLE_UNITS / (FM_RAMP_MS * 1000u * FM_UNITS_PER_US));
+    if (_gain < target) {
+      _gain = target - _gain < ramp ? target : _gain + ramp;
+    } else if (_gain > target) {
+      _gain = _gain - target < ramp ? target : _gain - ramp;
+    }
+    if (!_gain) {
+      return 0;
+    }
+    int32_t d = ((int32_t)_lut[_phase >> 24] * _dev) >> 15;
+    return (d * _gain) >> 15;
+  }
+
+private:
+  FmEventQueue& _q;
+  int16_t _lut[256];
+  bool _lutReady = false;
+  int32_t _dev = 0;
+  uint16_t _hz = 0, _last = 0;
+  uint32_t _rem = 0, _phase = 0;
+  int32_t _gain = 0;
+  bool _primed = false, _starved = false;
+  volatile bool _draining = false;
+  volatile uint32_t _underruns = 0;
+};

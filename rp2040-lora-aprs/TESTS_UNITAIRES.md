@@ -309,6 +309,24 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | `test_telemetry_dump_text_and_binary` | exports de la télémétrie | CSV avec colonnes et valeurs attendues, « dernier seul » ; binaire : en-tête (magic télémétrie, taille 22, count 2) + 2 records |
 | `test_telemetry_full_ring_wraps` | rebouclage de l'historique pleine taille (~5400 slots) | capacité + 3 ajouts : le plus ancien est le 4e écrit, le dernier est correct ; identique après reboot |
 
+## test_fm_synth
+Moteur FM, partie sans matériel : file d'événements (`FmQueue`) et synthétiseur NCO (`FmSynth`, 16 kHz, unité 1/16 µs).
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_queue_fifo_order_and_empty` | ordre et file vide | pop refusé à vide ; 3 événements ressortent dans l'ordre avec leurs valeurs |
+| `test_queue_full_refuses_then_frees_slot` | file pleine : refus, puis place libérée | capacité entière (4 sur 4) ; 5e push refusé ; après un pop un push passe, le suivant est refusé |
+| `test_queue_wraps_around_many_times` | indices libres, rebouclage | 1000 push avec pops par 3 : toujours le bon ordre |
+| `test_queue_holds_more_than_one_sstv_line` | la file de production contient plus d'une ligne SSTV | capacité >= 2 x 965 (ligne Martin1) |
+| `test_silence_gives_zero_deviation` | fréquence 0 = porteuse seule | déviation nulle sur 100 ms |
+| `test_tone_period_and_amplitude` | un ton à 1000 Hz donne un sinus de période 16 échantillons et de crête 2500 Hz | période 16 (±2 pas), crête = déviation attendue (2621 pas, ±2 %), demi-période opposée |
+| `test_ramp_up_five_ms_without_click` | enveloppe d'attaque de 5 ms (pas de clic en CW) | premier échantillon quasi nul, amplitude croissante, pleine échelle après ~80 échantillons |
+| `test_ramp_down_then_idle` | fin de note : la note continue pendant la descente, puis silence | déviation non nulle au début du silence, nulle après 90 échantillons, `idle()` vrai, 0 sous-alimentation |
+| `test_phase_integrates_inside_sample` | un changement de ton au milieu d'un échantillon intègre la phase au prorata | 600 unités à 1000 Hz + 400 à 2000 Hz = même signal qu'un ton à 1400 Hz (±2 pas) |
+| `test_event_boundary_not_quantized_to_samples` | pixel Robot chroma (137,5 µs = 2,2 échantillons) non arrondi | 20 événements de 2200 unités = ton continu de 44 échantillons (±2 pas) |
+| `test_underrun_keeps_last_frequency_and_counts_once` | file vide en cours d'émission : on garde la dernière fréquence, on compte, on repart | signal toujours modulé et de période 16, 1 épisode compté, pas de nouveau compte à la reprise, 2e épisode compté ensuite |
+| `test_no_underrun_before_first_event_or_while_draining` | pas de fausse alerte avant le premier événement ni en fin de flux | 0 sous-alimentation |
+| `test_zero_duration_event_is_ignored` | un événement de durée nulle ne change pas la fréquence | le ton suivant est bien émis à pleine amplitude |
+
 ## test_mesh_backup
 Copie de secours MeshCore en EEPROM (`MeshcoreBackup`) : identité, prefs et régions sauvegardées et restaurées si LittleFS est perdu, plan mémoire et points de sauvegarde dans `MeshcoreRepeater`.
 

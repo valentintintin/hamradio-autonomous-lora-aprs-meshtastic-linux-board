@@ -101,6 +101,7 @@ qui émet à vide peut griller.
 - [ ] À distance (APRS/MeshCore) : `history` → dernier record seul ; `history 5` → « Distant: dernier seul » ; `history dump` → « Série uniquement » (idem `eventlog`)
 
 ### 6. Mesures d'énergie et capteurs
+- [ ] Carte interface : « INA3221 OK » au boot (adresse 0x42, A0 relié à SDA)
 - [ ] INA3221 voie 1 (batterie) : tension à ±1 % du multimètre, courant à ±5 % de l'ampèremètre (shunt 33 mΩ) au repos, en TX 433, en TX 868
 - [ ] INA3221 voie 2 (panneau) et voie 3 (5 V carte) cohérentes avec le multimètre
 - [ ] Carte MPPT : tension/courant batterie et panneau (trace `MPPT Bat:`) cohérents avec le multimètre, panneau simulé par la seconde voie de l'alim

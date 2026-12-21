@@ -444,6 +444,7 @@ Choix de la tension batterie dans `taskEnergy`, observé par la coupure sous-ten
 | `test_min_of_both_sources` | la tension retenue est le minimum des sources INA3221 et MPPT | coupure si l'une des deux est à 10 V ; pas de coupure à 13 V / 13 V |
 | `test_uninitialised_source_ignored_not_zero` | une source à 0 (lecture échouée) n'est ni prise pour un minimum ni ne masque l'autre | pas de coupure avec (0, 13 V) ou (13 V, 0) ; coupure avec (0, 10 V) ou (10 V, 0) |
 | `test_no_source_no_action` | sans aucune tension valide, aucune action | relais toujours allumé avec (0, 0) |
+| `test_ina3221_board_address` | l'INA3221 est ouvert à l'adresse câblée sur la carte interface (A0 sur SDA) | `begin()` appelé avec 0x42 |
 
 ## test_nrg_mppt
 `MpptChargerHal` (lecture échouée -> 0 et faux) et `MpptShutdownMonitor` (alerte I2C journalisée une fois par épisode).

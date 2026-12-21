@@ -8,7 +8,7 @@
 
 class Ina3221Hal {
 public:
-  Ina3221Hal(I2CBus& bus, uint8_t addr = 0x40)
+  Ina3221Hal(I2CBus& bus, uint8_t addr = 0x42)  // carte interface : A0 relié à SDA
     : _bus(&bus), _addr(addr), _initialized(false) {}
 
   bool begin() {

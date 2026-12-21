@@ -8,7 +8,8 @@
 
 class Adafruit_INA3221 {
 public:
-  bool begin(uint8_t /*addr*/, TwoWire* /*wire*/) { return true; }
+  static inline uint8_t last_addr = 0;  // relevé par les tests
+  bool begin(uint8_t addr, TwoWire* /*wire*/) { last_addr = addr; return true; }
 
   void setShuntResistance(uint8_t /*channel*/, float /*ohms*/) {}
 

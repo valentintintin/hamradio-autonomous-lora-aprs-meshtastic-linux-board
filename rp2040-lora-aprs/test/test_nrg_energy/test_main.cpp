@@ -52,6 +52,10 @@ static void test_uninitialised_source_ignored_not_zero() {
 static void test_no_source_no_action() {
   TEST_ASSERT_FALSE(cutsWith(0, 0));
 }
+// La carte interface câble A0 sur SDA : l'INA3221 répond en 0x42, pas en 0x40.
+static void test_ina3221_board_address() {
+  TEST_ASSERT_EQUAL_HEX8(0x42, Adafruit_INA3221::last_addr);
+}
 
 int main() {
   auto& w = SimWorld::instance();
@@ -71,5 +75,6 @@ int main() {
   RUN_TEST(test_min_of_both_sources);
   RUN_TEST(test_uninitialised_source_ignored_not_zero);
   RUN_TEST(test_no_source_no_action);
+  RUN_TEST(test_ina3221_board_address);
   return UNITY_END();
 }

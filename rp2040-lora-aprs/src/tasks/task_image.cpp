@@ -42,9 +42,18 @@ static void beatImage() { heartbeat(HB_IMAGE); }
 
 // Émet l'image : le paquet 0 part deux fois (le premier d'une émission se perd, le temps que la fréquence se stabilise).
 // Le paquet suivant est préparé pendant l'émission du courant (double tampon).
+// Lit le morceau suivant de la source et construit le paquet `seq`.
+static bool fillPacket(ImageSource& src, uint8_t* buf, uint16_t seq, uint16_t total, size_t& left) {
+  uint8_t chunk[IMG_PKT_DATA];
+  const size_t n = left < IMG_PKT_DATA ? left : IMG_PKT_DATA;
+  if (!src.read(chunk, n)) return false;
+  left -= n;
+  imageFskBuildPacket(buf, seq, total, chunk, n);
+  return true;
+}
+
 static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p, void (*beat)()) {
   static uint8_t pkt[2][IMG_PKT_LEN];
-  uint8_t chunk[IMG_PKT_DATA];
   const uint16_t total = imageFskPacketCount(size);
 
   if (!aprs_dispatcher.pause(pdMS_TO_TICKS(2000))) {
@@ -53,15 +62,8 @@ static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p,
   }
 
   size_t left = size;
-  auto fill = [&](uint8_t* buf, uint16_t seq) {
-    size_t n = left < IMG_PKT_DATA ? left : IMG_PKT_DATA;
-    if (!src.read(chunk, n)) return false;
-    left -= n;
-    imageFskBuildPacket(buf, seq, total, chunk, n);
-    return true;
-  };
 
-  bool ok = radio_433_hw.imageFskBegin(p.kbps, p.devKhz, p.rxBwKhz, settings.image.freq_mhz, settings.image.power_dbm, IMG_PREAMBLE_BITS) && fill(pkt[0], 0);
+  bool ok = radio_433_hw.imageFskBegin(p.kbps, p.devKhz, p.rxBwKhz, settings.image.freq_mhz, settings.image.power_dbm, IMG_PREAMBLE_BITS) && fillPacket(src, pkt[0], 0, total, left);
   const uint32_t waitMs = IMG_PKT_LEN * 8 / p.kbps + 1000;
   const uint32_t t0 = millis();
   uint16_t sent = 0;
@@ -73,7 +75,7 @@ static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p,
     if (k == 0) {
       memcpy(pkt[1], pkt[0], IMG_PKT_LEN);
     } else if (k < total) {
-      next = fill(pkt[(k + 1) & 1], k);
+      next = fillPacket(src, pkt[(k + 1) & 1], k, total, left);
     }
     if (!radio_433_hw.imageFskWait(waitMs)) {
       ok = false;

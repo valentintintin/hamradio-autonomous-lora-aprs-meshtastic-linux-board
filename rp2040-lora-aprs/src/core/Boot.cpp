@@ -72,6 +72,11 @@ public:
   }
 };
 
+// Aléa de la radio 868 si elle répond, sinon celui du RP2040 (cf. g_mesh_radio_ok).
+static mesh::LocalIdentity newIdentity(mesh::RNG& rng) {
+  return g_mesh_radio_ok ? radio_new_identity() : mesh::LocalIdentity(&rng);
+}
+
 void bootInitCore() {
   Serial.begin(115200);
   delay(2000); // laisse le temps à l'USB CDC de s'énumérer avant les premiers logs
@@ -167,11 +172,10 @@ void bootInitIdentity() {
   if (!store.load("_main", the_mesh.self_id)) {
     LOG_W("MESH", "Génération nouvelle identité");
     HwRng hw_rng;
-    auto newIdentity = [&]() { return g_mesh_radio_ok ? radio_new_identity() : mesh::LocalIdentity(&hw_rng); };
-    the_mesh.self_id = newIdentity();
+    the_mesh.self_id = newIdentity(hw_rng);
     int count = 0;
     while (count < 10 && (the_mesh.self_id.pub_key[0] == 0x00 || the_mesh.self_id.pub_key[0] == 0xFF)) {  // 0x00/0xFF réservés par le protocole MeshCore, à éviter
-      the_mesh.self_id = newIdentity();
+      the_mesh.self_id = newIdentity(hw_rng);
       count++;
     }
     store.save("_main", the_mesh.self_id);

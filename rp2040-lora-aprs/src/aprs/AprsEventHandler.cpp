@@ -38,17 +38,18 @@ void AprsEventHandler::onAprsMessageReceived(const char* from, const char* messa
   }
 }
 
-void AprsEventHandler::fillTelemetryData(aprs::Telemetry& telemetryAprs) {
-  auto setAnalog = [](aprs::AnalogChannel& ch, const char* name, const char* unit, double value) {
-    strncpy(ch.name, name, sizeof(ch.name) - 1);
-    strncpy(ch.unit, unit, sizeof(ch.unit) - 1);
-    ch.value = value;
-  };
-  auto setBool = [](aprs::BooleanChannel& ch, const char* name, bool value) {
-    strncpy(ch.name, name, sizeof(ch.name) - 1);
-    ch.value = value;
-  };
+static void setAnalog(aprs::AnalogChannel& ch, const char* name, const char* unit, double value) {
+  strncpy(ch.name, name, sizeof(ch.name) - 1);
+  strncpy(ch.unit, unit, sizeof(ch.unit) - 1);
+  ch.value = value;
+}
 
+static void setBool(aprs::BooleanChannel& ch, const char* name, bool value) {
+  strncpy(ch.name, name, sizeof(ch.name) - 1);
+  ch.value = value;
+}
+
+void AprsEventHandler::fillTelemetryData(aprs::Telemetry& telemetryAprs) {
   setAnalog(telemetryAprs.analog[0], "BattV", "V",  telemetry.battery_mppt.voltage_mv / 1000.0);
   setAnalog(telemetryAprs.analog[1], "SolV",  "V",  telemetry.solar_mppt.voltage_mv / 1000.0);
   setAnalog(telemetryAprs.analog[2], "BattI", "mA", telemetry.battery_mppt.current_ma);

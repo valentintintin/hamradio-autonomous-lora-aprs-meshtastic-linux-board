@@ -19,6 +19,9 @@ extern CommandHandler command_handler;
 #define TAG "CLI"
 #define CLI_LINE_MAX 160
 
+// Appelé pendant les transferts longs (img put/stream, ota) : la tâche reste vivante pour le watchdog.
+static void beatCli() { heartbeat(HB_CLI); }
+
 void taskCli(void* params) {
   (void)params;
   LOG_I(TAG, "Prêt. Tapez 'help'.");
@@ -60,12 +63,12 @@ void taskCli(void* params) {
             LOG_D(TAG, "MeshCore: %s", cmd + 5);
 #ifndef NATIVE_BUILD
           } else if (strncmp(cmd, "img put ", 8) == 0) {
-            imagePut(cmd + 8, Serial, Serial, [] { heartbeat(HB_CLI); });
+            imagePut(cmd + 8, Serial, Serial, beatCli);
           } else if (strncmp(cmd, "img stream ", 11) == 0) {
-            imageStream(cmd + 11, Serial, Serial, [] { heartbeat(HB_CLI); });
+            imageStream(cmd + 11, Serial, Serial, beatCli);
           } else if (strncmp(cmd, "ota ", 4) == 0) {
             // Image installée dans l'autre slot, lancée à l'essai au reboot (retour auto sur l'ancien si elle ne tient pas).
-            if (AbSlot::otaCommand(cmd + 4, Serial, [] { heartbeat(HB_CLI); })) {
+            if (AbSlot::otaCommand(cmd + 4, Serial, beatCli)) {
               requestReboot(false, REBOOT_DELAY_LOCAL_MS);
             }
 #else

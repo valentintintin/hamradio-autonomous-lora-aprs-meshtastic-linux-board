@@ -175,9 +175,20 @@ qui émet à vide peut griller.
 - [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR
 - [ ] Autres capteurs 433,92 voisins (thermomètres, télécommandes) → au pire « CRC invalide », pas de plantage
 
-### 10. CW
-- [ ] `set cw.wpm 30`, `cw.repeats 1`, `cw.power_dbm 10`, `cw.freq_mhz 434.5` → acceptés, bornes refusées (`cw.wpm 41`), conservés après `save` + `reboot`
-- [ ] Plus de commande `image` : « Commande inconnue » ; `ota` fonctionne
+### 10. CW en FM (moteur FM)
+Aucun déclencheur n'expose la CW : `radio_433_hw.transmitCw()` n'a pas d'appelant. Les tests d'émission ci-dessous demandent un
+firmware de test temporaire qui l'appelle (sous `aprs_dispatcher.pause()` / `resume()`, depuis la tâche CLI par exemple). À refaire
+quand un déclencheur existera.
+- [ ] `set cw.wpm 30`, `cw.repeats 1`, `cw.power_dbm 10`, `cw.freq_mhz 434.5` acceptés, `cw.wpm 41` refusé, valeurs conservées après `save` + `reboot` ; plus de commande `image` (« Commande inconnue »), `ota` fonctionne
+- [ ] Récepteur NFM sur la fréquence : note de 800 Hz propre, indicatif lisible x `cw.repeats`, vitesse = `cw.wpm` (chronométrer PARIS : 50 points)
+- [ ] Aucun clic au début et à la fin de chaque signe (rampe de 5 ms) ; aucune porteuse résiduelle après la fin (SDR) ; retour en LoRa : l'APRS reçoit de nouveau
+- [ ] Journal de fin d'émission `FM : N échantillons, L en retard (max X µs), U sous-alimentations, B BUSY expirés` : `en retard` < 0,1 % des échantillons, 0 sous-alimentation, 0 BUSY expiré, MeshCore actif et trafic 868 pendant l'émission (les IRQ qui tomberaient sur le cœur 1 apparaissent ici)
+- [ ] `save` (écriture flash) pendant l'émission : l'émission continue, quelques `en retard` (cœur 1 gelé le temps de l'écriture), pas de reboot
+- [ ] Émission longue (`cw.wpm 5`, `cw.repeats 10`, environ 3 min) : aucun reboot watchdog, les autres tâches continuent (balise, capteurs, énergie, CLI réactive), journal `FM` en fin
+- [ ] Aucune collision SPI : pendant l'émission, `set radio.aprs.freq ...` → « Radio occupée », cycle météo → « Radio 433 occupée, cycle météo sauté », aucun échec RadioHealth/SelfHeal sur la 433
+- [ ] Radio 433 absente ou BUSY forcé haut : l'émission s'abandonne en moins d'une seconde (journal « ANOMALIE »), carte vivante, pas de reboot, LoRa revenu si la puce répond
+- [ ] Après l'émission : réception LoRa APRS normale (vitesse SPI restaurée), `status` sans erreur radio
+- [ ] Consommation et chaleur en émission FM continue (E22-400M33S, 2 W)
 
 ### 11. MeshCore 868 MHz
 - [ ] `mesh ver` → réponse ; `mesh get freq`/`bw`/`sf` → 869.618 / 62.5 / 8

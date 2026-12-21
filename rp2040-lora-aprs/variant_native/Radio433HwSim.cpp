@@ -70,6 +70,8 @@ bool Radio433HwSim::relayWh65bFrame(const uint8_t* data, size_t len, int8_t /*po
   return true;
 }
 
-void Radio433HwSim::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm) {
+void Radio433HwSim::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm,
+                               HeartbeatTask hb) {
+  (void)hb;
   LOG_I(CW_TAG, "[SIM] CW indicatif '%s' x%d (%d WPM, %.3f MHz, %d dBm)", callsign, repeats, wpm, freqMhz, powerDbm);
 }

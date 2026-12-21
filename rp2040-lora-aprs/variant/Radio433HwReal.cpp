@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <RadioLib.h>
 #include <FineOffsetWH65B.h>
+#include "FmEngine.h"
 #include <task.h>
 #include <target.h>
 
@@ -18,6 +19,9 @@ extern Settings settings;
 #define WH65B_SYNC_WORD_1 0x2D
 
 #define CW_TAG "CW"
+
+// Périphérique SPI de la radio 433 (objet Arduino `SPI`), vu par le moteur FM.
+#define APRS_SPI_HW spi0
 
 // RadioLib exige un pointeur de fonction C brut pour setPacketReceivedAction()
 static TaskHandle_t fsk_waiting_task = nullptr;
@@ -145,20 +149,25 @@ bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t pow
   return true;
 }
 
-void Radio433HwReal::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm) {
-  LOG_I(CW_TAG, "Début CW");
+void Radio433HwReal::transmitCw(const char* callsign, uint8_t repeats, uint8_t wpm, float freqMhz, int8_t powerDbm,
+                                HeartbeatTask hb) {
+  LOG_I(CW_TAG, "Début CW (%s x%u, %u WPM, %.3f MHz, %d dBm)", callsign, repeats, wpm, freqMhz, powerDbm);
 
-  // switchToFsk() est réutilisée ici car RadioLib SX126x::directMode() refuse
-  // le mode direct hors GFSK ; la fréquence WH65B qu'elle configure n'a pas
-  // d'importance, MorseClient retend la porteuse lui-même.
-  if (switchToFskWh65bWeather()) {
+  // beginFSK() (via switchToFsk...) met la puce en GFSK avec DIO2 en commutateur RF, seul état où RadioLib
+  // accepte transmitDirect(). Sa fréquence importe peu : setFrequency() règle ensuite la porteuse CW.
+  if (switchToFskWh65bWeather() && _hw.setFrequency(freqMhz) == RADIOLIB_ERR_NONE) {
     _hw.setOutputPower(powerDbm);
-    MorseClient morse(&_hw);
-    morse.begin(freqMhz, wpm);
-    for (uint8_t i = 0; i < repeats; i++) {
-      morse.println(callsign);
+    // Porteuse non modulée par RadioLib ; le moteur prend alors la SPI jusqu'à finish().
+    if (_hw.transmitDirect() == RADIOLIB_ERR_NONE) {
+      const uint32_t frf = (uint32_t)((double)freqMhz * 1e6 / FM_FRF_STEP_HZ + 0.5);
+      if (fm_engine.begin(APRS_SPI_HW, P_APRS_NSS, P_APRS_BUSY, frf, hb)) {
+        for (uint8_t i = 0; i < repeats; i++) {
+          fmMorse(fm_engine, callsign, wpm);
+        }
+        fm_engine.finish();
+      }
     }
-    _hw.standby();
+    _hw.standby();  // après le moteur : la SPI est rendue
   }
 
   switchToLora();

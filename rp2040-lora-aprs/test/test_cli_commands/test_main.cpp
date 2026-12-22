@@ -738,7 +738,7 @@ static void test_img_usage() {
 static void test_ota_radio_commands() {
   TEST_ASSERT_TRUE(run("get ota.freq").find("ota.freq = 434.0") == 0);
   TEST_ASSERT_TRUE(run("get ota.fsk.speed").find("ota.fsk.speed = 100") == 0);
-  TEST_ASSERT_TRUE(run("get ota.lora.sf").find("ota.lora.sf = 9") == 0);
+  TEST_ASSERT_TRUE(run("get ota.lora.sf").find("ota.lora.sf = 5") == 0);
   // pas de tâche image dans ce binaire : refus propre, à distance comme en local
   TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("ota fsk", false).c_str());
   TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("ota lora").c_str());

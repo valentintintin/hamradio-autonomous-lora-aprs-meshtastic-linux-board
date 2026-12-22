@@ -48,10 +48,10 @@ qui émet à vide peut griller.
 - [ ] Même « Repeater ID » MeshCore après `reboot`, après coupure d'alim, après `defaults`+`save`
 
 ### 2. Commandes CLI générales
-- [ ] `help` → les 4 lignes d'aide ; `version` → « v0.1.0 / MC … | … | F4HVV » + Up/Heap ; `uptime` → secondes croissantes
+- [ ] `help` → les 6 lignes d'aide ; `version` → « v0.1.0 / MC … | … | F4HVV » + Up/Heap ; `uptime` → secondes croissantes
 - [ ] `freemem` → « Heap: N » (noter la valeur de référence au boot + 5 min)
 - [ ] `json` (USB) → une ligne JSON valide (`python3 -m json.tool`), tensions batterie/solaire cohérentes avec `history`, `outside` à `null` sans station météo ; par radio → « Série uniquement » ; `aprs.tx`/`rx` et `mesh.pkt_rx` augmentent avec le trafic réel, `logs.error`/`warn` cohérents avec les lignes vues sur le port série
-- [ ] `list` → 82 clés avec valeurs et plages `[min..max]`
+- [ ] `list` → 87 clés avec valeurs et plages `[min..max]`
 - [ ] Commande inconnue `foo` → log W « Commande inconnue: foo (tapez 'help') » ; ligne vide ignorée ; espaces en tête tolérés (`   uptime`)
 - [ ] Ligne > 160 caractères → tronquée, pas de plantage ; fins de ligne CRLF (terminal Windows) acceptées
 - [ ] Coller 20 commandes d'un coup (`uptime` ×20) → 20 réponses, pas de reboot watchdog
@@ -236,6 +236,18 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Durée du boot avec vérification CRC du slot à l'essai mesurée (attendu < 1 s de plus)
 - [ ] Opération longue (OTA ~630 Ko, ~1 min) sans reboot watchdog ni « Tâche CLI bloquée »
 - [ ] `version` à distance (APRS/MeshCore) affiche bien la ligne du slot (réponse non tronquée)
+
+### 11 bis. Réception OTA par radio 433 (`ota fsk` / `ota lora`, réglages `ota.freq`, `ota.fsk.speed`, `ota.lora.sf/bw/cr`)
+Étape 1 : la carte compte les trames (format image : seq/total, 255 o), rien n'est écrit en flash. Émetteur : `lora_tester`
+(`ota fsk <kbit/s> <n>`, `ota lora <n>` sur sa fréquence courante, `lora <MHz> <bw> <sf> <cr>` pour la régler), à faible puissance, câble + atténuateurs.
+- [ ] `set ota.fsk.speed N` puis `ota fsk` (USB) → « Écoute OTA dans 0 s, 434.000 MHz, 60 s pour la 1re trame » ; testeur `ota fsk N 3134` (un slot plein) → `ota stat` = « OTA FSK : 3134/3134 trames » à chacun des débits 12, 30, 50, 100, 150, 200, 300 ; noter les trames perdues et le RSSI min
+- [ ] **300 kbit/s en priorité** : trames perdues ? (relance de la réception entre deux trames, 5 ms d'écart côté testeur) ; réduire l'écart du testeur jusqu'aux pertes
+- [ ] `set ota.lora.sf/bw/cr` (défaut 5/500/5, puis 7/500/5, 9/125/5, 12/125/8) + même réglage au testeur (`lora 434.0 500 5 5` pour le défaut) puis `ota lora` / `ota lora 50` → toutes les trames ; en SF12/BW125 (≈ 9 s par trame) : pas de trame coupée par la relance de la réception, pas de fin de session (30 s de silence)
+- [ ] `set ota.freq 434.5` : rien reçu avec le testeur sur 434.0, tout reçu une fois le testeur sur 434.5 ; APRS (433.775) et WH65B intacts après la session
+- [ ] Aucune trame dans les 60 s → fin de session, `ota stat` = « Aucune trame OTA reçue », APRS reprend ; silence de 30 s en cours de flux → fin, bilan partiel
+- [ ] Par APRS et MeshCore : `ota fsk` → ack « Écoute OTA dans 10 s » reçu **avant** l'écoute ; `ota stat` à distance après la session ; `ota 1000` à distance → aide, jamais l'OTA série
+- [ ] Pendant l'écoute : `img send` → « Opération image en cours » ; 2e `ota lora` → même refus ; pas de reboot watchdog sur une session de 10 min (3134 trames à 12 kbit/s)
+- [ ] Trames d'un autre flux (testeur relancé avec un autre `n` en cours de session) comptées « mauvaises », le premier flux continue
 
 ### 12. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
 - [ ] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâches aprs/beacon/weather ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent

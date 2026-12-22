@@ -76,6 +76,57 @@ static void test_duration() {
   TEST_ASSERT_TRUE(imageFskDurationMs(59290, 12) > imageFskDurationMs(59290, 300));
 }
 
+static void pkt(uint8_t* out, uint16_t seq, uint16_t total) {
+  const uint8_t data[1] = {0x5A};
+  imageFskBuildPacket(out, seq, total, data, 1);
+}
+
+// Réception OTA : numéros distincts comptés une fois, pire RSSI retenu.
+static void test_tally_counts_unique_and_rssi() {
+  static FskRxTally t;
+  fskRxTallyReset(t);
+  uint8_t p[IMG_PKT_LEN];
+  pkt(p, 0, 3);
+  TEST_ASSERT_TRUE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -80.0f));
+  TEST_ASSERT_TRUE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -70.0f));  // doublon (le paquet 0 part deux fois)
+  pkt(p, 2, 3);
+  TEST_ASSERT_TRUE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -95.0f));
+  TEST_ASSERT_EQUAL_UINT16(3, t.total);
+  TEST_ASSERT_EQUAL_UINT16(2, t.unique);
+  TEST_ASSERT_EQUAL_UINT16(0, t.bad);
+  TEST_ASSERT_EQUAL_FLOAT(-95.0f, t.rssiMin);
+  pkt(p, 1, 3);
+  TEST_ASSERT_TRUE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -60.0f));
+  TEST_ASSERT_EQUAL_UINT16(3, t.unique);
+  TEST_ASSERT_EQUAL_FLOAT(-95.0f, t.rssiMin);
+}
+
+// Trames rejetées : CRC faux (len 0), longueur, seq hors total, total trop grand, autre flux en cours de session.
+static void test_tally_rejects_bad_frames() {
+  static FskRxTally t;
+  fskRxTallyReset(t);
+  uint8_t p[IMG_PKT_LEN];
+  pkt(p, 0, 3);
+  TEST_ASSERT_FALSE(fskRxTallyAdd(t, p, 0, -80.0f));
+  TEST_ASSERT_FALSE(fskRxTallyAdd(t, p, IMG_PKT_LEN - 1, -80.0f));
+  pkt(p, 3, 3);
+  TEST_ASSERT_FALSE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -80.0f));
+  pkt(p, 0, OTA_FSK_MAX_PKTS + 1);
+  TEST_ASSERT_FALSE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -80.0f));
+  TEST_ASSERT_EQUAL_UINT16(0, t.total);
+  TEST_ASSERT_EQUAL_FLOAT(0.0f, t.rssiMin);  // aucune trame valide
+  pkt(p, 0, 3);
+  TEST_ASSERT_TRUE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -80.0f));
+  pkt(p, 1, 4);
+  TEST_ASSERT_FALSE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -80.0f));
+  TEST_ASSERT_EQUAL_UINT16(5, t.bad);
+  TEST_ASSERT_EQUAL_UINT16(1, t.unique);
+  // dernier numéro du plus grand flux accepté (slot firmware plein)
+  fskRxTallyReset(t);
+  pkt(p, OTA_FSK_MAX_PKTS - 1, OTA_FSK_MAX_PKTS);
+  TEST_ASSERT_TRUE(fskRxTallyAdd(t, p, IMG_PKT_LEN, -80.0f));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_profiles_known_rates);
@@ -85,5 +136,7 @@ int main() {
   RUN_TEST(test_build_packet_full_and_oversize);
   RUN_TEST(test_roundtrip);
   RUN_TEST(test_duration);
+  RUN_TEST(test_tally_counts_unique_and_rssi);
+  RUN_TEST(test_tally_rejects_bad_frames);
   return UNITY_END();
 }

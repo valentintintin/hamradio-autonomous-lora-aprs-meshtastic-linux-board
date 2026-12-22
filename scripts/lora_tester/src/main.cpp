@@ -1,7 +1,9 @@
 // Testeur LoRa 433 + image des relais de la carte principale. Protocole texte, une ligne par message, 115200 :
 //   PC -> carte : lora <MHz> <bw> <sf> <cr> | power <dBm> | tx <texte> | relays
+//                 ota fsk <kbit/s> <n> | ota lora <n>  (n trames de test au format OTA du répéteur, fréquence courante)
 //                 wx <°C> <hum%> <dir°> <vent m/s> <rafale m/s> <pluie mm> <uv brut> <lux>  (trame FSK station WH65B)
-//   carte -> PC : READY, RX <rssi> <snr> <hex>, RXERR <code>, TX ok|err <code>, WX ok|err <relu: T H dir vent rafale pluie uv lux>, RELAY <n> on|off <ms>, RELAYS <1010>
+//   carte -> PC : OTA ok <n> <ms> | OTA err <code>,
+//                 READY, RX <rssi> <snr> <hex>, RXERR <code>, TX ok|err <code>, WX ok|err <relu: T H dir vent rafale pluie uv lux>, RELAY <n> on|off <ms>, RELAYS <1010>
 // Réglages par défaut = ceux du répéteur (BW125, SF12, CR5, sync privé, CRC 2 octets), mais sur 434.000 MHz :
 // tous les tests radio se font hors des fréquences réelles (APRS 433.775, WH65B 433.92). `lora` change aussi la fréquence FSK.
 #include <Arduino.h>
@@ -114,6 +116,42 @@ static void sendWh65b(float t, int hum, int dir, float avg, float gust, float ra
   radioConfigure();  // retour LoRa + écoute
 }
 
+// Trame OTA/image du répéteur (ImageFsk.h) : 255 octets = seq, total (uint16 big-endian) + 251 octets de motif.
+#define OTA_PKT_LEN 255
+static void buildOtaPacket(uint8_t* p, uint16_t seq, uint16_t total) {
+  p[0] = seq >> 8; p[1] = seq; p[2] = total >> 8; p[3] = total;
+  for (int i = 4; i < OTA_PKT_LEN; i++) p[i] = (uint8_t)(seq + i);
+}
+
+// Copie de la table de rp2040-lora-aprs/src/aprs/ImageFsk.cpp (débit, déviation, filtre RX).
+struct FskProfile { uint16_t kbps; float dev, rxBw; };
+static const FskProfile FSK_PROFILES[] = {
+  {12, 3.0f, 19.5f}, {30, 7.5f, 78.2f}, {50, 12.5f, 78.2f}, {100, 25.0f, 156.2f},
+  {150, 37.5f, 234.3f}, {200, 50.0f, 312.0f}, {300, 80.0f, 467.0f},
+};
+
+// n trames seq 0..n-1 (total n). FSK : mêmes réglages que l'image du répéteur ; LoRa : réglages `lora` courants.
+static void sendOta(const FskProfile* fsk, uint16_t n) {
+  static uint8_t p[OTA_PKT_LEN];
+  int16_t st = RADIOLIB_ERR_NONE;
+  radio.clearPacketReceivedAction();
+  if (fsk) {
+    st = radio.beginFSK(freq, fsk->kbps, fsk->dev, fsk->rxBw, power_dbm, 32, 1.8f);
+    if (st == RADIOLIB_ERR_NONE) st = radio.setDataShaping(RADIOLIB_SHAPING_0_5);
+    radio.setDio2AsRfSwitch(true);
+    radio.setRfSwitchPins(SX126X_RXEN, RADIOLIB_NC);
+  }
+  const uint32_t t0 = millis();
+  for (uint16_t s = 0; st == RADIOLIB_ERR_NONE && s < n; s++) {
+    buildOtaPacket(p, s, n);
+    st = radio.transmit(p, OTA_PKT_LEN);
+    delay(5);  // le répéteur relance sa réception entre deux trames
+  }
+  if (st == RADIOLIB_ERR_NONE) Serial.printf("OTA ok %u %lu\n", n, (unsigned long)(millis() - t0));
+  else Serial.printf("OTA err %d\n", st);
+  radioConfigure();  // retour LoRa + écoute
+}
+
 static void printRelays() {
   Serial.print("RELAYS ");
   for (uint8_t i = 0; i < RELAY_COUNT; i++) Serial.print(digitalRead(relay_pins[i]) == RELAY_ACTIVE_LEVEL ? '1' : '0');
@@ -137,6 +175,7 @@ static void pollRelays() {
 static void handleLine(char* line) {
   float f, b; int s, c, p;
   float wt, wa, wg, wr, wl; int wh, wd, wu;
+  int kb, n;
   if (sscanf(line, "lora %f %f %d %d", &f, &b, &s, &c) == 4) {
     freq = f; bw = b; sf = s; cr = c;
     if (radioConfigure()) Serial.println("OK");
@@ -144,6 +183,12 @@ static void handleLine(char* line) {
     power_dbm = p;
     radio.setOutputPower(p);
     Serial.println("OK");
+  } else if (sscanf(line, "ota fsk %d %d", &kb, &n) == 2 && n > 0 && n <= 65535) {
+    const FskProfile* pr = nullptr;
+    for (const FskProfile& x : FSK_PROFILES) if (x.kbps == kb) pr = &x;
+    if (pr) sendOta(pr, n); else Serial.println("ERR debit (12 30 50 100 150 200 300)");
+  } else if (sscanf(line, "ota lora %d", &n) == 1 && n > 0 && n <= 65535) {
+    sendOta(nullptr, n);
   } else if (!strncmp(line, "tx ", 3)) {
     sendAprs(line + 3);
   } else if (sscanf(line, "wx %f %d %d %f %f %f %d %f", &wt, &wh, &wd, &wa, &wg, &wr, &wu, &wl) == 8 &&

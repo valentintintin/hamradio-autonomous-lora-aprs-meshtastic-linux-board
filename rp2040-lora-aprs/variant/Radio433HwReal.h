@@ -15,8 +15,11 @@ public:
   bool imageFskStart(const uint8_t* pkt, size_t len) override;
   bool imageFskWait(uint32_t timeoutMs) override;
   void imageFskEnd() override;
+  bool otaLoraBegin(float freqMhz, float bwKhz, uint8_t sf, uint8_t cr) override;
+  int otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, float* rssi) override;
   void standby() override { _hw.standby(); }
 
 private:
   CustomSX1262& _hw;
+  bool _rx_armed = false;  // otaReceive : réception lancée, pas encore de paquet
 };

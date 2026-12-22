@@ -17,8 +17,9 @@ private:
   void cmdSetClockDate(const char* value, Print& out);
   void cmdList(Print& out, bool isLocal);
   void cmdSave(Print& out);
-  void cmdStatus(Print& out);
   void cmdVersion(Print& out);
+  void cmdJson(Print& out);
+  void cmdOta(const char* args, Print& out, bool isLocal);
   void cmdDefaults(Print& out);
   void cmdHistory(const char* args, Print& out, bool isLocal);
   void cmdEventLog(const char* args, Print& out, bool isLocal);

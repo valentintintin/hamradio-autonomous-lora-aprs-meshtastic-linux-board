@@ -169,6 +169,7 @@ bool Radio433HwReal::imageFskBegin(float kbps, float devKhz, float rxBwKhz, floa
   _hw.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
   fsk_tx_task = xTaskGetCurrentTaskHandle();
   _hw.setPacketReceivedAction(onFskTxDone);
+  _rx_armed = false;
   return true;
 }
 
@@ -190,4 +191,42 @@ void Radio433HwReal::imageFskEnd() {
   _hw.clearPacketReceivedAction();
   fsk_tx_task = nullptr;
   _hw.finishTransmit();
+}
+
+// Réception OTA LoRa : même trame que l'APRS (sync privé, CRC), autres paramètres. DIO1 réveille la tâche comme en FSK.
+bool Radio433HwReal::otaLoraBegin(float freqMhz, float bwKhz, uint8_t sf, uint8_t cr) {
+  _hw.clearPacketReceivedAction();
+  int16_t state = _hw.begin(freqMhz, bwKhz, sf, cr, RADIOLIB_SX126X_SYNC_WORD_PRIVATE, settings.radio.aprs_tx_power, 8);
+  if (state == RADIOLIB_ERR_NONE) state = _hw.setCRC(2);
+  if (state != RADIOLIB_ERR_NONE) {
+    LOG_E(TAG, "OTA LoRa: %d", state);
+    return false;
+  }
+  _hw.setCurrentLimit(APRS_CURRENT_LIMIT);
+  _hw.setDio2AsRfSwitch(APRS_DIO2_AS_RF_SWITCH);
+  _hw.setRxBoostedGainMode(APRS_RX_BOOSTED_GAIN);
+  _hw.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
+  fsk_tx_task = xTaskGetCurrentTaskHandle();
+  _hw.setPacketReceivedAction(onFskTxDone);
+  _rx_armed = false;
+  return true;
+}
+
+int Radio433HwReal::otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, float* rssi) {
+  if (!_rx_armed) {
+    ulTaskNotifyTake(pdTRUE, 0);  // notification périmée éventuelle
+    int16_t state = _hw.startReceive();
+    if (state != RADIOLIB_ERR_NONE) {
+      LOG_E(TAG, "startReceive OTA: %d", state);
+      return -1;
+    }
+    _rx_armed = true;
+  }
+  if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(timeoutMs))) return 0;
+  _rx_armed = false;
+  size_t len = _hw.getPacketLength();
+  if (len > maxLen) len = maxLen;
+  int16_t state = _hw.readData(buf, len);
+  if (rssi) *rssi = _hw.getRSSI();
+  return state == RADIOLIB_ERR_NONE ? (int)len : -1;
 }

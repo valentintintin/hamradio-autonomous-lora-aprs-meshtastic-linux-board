@@ -74,3 +74,25 @@ bool Radio433HwSim::imageFskStart(const uint8_t* pkt, size_t len) {
   SimWorld::instance().logTx(SimWorld::instance().fsk_log, pkt, (int)len);
   return true;
 }
+
+// Paquets injectés dans fsk_rx_queue ; une entrée vide simule une trame au CRC faux.
+int Radio433HwSim::otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, float* rssi) {
+  auto& w = SimWorld::instance();
+  unsigned long start = millis();
+  for (;;) {
+    {
+      std::lock_guard<std::mutex> lock(w.mutex);
+      if (!w.fsk_rx_queue.empty()) {
+        RxQueueEntry e = std::move(w.fsk_rx_queue.front());
+        w.fsk_rx_queue.pop_front();
+        if (rssi) *rssi = e.rssi;
+        if (e.data.empty()) return -1;
+        size_t n = e.data.size() < maxLen ? e.data.size() : maxLen;
+        memcpy(buf, e.data.data(), n);
+        return (int)n;
+      }
+    }
+    if (millis() - start > timeoutMs) return 0;
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}

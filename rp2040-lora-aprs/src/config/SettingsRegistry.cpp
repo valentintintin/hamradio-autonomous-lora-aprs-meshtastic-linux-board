@@ -78,6 +78,11 @@ void SettingsRegistry::init(Settings& s) {
   add("img.freq",    ST_FLOAT,  &s.image.freq_mhz,   430.0f, 440.0f);
   add("img.power",   ST_INT8,   &s.image.power_dbm,  -9.0f, 22.0f);
   add("img.repeat",  ST_UINT8,  &s.image.repeat,     0.0f, 5.0f);
+  add("ota.freq",      ST_FLOAT,  &s.ota.freq_mhz,    430.0f, 440.0f);
+  add("ota.fsk.speed", ST_UINT16, &s.ota.fsk_kbps,    12.0f, 300.0f);
+  add("ota.lora.sf",   ST_UINT8,  &s.ota.lora_sf,     5.0f, 12.0f);
+  add("ota.lora.bw",   ST_FLOAT,  &s.ota.lora_bw_khz, 7.8f, 500.0f);
+  add("ota.lora.cr",   ST_UINT8,  &s.ota.lora_cr,     5.0f, 8.0f);
 
   add("relay.1.min_mv",      ST_UINT16, &s.relay[0].min_voltage_mv,     11000.0f, 13000.0f);
   add("relay.1.restore_mv",  ST_UINT16, &s.relay[0].restore_voltage_mv, 11000.0f, 13000.0f);

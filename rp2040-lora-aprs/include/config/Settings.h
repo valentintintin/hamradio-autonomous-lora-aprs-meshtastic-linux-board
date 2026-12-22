@@ -59,6 +59,15 @@ struct ImageSettings {
   uint8_t repeat;    // émissions supplémentaires après la première
 };
 
+// Réception firmware par radio 433 (`ota fsk` / `ota lora`) : mêmes paquets que l'image, fréquence à part.
+struct OtaSettings {
+  float freq_mhz;
+  uint16_t fsk_kbps;   // table de ImageFsk.h
+  uint8_t lora_sf;
+  float lora_bw_khz;
+  uint8_t lora_cr;     // 5 à 8 (4/5 à 4/8)
+};
+
 struct EnergySettings {
   uint32_t poll_interval_ms;
 
@@ -106,6 +115,7 @@ struct Settings {
   Relay relay[RELAY_COUNT];
 
   ImageSettings image;
+  OtaSettings ota;
 };
 
 inline Settings getDefaultSettings(Settings &s) {
@@ -167,6 +177,11 @@ inline Settings getDefaultSettings(Settings &s) {
   s.image.freq_mhz = 434.0f;
   s.image.power_dbm = 10;
   s.image.repeat = 0;
+  s.ota.freq_mhz = 434.0f;  // fréquence par défaut du lora_tester, hors APRS (433.775) et WH65B (433.92)
+  s.ota.fsk_kbps = 100;
+  s.ota.lora_sf = 5;  // le plus rapide du SX1262 : SF5, 500 kHz, CR 4/5 (62,5 kbit/s brut, ~35 ms par trame de 255 o)
+  s.ota.lora_bw_khz = 500.0f;
+  s.ota.lora_cr = 5;
 
   for (auto& relay : s.relay) {
     relay.min_voltage_mv = 11750;

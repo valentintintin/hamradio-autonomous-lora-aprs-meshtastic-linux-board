@@ -178,6 +178,8 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_build_packet_header_and_padding` | en-tête `seq`/`total` big-endian, données, complément | octets 0 à 3 = `01 02 03 04`, données recopiées, reste du paquet à 0 |
 | `test_build_packet_full_and_oversize` | un bloc de plus de 251 octets est tronqué | 251 octets recopiés, aucun octet écrit au-delà des 255 |
 | `test_roundtrip` | réassemblage comme le récepteur SDR | les données par `seq` redonnent l'image d'origine, `seq` et `total` corrects |
+| `test_tally_counts_unique_and_rssi` | comptage des trames OTA reçues (`fskRxTallyAdd`) | `total` = 3 ; doublon du paquet 0 compté une fois ; `rssiMin` = pire RSSI (−95) |
+| `test_tally_rejects_bad_frames` | trames OTA rejetées | CRC faux (longueur 0), 254 o, `seq` ≥ `total`, `total` > un slot firmware, autre flux (`total` différent) : 5 mauvaises, `rssiMin` reste 0 sans trame valide ; dernier paquet d'un slot plein accepté |
 | `test_duration` | durée estimée (paquet 0 doublé, 4 ms d'écart) | 0 si image vide ou débit nul ; 238 × 24 ms à 100 kbit/s pour 59290 o ; plus longue à 12 qu'à 300 kbit/s |
 
 ## test_cfg_manager
@@ -262,6 +264,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_save_reports_error_when_storage_fails` | échec d'écriture signalé à l'utilisateur | dossier de données remplacé par un fichier : réponse `Erreur save` |
 | `test_defaults_resets_and_repoints_registry` | `defaults` remet les valeurs d'usine sans sauvegarder | `Défauts chargés (non sauvé)`, sf 12 et indicatif d'origine ; le registre vise toujours la struct globale ; pas de `settings.txt` |
 | `test_info_commands` | commandes d'information | `uptime` commence par `Uptime: ` ; `freemem` par `Heap: ` ; `version` contient ` \| `, `\nUp ` et `Heap ` |
+| `test_ota_radio_commands` | commandes `ota fsk`/`lora`/`stat` sans tâche image | défauts `ota.freq` 434.0, `ota.fsk.speed` 100, `ota.lora.sf` 5 ; `ota fsk` et `ota lora` : `Radio 433 désactivée` ; `ota stat` : `Aucune trame OTA reçue` ; argument (`ota fsk 100`) → aide (réglages par `set`) ; à distance l'aide ne cite pas `ota <taille>` |
 | `test_json_telemetry` | commande `json` | une ligne `{...}` ; `battery_mppt` en entiers, mesure NaN → `null` (jamais `nan`), `outside` `null` sans station météo puis objet une fois valide, tableau `relays` ; à distance : `Série uniquement` |
 | `test_json_system_state` | `json` : état système | `logs.error` +1 après un `LOG_E` même avec le niveau `none` ; `events` et `history` à 1 ; `aprs` et `mesh` en objets, `null` quand leur radio est désactivée ; `wdt_reboots` présent |
 | `test_help_only_local` | l'aide n'est servie qu'en local (économie d'airtime) | local : contient `Commandes:` et toutes les commandes gérées ; distant : réponse vide mais commande traitée |
@@ -396,6 +399,8 @@ Tâche image (`taskImage`), réception USB (`imagePut`) et émission au fil de l
 | `test_put_interrupted_keeps_old_image` | `img put 600` coupé après 100 octets | `Échec après 100 octets` ; l'image précédente (300 o) intacte, pas de `/img.tmp` laissé |
 | `test_stream_emits_packets` | `img stream 600` | `Image émise` ; 4 paquets (0 doublé), le dernier porte `seq` 2 et les octets du flux |
 | `test_stream_short_input_fails` | flux plus court que la taille annoncée | `Échec de l'émission` |
+| `test_ota_fsk_receive_counts_frames` | réception OTA FSK (`otaRequestReceive`) avec trames injectées : 0, 0 (doublon), CRC faux, 2, 1 | 2e demande pendant la session : `Opération image en cours` ; `otaPrintStat` : `OTA FSK : 3/3 trames, 1 mauvaises, RSSI min -90 dBm`, session close sans attendre le silence |
+| `test_ota_lora_and_bad_fsk_speed` | même protocole en LoRa ; `ota.fsk.speed` hors table | `OTA LoRa : 1/1 trames, 0 mauvaises, RSSI min -100 dBm` ; débit 7 refusé (`ota.fsk.speed inconnu`) avant de prendre la radio |
 
 ## test_misc_mesh
 Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh.

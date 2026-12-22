@@ -33,3 +33,22 @@ uint32_t imageFskDurationMs(uint32_t size, uint16_t kbps) {
   if (packets == 1 || kbps == 0) return 0;
   return packets * (IMG_PKT_LEN * 8u / kbps + 4u);
 }
+
+void fskRxTallyReset(FskRxTally& t) { memset(&t, 0, sizeof(t)); }
+
+bool fskRxTallyAdd(FskRxTally& t, const uint8_t* pkt, size_t len, float rssi) {
+  const uint16_t seq = len == IMG_PKT_LEN ? (uint16_t)((pkt[0] << 8) | pkt[1]) : 0;
+  const uint16_t total = len == IMG_PKT_LEN ? (uint16_t)((pkt[2] << 8) | pkt[3]) : 0;
+  // Un autre flux (total différent) en cours de session est rejeté : on ne mélange pas deux émissions.
+  if (total == 0 || total > OTA_FSK_MAX_PKTS || seq >= total || (t.total && total != t.total)) {
+    t.bad++;
+    return false;
+  }
+  t.total = total;
+  if (!(t.seen[seq / 8] & (1u << (seq % 8)))) {
+    t.seen[seq / 8] |= (uint8_t)(1u << (seq % 8));
+    t.unique++;
+  }
+  if (t.rssiMin == 0.0f || rssi < t.rssiMin) t.rssiMin = rssi;  // 0 : pas encore de trame valide (un RSSI est < 0)
+  return true;
+}

@@ -12,5 +12,7 @@ public:
   bool imageFskStart(const uint8_t* pkt, size_t len) override;
   bool imageFskWait(uint32_t) override { return true; }
   void imageFskEnd() override {}
+  bool otaLoraBegin(float, float, uint8_t, uint8_t) override { return true; }
+  int otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, float* rssi) override;
   void standby() override {}
 };

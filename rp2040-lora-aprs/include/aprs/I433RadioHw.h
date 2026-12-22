@@ -17,6 +17,11 @@ public:
   virtual bool imageFskStart(const uint8_t* pkt, size_t len) = 0;
   virtual bool imageFskWait(uint32_t timeoutMs) = 0;
   virtual void imageFskEnd() = 0;
+  // Réception OTA : otaLoraBegin (ou imageFskBegin pour le FSK) configure, otaReceive attend un paquet
+  // (longueur, 0 si rien avant timeoutMs, -1 si CRC faux) ; une réception en cours n'est pas relancée au timeout
+  // (un paquet LoRa dure plusieurs secondes). Terminer par imageFskEnd() puis switchToLora().
+  virtual bool otaLoraBegin(float freqMhz, float bwKhz, uint8_t sf, uint8_t cr) = 0;
+  virtual int otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, float* rssi) = 0;
 
   virtual void standby() = 0;
 };

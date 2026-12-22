@@ -16,6 +16,7 @@
 
 // Globaux définis dans src/main.cpp
 extern Settings settings;
+extern TelemetryData telemetry;
 extern SettingsRegistry settings_registry;
 extern SettingsManager settings_manager;
 extern TelemetryHistory telemetry_history;
@@ -336,11 +337,52 @@ static void test_info_commands() {
   TEST_ASSERT_EQUAL_INT(0, strncmp(o.c_str(), "Uptime: ", 8));
   TEST_ASSERT_TRUE(o.find(" s\n") != std::string::npos);
   TEST_ASSERT_EQUAL_INT(0, strncmp(run("freemem").c_str(), "Heap: ", 6));
-  TEST_ASSERT_EQUAL_INT(0, strncmp(run("status").c_str(), "Uptime: ", 8));
   std::string v = run("version");
   TEST_ASSERT_TRUE(v.find(" | ") != std::string::npos);
   TEST_ASSERT_TRUE(v.find("\nUp ") != std::string::npos);
   TEST_ASSERT_TRUE(v.find("Heap ") != std::string::npos);
+}
+
+static void test_json_telemetry() {
+  telemetry = TelemetryData{};
+  telemetry.battery_mppt = {13200.0f, -150.0f};
+  telemetry.weather_inside.pressure_hpa = NAN;  // mesure absente : null, pas "nan"
+  std::string o = run("json");
+  TEST_ASSERT_EQUAL('{', o[0]);
+  TEST_ASSERT_EQUAL_STRING("}\n", o.c_str() + o.size() - 2);
+  TEST_ASSERT_TRUE(o.find("\"battery_mppt\":{\"mv\":13200.00,\"ma\":-150.00}") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"pressure_hpa\":null") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"outside\":null") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("nan") == std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"relays\":[") != std::string::npos);
+  telemetry.weather_outside.is_valid = true;
+  TEST_ASSERT_TRUE(run("json").find("\"outside\":{\"temp_c\"") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("Série uniquement\n", run("json", false).c_str());
+}
+
+static void test_json_system_state() {
+  telemetry = TelemetryData{};
+  initHistories();
+  event_log_history.log(EVENT_RELAY_MANUAL_SET, 1, 1);
+  addTelemetry(13000.0f);
+  g_log_level = LOG_NONE;  // les lignes filtrées sont comptées quand même
+  const uint32_t before = g_log_count[LOG_ERROR];
+  LOG_E("TEST", "compteur");
+  std::string o = run("json");
+  char expect[40];
+  snprintf(expect, sizeof(expect), "\"logs\":{\"error\":%lu,", (unsigned long)(before + 1));
+  TEST_ASSERT_TRUE(o.find(expect) != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"events\":{\"count\":1,") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"history\":{\"count\":1,") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"aprs\":{\"tx\":") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"mesh\":{\"tx_flood\":") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"wdt_reboots\":") != std::string::npos);
+  // radio désactivée : null
+  settings.system.aprs_enabled = false;
+  settings.system.mesh_enabled = false;
+  o = run("json");
+  TEST_ASSERT_TRUE(o.find("\"aprs\":null") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"mesh\":null") != std::string::npos);
 }
 
 static void test_help_only_local() {
@@ -351,7 +393,7 @@ static void test_help_only_local() {
   TEST_ASSERT_EQUAL_STRING("", remote.c_str());  // économie d'airtime
   // chaque commande gérée figure dans l'aide
   std::string h = run("help", true);
-  const char* cmds[] = {"get", "set", "clockdate", "list", "save", "status", "version", "uptime", "freemem",
+  const char* cmds[] = {"get", "set", "clockdate", "list", "save", "version", "uptime", "freemem", "json",
                         "beacon", "wx", "send aprs", "history", "eventlog", "relay", "img", "defaults", "reboot", "dfu"};
   for (const char* c : cmds) {
     TEST_ASSERT_TRUE_MESSAGE(h.find(c) != std::string::npos, c);
@@ -671,7 +713,6 @@ static void test_img_info_with_rom() {
 static void test_img_send_refused_without_image_task() {
   writeRom(1000);
   TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("img send", false).c_str());
-  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("img send 12").c_str());
 }
 
 static void test_img_rm_refused_from_radio() {
@@ -691,6 +732,19 @@ static void test_img_usage() {
   TEST_ASSERT_TRUE(run("img zzz", true).find("put <taille>") != std::string::npos);
   TEST_ASSERT_TRUE(run("img zzz", false).find("put") == std::string::npos);  // put/stream : USB seulement
   TEST_ASSERT_TRUE(run("img", true).find("img info") == 0);  // sans argument : l'aide, pas « commande inconnue »
+}
+
+// ---------- ota (réception radio) ----------
+static void test_ota_radio_commands() {
+  TEST_ASSERT_TRUE(run("get ota.freq").find("ota.freq = 434.0") == 0);
+  TEST_ASSERT_TRUE(run("get ota.fsk.speed").find("ota.fsk.speed = 100") == 0);
+  TEST_ASSERT_TRUE(run("get ota.lora.sf").find("ota.lora.sf = 9") == 0);
+  // pas de tâche image dans ce binaire : refus propre, à distance comme en local
+  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("ota fsk", false).c_str());
+  TEST_ASSERT_EQUAL_STRING("Radio 433 désactivée\n", run("ota lora").c_str());
+  TEST_ASSERT_EQUAL_STRING("Aucune trame OTA reçue\n", run("ota stat", false).c_str());
+  TEST_ASSERT_TRUE(run("ota fsk 100").find("ota <taille>") == 0);  // les paramètres passent par set
+  TEST_ASSERT_EQUAL_STRING("ota fsk | lora | stat\n", run("ota zzz", false).c_str());
 }
 
 int main() {
@@ -718,6 +772,9 @@ int main() {
   RUN_TEST(test_save_reports_error_when_storage_fails);
   RUN_TEST(test_defaults_resets_and_repoints_registry);
   RUN_TEST(test_info_commands);
+  RUN_TEST(test_json_telemetry);
+  RUN_TEST(test_ota_radio_commands);
+  RUN_TEST(test_json_system_state);
   RUN_TEST(test_help_only_local);
   RUN_TEST(test_clockdate_sets_rtc);
   RUN_TEST(test_clockdate_missing_fields_usage);

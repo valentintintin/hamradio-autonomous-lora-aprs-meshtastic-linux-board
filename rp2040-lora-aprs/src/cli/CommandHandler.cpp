@@ -96,11 +96,6 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     return true;
   }
 
-  if (strcmp(cmd, "status") == 0) {
-    cmdStatus(out);
-    return true;
-  }
-
   if (strcmp(cmd, "version") == 0) {
     cmdVersion(out);
     return true;
@@ -108,6 +103,16 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
 
   if (strcmp(cmd, "uptime") == 0) {
     out.printf("Uptime: %lu s\n", millis() / 1000);
+    return true;
+  }
+
+  if (strcmp(cmd, "json") == 0) {
+    // ~1 Ko : ne tient pas dans une réponse radio.
+    if (!isLocal) {
+      out.println("Série uniquement");
+      return true;
+    }
+    cmdJson(out);
     return true;
   }
 
@@ -159,6 +164,12 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     return true;
   }
 
+  // `ota <taille>`/`ota info` (flux série) sont traités par task_cli ; ici la réception par la radio 433, possible à distance.
+  if (strncmp(cmd, "ota ", 4) == 0) {
+    cmdOta(cmd + 4, out, isLocal);
+    return true;
+  }
+
   if (strcmp(cmd, "reboot") == 0 || strcmp(cmd, "dfu") == 0) {
     const bool dfu = strcmp(cmd, "dfu") == 0;
     // À distance, la carte resterait dans le bootloader jusqu'à une coupure d'alimentation.
@@ -190,10 +201,11 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     // Pas de texte d'aide à distance : gaspillerait l'airtime radio.
     if (isLocal) {
       out.println("Commandes: get <key>, set <key> <value>, clockdate JJ/MM/AA HH:MM:SS,");
-      out.println("  list, save, status, version, uptime, freemem, beacon, wx,");
+      out.println("  list, save, version, uptime, freemem, json, beacon, wx,");
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
-      out.println("  img info/send [kbit/s]/rm/put <o>/stream <o> [kbit/s] (put, stream, rm : USB),");
-      out.println("  ota <n> (firmware binaire série, slot inactif), relay <n> on/off/auto, defaults, reboot, dfu, help");
+      out.println("  img info/send/rm/put <o>/stream <o> (put, stream, rm : USB),");
+      out.println("  ota <n> (firmware binaire série, slot inactif), ota fsk/lora/stat (écoute 433, set ota.*),");
+      out.println("  relay <n> on/off/auto, defaults, reboot, dfu, help");
     }
     return true;
   }
@@ -351,8 +363,116 @@ void CommandHandler::cmdSave(Print& out) {
   }
 }
 
-void CommandHandler::cmdStatus(Print& out) {
-  out.printf("Uptime: %lu s\n", telemetry.uptime_s);
+// NaN (mesure absente) n'existe pas en JSON : null.
+// sep : ',' entre deux champs, '{' pour le premier d'un objet.
+static void jsonFloat(Print& out, char sep, const char* key, float v) {
+  if (isfinite(v)) {
+    out.printf("%c\"%s\":%.2f", sep, key, v);
+  } else {
+    out.printf("%c\"%s\":null", sep, key);
+  }
+}
+
+static void jsonUint(Print& out, char sep, const char* key, unsigned long v) {
+  out.printf("%c\"%s\":%lu", sep, key, v);
+}
+
+static void jsonEnergy(Print& out, const char* name, const EnergyData& e) {
+  out.printf(",\"%s\":", name);
+  jsonFloat(out, '{', "mv", e.voltage_mv);
+  jsonFloat(out, ',', "ma", e.current_ma);
+  out.print("}");
+}
+
+// Compteurs seuls, lus sans toucher la radio : getLastRSSI/SNR interrogent la puce en SPI, à ne pas appeler hors tâche mesh.
+static void jsonAprs(Print& out) {
+  if (!settings.system.aprs_enabled) {
+    out.print(",\"aprs\":null");
+    return;
+  }
+  out.print(",\"aprs\":");
+  jsonUint(out, '{', "tx", aprs_dispatcher.getPacketsSent());
+  jsonUint(out, ',', "rx", aprs_dispatcher.getPacketsReceived());
+  jsonUint(out, ',', "tx_air_ms", aprs_dispatcher.getTotalAirTimeTx());
+  jsonUint(out, ',', "rx_air_ms", aprs_dispatcher.getTotalAirTimeRx());
+  jsonUint(out, ',', "err_flags", aprs_dispatcher.getErrFlags());
+  out.print("}");
+}
+
+// Compteurs MeshCore lus depuis la tâche cli : entiers alignés écrits par la tâche mesh, lecture seule, sans effet sur la boucle.
+static void jsonMesh(Print& out) {
+  if (!settings.system.mesh_enabled) {
+    out.print(",\"mesh\":null");
+    return;
+  }
+  out.print(",\"mesh\":");
+  jsonUint(out, '{', "tx_flood", the_mesh.getNumSentFlood());
+  jsonUint(out, ',', "tx_direct", the_mesh.getNumSentDirect());
+  jsonUint(out, ',', "rx_flood", the_mesh.getNumRecvFlood());
+  jsonUint(out, ',', "rx_direct", the_mesh.getNumRecvDirect());
+  jsonUint(out, ',', "pkt_tx", radio_driver.getPacketsSent());
+  jsonUint(out, ',', "pkt_rx", radio_driver.getPacketsRecv());
+  jsonUint(out, ',', "rx_errors", radio_driver.getPacketsRecvErrors());
+  jsonUint(out, ',', "tx_air_ms", the_mesh.getTotalAirTime());
+  jsonUint(out, ',', "rx_air_ms", the_mesh.getReceiveAirTime());
+  out.printf(",\"noise_floor\":%d", radio_driver.getNoiseFloor());
+  jsonUint(out, ',', "err_flags", the_mesh.getErrFlags());
+  out.print("}");
+}
+
+// Toute la télémétrie sur une ligne, pour le PC. Champs ajoutés à la fin seulement.
+void CommandHandler::cmdJson(Print& out) {
+  const TelemetryData& t = telemetry;
+  out.printf("{\"uptime_s\":%lu,\"age_ms\":%lu,\"heap_free\":%u,\"rtc\":%lu,\"mppt_status\":%u",
+             (unsigned long)(millis() / 1000), (unsigned long)(millis() - t.last_update_ms),
+             (unsigned)rp2040.getFreeHeap(), (unsigned long)rtc_clock.getCurrentTime(), (unsigned)t.mppt_status);
+  jsonFloat(out, ',', "victron_soc", t.victron_soc);
+  jsonEnergy(out, "battery_ina", t.battery_ina);
+  jsonEnergy(out, "ch2_ina", t.ch2_ina);
+  jsonEnergy(out, "board_5v", t.board_5v);
+  jsonEnergy(out, "battery_mppt", t.battery_mppt);
+  jsonEnergy(out, "solar_mppt", t.solar_mppt);
+  out.print(",\"inside\":");
+  jsonFloat(out, '{', "temp_c", t.weather_inside.base.temperature_c);
+  jsonFloat(out, ',', "hum", t.weather_inside.base.humidity);
+  jsonFloat(out, ',', "pressure_hpa", t.weather_inside.pressure_hpa);
+  out.print("}");
+  const WeatherDataExtended& w = t.weather_outside;
+  if (w.is_valid) {
+    out.print(",\"outside\":");
+    jsonFloat(out, '{', "temp_c", w.base.temperature_c);
+    jsonFloat(out, ',', "hum", w.base.humidity);
+    jsonFloat(out, ',', "wind_avg_ms", w.wind_avg_ms);
+    jsonFloat(out, ',', "wind_max_ms", w.wind_max_ms);
+    jsonFloat(out, ',', "wind_dir_deg", (float)w.wind_dir_deg);
+    jsonFloat(out, ',', "rain_mm", w.rain_mm);
+    jsonFloat(out, ',', "light_lux", w.light_lux);
+    jsonFloat(out, ',', "uv_index", (float)w.uv_index);
+    out.print("}");
+  } else {
+    out.print(",\"outside\":null");
+  }
+  jsonAprs(out);
+  jsonMesh(out);
+  out.print(",\"events\":");
+  jsonUint(out, '{', "count", event_log_history.getCount());
+  jsonUint(out, ',', "max", event_log_history.getMaxRecords());
+  out.print("},\"history\":");
+  jsonUint(out, '{', "count", telemetry_history.getCount());
+  jsonUint(out, ',', "max", telemetry_history.getMaxRecords());
+  out.print("},\"logs\":");
+  jsonUint(out, '{', "error", g_log_count[LOG_ERROR]);
+  jsonUint(out, ',', "warn", g_log_count[LOG_WARN]);
+  jsonUint(out, ',', "info", g_log_count[LOG_INFO]);
+  jsonUint(out, ',', "debug", g_log_count[LOG_DEBUG]);
+  jsonUint(out, ',', "trace", g_log_count[LOG_TRACE]);
+  out.print("}");
+  jsonUint(out, ',', "wdt_reboots", g_wdt_reboot_count);
+  out.print(",\"relays\":[");
+  for (uint8_t i = 0; i < RELAY_COUNT; i++) {
+    out.print(relay_hal.getState(i) ? (i ? ",1" : "1") : (i ? ",0" : "0"));
+  }
+  out.println("]}");
 }
 
 void CommandHandler::cmdVersion(Print& out) {
@@ -467,6 +587,27 @@ void CommandHandler::cmdSendAprs(const char* content, Print& out) {
   }
 }
 
+// Réception OTA par la radio 433, réglages ota.* (set) : comptage des trames, avant l'écriture du firmware en flash.
+void CommandHandler::cmdOta(const char* args, Print& out, bool isLocal) {
+  if (strcmp(args, "stat") == 0) {
+    otaPrintStat(out);
+    return;
+  }
+  if (strcmp(args, "fsk") != 0 && strcmp(args, "lora") != 0) {
+    out.println(isLocal ? "ota <taille> | info | fsk | lora | stat" : "ota fsk | lora | stat");
+    return;
+  }
+  // Même délai que `img send` : l'ack radio part avant que la radio 433 change de mode.
+  const uint32_t delayMs = isLocal ? REBOOT_DELAY_LOCAL_MS : REBOOT_DELAY_RADIO_MS;
+  const char* err = otaRequestReceive(args[0] == 'l', delayMs);
+  if (err) {
+    out.println(err);
+  } else {
+    out.printf("Écoute OTA dans %lu s, %.3f MHz, %lu s pour la 1re trame\n", (unsigned long)(delayMs / 1000),
+               settings.ota.freq_mhz, (unsigned long)(OTA_RX_FIRST_WAIT_MS / 1000));
+  }
+}
+
 // Image FSK. Émission possible à distance seulement depuis la ROM ; put/stream (flux binaire) restent sur l'USB (task_cli).
 void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
   uint32_t size = 0;
@@ -479,10 +620,10 @@ void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
                settings.image.speed_kbps, (unsigned long)(imageFskDurationMs(size, settings.image.speed_kbps) / 1000));
     return;
   }
-  if (strncmp(args, "send", 4) == 0 && (args[4] == '\0' || args[4] == ' ')) {
+  if (strcmp(args, "send") == 0) {
     // Par radio, l'ack n'est mis en file qu'au retour de la commande : même délai que le reboot avant de prendre la radio.
     const uint32_t delayMs = isLocal ? REBOOT_DELAY_LOCAL_MS : REBOOT_DELAY_RADIO_MS;
-    const char* err = imageRequestSend((uint16_t)atoi(args + 4), delayMs);
+    const char* err = imageRequestSend(delayMs);
     if (err) {
       out.println(err);
     } else if (isLocal) {
@@ -500,5 +641,5 @@ void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
     }
     return;
   }
-  out.println(isLocal ? "img info | send [kbit/s] | rm | put <taille> | stream <taille> [kbit/s]" : "img info | send [kbit/s]");
+  out.println(isLocal ? "img info | send | rm | put <taille> | stream <taille>" : "img info | send");
 }

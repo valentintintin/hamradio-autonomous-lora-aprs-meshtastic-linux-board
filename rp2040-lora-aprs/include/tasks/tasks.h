@@ -36,12 +36,16 @@ void taskCli(void* params);
 
 // Image FSK (task_image.cpp). La ROM = /img.webp dans LittleFS, écrite seulement par imagePut().
 // imageRequestSend : lance l'émission de l'image en ROM dans la tâche image ; renvoie nullptr si lancée, sinon la raison du refus.
-// kbps = 0 : débit du réglage img.speed. L'émission démarre après delayMs : par radio, la réponse (ack) doit partir avant
+// Débit : réglage img.speed. L'émission démarre après delayMs : par radio, la réponse (ack) doit partir avant
 // que l'émetteur ne prenne la radio 433 (même délai que le reboot, cf. core/Reboot.h).
-const char* imageRequestSend(uint16_t kbps, uint32_t delayMs);
+const char* imageRequestSend(uint32_t delayMs);
 bool imageRomSize(uint32_t& size);  // false : pas d'image en ROM
 bool imageRomRemove();              // false : émission en cours ou rien à supprimer
-// USB seulement : `args` = "<taille>" (put) ou "<taille> [kbps]" (stream). Écrivent "READY" puis lisent la taille en octets sur `in`.
+// Réception OTA (`ota fsk` / `ota lora`) dans la tâche image, réglages ota.*. nullptr si lancée, sinon la raison.
+const char* otaRequestReceive(bool lora, uint32_t delayMs);
+#define OTA_RX_FIRST_WAIT_MS 60000  // temps laissé pour lancer l'émetteur après l'ack
+void otaPrintStat(Print& out);  // bilan de la dernière réception (ou de celle en cours)
+// USB seulement : `args` = "<taille>" (put) ou "<taille>" (stream). Écrivent "READY" puis lisent la taille en octets sur `in`.
 bool imagePut(const char* args, Stream& in, Print& out, void (*beat)());
 bool imageStream(const char* args, Stream& in, Print& out, void (*beat)());
 void taskWatchdog(void* params);

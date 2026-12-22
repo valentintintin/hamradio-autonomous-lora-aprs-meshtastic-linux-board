@@ -16,8 +16,16 @@ extern Settings settings;
 #define IMG_TMP_PATH "/img.tmp"
 
 static TaskHandle_t image_task = nullptr;
-static volatile uint16_t pending_kbps = 0;
 static volatile uint32_t pending_delay_ms = 0;
+// Demande en attente ou en cours : réception OTA plutôt qu'émission d'image. Remis à RX_NONE en fin de session.
+enum : uint8_t { RX_NONE, RX_FSK, RX_LORA };
+static volatile uint8_t pending_rx = RX_NONE;
+// Écrits seulement par la tâche image pendant une réception ; lus par otaPrintStat sans verrou
+// (champs de 16 bits : au pire un affichage décalé d'une trame).
+static FskRxTally rx_tally;
+static bool rx_lora = false;
+// shortcut: un paquet plus long que ce silence (LoRa SF12 BW < 62,5 kHz) termine la session ; à calculer si besoin.
+#define OTA_RX_IDLE_MS 30000
 // Une seule opération image à la fois (émission, put, stream) : les tampons ci-dessous sont partagés.
 static volatile bool busy = false;
 static bool takeBusy() { return !__atomic_exchange_n(&busy, true, __ATOMIC_ACQ_REL); }
@@ -94,6 +102,60 @@ static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p,
   return ok;
 }
 
+// Écoute OTA (réglages ota.*) : compte les trames jusqu'à les avoir toutes, ou jusqu'au silence.
+static void otaReceiveSession(bool lora) {
+  static uint8_t pkt[IMG_PKT_LEN];  // tâche image seulement
+  const OtaSettings& o = settings.ota;
+  const ImageFskProfile* p = imageFskProfile(o.fsk_kbps);
+  fskRxTallyReset(rx_tally);
+  rx_lora = lora;
+  if (!lora && !p) {
+    LOG_W(TAG, "ota.fsk.speed %u inconnu", o.fsk_kbps);
+    return;
+  }
+  if (!aprs_dispatcher.pause(pdMS_TO_TICKS(2000))) {
+    LOG_W(TAG, "Radio 433 occupée, réception abandonnée");
+    return;
+  }
+  bool ok = lora ? radio_433_hw.otaLoraBegin(o.freq_mhz, o.lora_bw_khz, o.lora_sf, o.lora_cr)
+                 : radio_433_hw.imageFskBegin(p->kbps, p->devKhz, p->rxBwKhz, o.freq_mhz, settings.image.power_dbm, IMG_PREAMBLE_BITS);
+  const uint32_t t0 = millis();
+  uint32_t last = t0, wait = OTA_RX_FIRST_WAIT_MS;
+  while (ok && millis() - last < wait && !(rx_tally.total && rx_tally.unique == rx_tally.total)) {
+    heartbeat(HB_IMAGE);
+    float rssi = 0.0f;
+    const int n = radio_433_hw.otaReceive(1000, pkt, sizeof(pkt), &rssi);
+    if (n == 0) continue;
+    fskRxTallyAdd(rx_tally, pkt, n > 0 ? (size_t)n : 0, rssi);
+    last = millis();
+    wait = OTA_RX_IDLE_MS;
+  }
+  radio_433_hw.imageFskEnd();
+  radio_433_hw.switchToLora();
+  aprs_dispatcher.resume();
+  LOG_I(TAG, "Réception OTA %s : %u/%u trames, %u mauvaises, en %lu ms", lora ? "LoRa" : "FSK", rx_tally.unique,
+        rx_tally.total, rx_tally.bad, (unsigned long)(millis() - t0));
+}
+
+const char* otaRequestReceive(bool lora, uint32_t delayMs) {
+  if (!image_task) return "Radio 433 désactivée";
+  if (!lora && !imageFskProfile(settings.ota.fsk_kbps)) return "ota.fsk.speed inconnu (12 30 50 100 150 200 300)";
+  if (!takeBusy()) return "Opération image en cours";
+  pending_delay_ms = delayMs;
+  pending_rx = lora ? RX_LORA : RX_FSK;
+  xTaskNotifyGive(image_task);
+  return nullptr;
+}
+
+void otaPrintStat(Print& out) {
+  if (rx_tally.total == 0 && rx_tally.bad == 0) {
+    out.println(pending_rx != RX_NONE ? "Écoute OTA : rien reçu" : "Aucune trame OTA reçue");
+    return;
+  }
+  out.printf("OTA %s : %u/%u trames, %u mauvaises, RSSI min %d dBm%s\n", rx_lora ? "LoRa" : "FSK", rx_tally.unique,
+             rx_tally.total, rx_tally.bad, (int)rx_tally.rssiMin, pending_rx != RX_NONE ? " (en cours)" : "");
+}
+
 bool imageRomSize(uint32_t& size) {
   if (!LittleFS.exists(IMG_PATH)) return false;
   File f = LittleFS.open(IMG_PATH, "r");
@@ -110,14 +172,12 @@ bool imageRomRemove() {
   return ok;
 }
 
-const char* imageRequestSend(uint16_t kbps, uint32_t delayMs) {
+const char* imageRequestSend(uint32_t delayMs) {
   if (!image_task) return "Radio 433 désactivée";
-  if (kbps == 0) kbps = settings.image.speed_kbps;
-  if (!imageFskProfile(kbps)) return "Débit inconnu (12 30 50 100 150 200 300)";
+  if (!imageFskProfile(settings.image.speed_kbps)) return "Débit inconnu (12 30 50 100 150 200 300)";
   uint32_t size;
   if (!imageRomSize(size)) return "Pas d'image en ROM";
   if (!takeBusy()) return "Émission en cours";
-  pending_kbps = kbps;
   pending_delay_ms = delayMs;
   xTaskNotifyGive(image_task);
   return nullptr;
@@ -133,7 +193,13 @@ void taskImage(void* params) {
     if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5000))) continue;
 
     sleepWithHeartbeat(HB_IMAGE, pending_delay_ms);  // laisse partir l'ack de la commande
-    const ImageFskProfile* p = imageFskProfile(pending_kbps);
+    if (pending_rx != RX_NONE) {
+      otaReceiveSession(pending_rx == RX_LORA);
+      pending_rx = RX_NONE;
+      freeBusy();
+      continue;
+    }
+    const ImageFskProfile* p = imageFskProfile(settings.image.speed_kbps);
     for (uint8_t r = 0; p && r <= settings.image.repeat; r++) {
       File f = LittleFS.open(IMG_PATH, "r");
       if (!f) break;
@@ -187,11 +253,8 @@ bool imagePut(const char* args, Stream& in, Print& out, void (*beat)()) {
 
 // Émission au fil de l'eau, rien n'est stocké : la taille est annoncée pour le champ `total`.
 bool imageStream(const char* args, Stream& in, Print& out, void (*beat)()) {
-  char* end;
-  const uint32_t size = strtoul(args, &end, 10);
-  uint16_t kbps = (uint16_t)strtoul(end, nullptr, 10);
-  if (kbps == 0) kbps = settings.image.speed_kbps;
-  const ImageFskProfile* p = imageFskProfile(kbps);
+  const uint32_t size = strtoul(args, nullptr, 10);
+  const ImageFskProfile* p = imageFskProfile(settings.image.speed_kbps);
   if (!p) {
     out.println("Débit inconnu (12 30 50 100 150 200 300)");
     return false;

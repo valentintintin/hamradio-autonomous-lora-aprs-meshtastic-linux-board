@@ -254,7 +254,9 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_save_persists_and_reports` | `save` écrit réellement les réglages | `Sauvegardé`, `settings.txt` créé, rechargement donne sf = 7 |
 | `test_save_reports_error_when_storage_fails` | échec d'écriture signalé à l'utilisateur | dossier de données remplacé par un fichier : réponse `Erreur save` |
 | `test_defaults_resets_and_repoints_registry` | `defaults` remet les valeurs d'usine sans sauvegarder | `Défauts chargés (non sauvé)`, sf 12 et indicatif d'origine ; le registre vise toujours la struct globale ; pas de `settings.txt` |
-| `test_info_commands` | commandes d'information | `uptime`, `status` commencent par `Uptime: ` ; `freemem` par `Heap: ` ; `version` contient ` \| `, `\nUp ` et `Heap ` |
+| `test_info_commands` | commandes d'information | `uptime` commence par `Uptime: ` ; `freemem` par `Heap: ` ; `version` contient ` \| `, `\nUp ` et `Heap ` |
+| `test_json_telemetry` | commande `json` | une ligne `{...}` ; `battery_mppt` en entiers, mesure NaN → `null` (jamais `nan`), `outside` `null` sans station météo puis objet une fois valide, tableau `relays` ; à distance : `Série uniquement` |
+| `test_json_system_state` | `json` : état système | `logs.error` +1 après un `LOG_E` même avec le niveau `none` ; `events` et `history` à 1 ; `aprs` et `mesh` en objets, `null` quand leur radio est désactivée ; `wdt_reboots` présent |
 | `test_help_only_local` | l'aide n'est servie qu'en local (économie d'airtime) | local : contient `Commandes:` et toutes les commandes gérées ; distant : réponse vide mais commande traitée |
 | `test_clockdate_sets_rtc` | `clockdate` règle l'horloge en UTC | `RTC: 20/12/2026 13:45:10 UTC`, horloge à 1797774310 (+5 s max) ; année sur 4 chiffres acceptée |
 | `test_clockdate_missing_fields_usage` | formats incomplets ou mal séparés | `Usage: clockdate JJ/MM/AA HH:MM:SS` pour chacun, horloge intacte |
@@ -385,7 +387,7 @@ Tâche image (`taskImage`), réception USB (`imagePut`) et émission au fil de l
 | `test_put_bad_size_refused` | `img put 0` | `Taille invalide`, rien d'écrit |
 | `test_put_writes_rom` | `img put 300` avec les 300 octets | `READY` puis `Image en ROM : 300 octets, 2 paquets` ; `/img.webp` identique aux octets envoyés |
 | `test_put_interrupted_keeps_old_image` | `img put 600` coupé après 100 octets | `Échec après 100 octets` ; l'image précédente (300 o) intacte, pas de `/img.tmp` laissé |
-| `test_stream_emits_packets` | `img stream 600 100` | `Image émise` ; 4 paquets (0 doublé), le dernier porte `seq` 2 et les octets du flux |
+| `test_stream_emits_packets` | `img stream 600` | `Image émise` ; 4 paquets (0 doublé), le dernier porte `seq` 2 et les octets du flux |
 | `test_stream_short_input_fails` | flux plus court que la taille annoncée | `Échec de l'émission` |
 
 ## test_misc_mesh

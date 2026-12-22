@@ -49,7 +49,7 @@ static bool waitPackets(size_t n, unsigned long ms) {
 static bool waitIdle() {  // la tâche libère « occupé » après l'émission : une nouvelle demande est de nouveau acceptée
   unsigned long t0 = millis();
   while (millis() - t0 < 5000) {
-    if (imageRequestSend(100, 0) == nullptr) return true;  // lance une émission de plus : à compter par l'appelant
+    if (imageRequestSend(0) == nullptr) return true;  // lance une émission de plus : à compter par l'appelant
     delay(20);
   }
   return false;
@@ -61,14 +61,16 @@ static void startTask() {
   xTaskCreate(taskImage, "img", 0, nullptr, 1, nullptr);
   started = true;
   unsigned long t0 = millis();
-  while (millis() - t0 < 3000 && !strcmp(imageRequestSend(7, 0) ?: "", "Radio 433 désactivée")) delay(20);  // attend le démarrage
+  while (millis() - t0 < 3000 && !strcmp(imageRequestSend(0) ?: "", "Radio 433 désactivée")) delay(20);  // attend le démarrage
 }
 
 static void test_refusals() {
   startTask();
-  TEST_ASSERT_EQUAL_STRING("Pas d'image en ROM", imageRequestSend(100, 0));
+  TEST_ASSERT_EQUAL_STRING("Pas d'image en ROM", imageRequestSend(0));
   writeRom();
-  TEST_ASSERT_NOT_NULL(strstr(imageRequestSend(7, 0), "Débit inconnu"));
+  settings.image.speed_kbps = 7;
+  TEST_ASSERT_NOT_NULL(strstr(imageRequestSend(0), "Débit inconnu"));
+  settings.image.speed_kbps = 100;
   TEST_ASSERT_EQUAL_size_t(0, sent().size());
 }
 
@@ -76,10 +78,10 @@ static void test_refusals() {
 static void test_start_is_delayed_and_second_request_refused() {
   startTask();
   writeRom();
-  TEST_ASSERT_NULL(imageRequestSend(300, 1500));
+  TEST_ASSERT_NULL(imageRequestSend(1500));
   delay(600);
   TEST_ASSERT_EQUAL_size_t(0, sent().size());                         // rien d'émis pendant le délai
-  TEST_ASSERT_EQUAL_STRING("Émission en cours", imageRequestSend(100, 0));
+  TEST_ASSERT_EQUAL_STRING("Émission en cours", imageRequestSend(0));
   TEST_ASSERT_TRUE_MESSAGE(waitPackets(4, 5000), "émission non démarrée après le délai");
 }
 
@@ -190,7 +192,7 @@ static void test_stream_emits_packets() {
   StringPrint sp(out, sizeof(out));
   BufStream in(data, sizeof(data));
   const size_t before = sent().size();
-  TEST_ASSERT_TRUE(imageStream("600 100", in, sp, noBeat));
+  TEST_ASSERT_TRUE(imageStream("600", in, sp, noBeat));
   TEST_ASSERT_NOT_NULL(strstr(out, "Image émise"));
   auto v = sent();
   TEST_ASSERT_EQUAL_size_t(before + 4, v.size());
@@ -205,8 +207,69 @@ static void test_stream_short_input_fails() {
   char out[128];
   StringPrint sp(out, sizeof(out));
   BufStream in(data, sizeof(data));
-  TEST_ASSERT_FALSE(imageStream("600 100", in, sp, noBeat));
+  TEST_ASSERT_FALSE(imageStream("600", in, sp, noBeat));
   TEST_ASSERT_NOT_NULL(strstr(out, "Échec de l'émission"));
+}
+
+static void injectRx(uint16_t seq, uint16_t total, float rssi) {
+  uint8_t p[IMG_PKT_LEN];
+  const uint8_t data[1] = {1};
+  imageFskBuildPacket(p, seq, total, data, 1);
+  auto& w = SimWorld::instance();
+  std::lock_guard<std::mutex> l(w.mutex);
+  RxQueueEntry e;
+  e.data.assign(p, p + IMG_PKT_LEN);
+  e.rssi = rssi;
+  w.fsk_rx_queue.push_back(e);
+}
+
+static void injectCrcError() {
+  auto& w = SimWorld::instance();
+  std::lock_guard<std::mutex> l(w.mutex);
+  w.fsk_rx_queue.push_back(RxQueueEntry{});  // entrée vide = CRC faux (Radio433HwSim)
+}
+
+static std::string otaStat() {
+  char out[160];
+  StringPrint sp(out, sizeof(out));
+  otaPrintStat(sp);
+  return out;
+}
+
+static bool waitStat(const char* expect) {
+  unsigned long t0 = millis();
+  while (millis() - t0 < 5000) {
+    if (otaStat() == expect) return true;
+    delay(20);
+  }
+  return false;
+}
+
+// Réception OTA FSK : doublon et CRC faux comptés à part, session close dès toutes les trames reçues.
+static void test_ota_fsk_receive_counts_frames() {
+  startTask();
+  TEST_ASSERT_TRUE(waitStat("Aucune trame OTA reçue\n"));
+  injectRx(0, 3, -70.0f);
+  injectRx(0, 3, -70.0f);
+  injectCrcError();
+  injectRx(2, 3, -90.0f);
+  injectRx(1, 3, -80.0f);
+  TEST_ASSERT_NULL(otaRequestReceive(false, 0));
+  TEST_ASSERT_EQUAL_STRING("Opération image en cours", otaRequestReceive(true, 0));
+  TEST_ASSERT_TRUE_MESSAGE(waitStat("OTA FSK : 3/3 trames, 1 mauvaises, RSSI min -90 dBm\n"), otaStat().c_str());
+}
+
+// Même protocole en LoRa ; un débit FSK hors table est refusé avant de prendre la radio.
+static void test_ota_lora_and_bad_fsk_speed() {
+  startTask();
+  injectRx(0, 1, -100.0f);
+  const char* err = "";
+  for (unsigned long t0 = millis(); err && millis() - t0 < 5000; delay(20)) err = otaRequestReceive(true, 0);  // attend la session précédente
+  TEST_ASSERT_NULL(err);
+  TEST_ASSERT_TRUE_MESSAGE(waitStat("OTA LoRa : 1/1 trames, 0 mauvaises, RSSI min -100 dBm\n"), otaStat().c_str());
+  settings.ota.fsk_kbps = 7;
+  TEST_ASSERT_NOT_NULL(strstr(otaRequestReceive(false, 0), "ota.fsk.speed inconnu"));
+  settings.ota.fsk_kbps = 100;
 }
 
 int main() {
@@ -223,5 +286,7 @@ int main() {
   RUN_TEST(test_put_interrupted_keeps_old_image);
   RUN_TEST(test_stream_emits_packets);
   RUN_TEST(test_stream_short_input_fails);
+  RUN_TEST(test_ota_fsk_receive_counts_frames);
+  RUN_TEST(test_ota_lora_and_bad_fsk_speed);
   return UNITY_END();
 }

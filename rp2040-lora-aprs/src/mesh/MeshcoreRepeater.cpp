@@ -33,7 +33,7 @@ void MeshcoreRepeater::onAdvertRecv(mesh::Packet* packet, const mesh::Identity& 
 
 void MeshcoreRepeater::rememberNeighbour(const uint8_t* key, const char* name, bool has_pos, int32_t lat, int32_t lon,
                                          float snr) {
-    LockGuard lock(_neighbours_mutex);
+    LockGuard lock(_shared_mutex);
     const uint32_t now = millis();
     MeshNeighbour* slot = nullptr;
     for (MeshNeighbour& n : _neighbours_seen) {
@@ -66,12 +66,34 @@ void MeshcoreRepeater::rememberNeighbour(const uint8_t* key, const char* name, b
 }
 
 bool MeshcoreRepeater::getNeighbour(uint8_t index, MeshNeighbour& out) {
-    LockGuard lock(_neighbours_mutex);
+    LockGuard lock(_shared_mutex);
     if (index >= MESH_NEIGHBOURS_MAX || _neighbours_seen[index].heard_ms == 0) {
         return false;
     }
     out = _neighbours_seen[index];
     return true;
+}
+
+void MeshcoreRepeater::publishStats() {
+    MeshStats s;
+    s.tx_flood = getNumSentFlood();
+    s.tx_direct = getNumSentDirect();
+    s.rx_flood = getNumRecvFlood();
+    s.rx_direct = getNumRecvDirect();
+    s.pkt_tx = radio_driver.getPacketsSent();
+    s.pkt_rx = radio_driver.getPacketsRecv();
+    s.rx_errors = radio_driver.getPacketsRecvErrors();
+    s.tx_air_ms = getTotalAirTime();
+    s.rx_air_ms = getReceiveAirTime();
+    s.noise_floor = (int16_t)radio_driver.getNoiseFloor();
+    s.err_flags = _err_flags;
+    LockGuard lock(_shared_mutex);
+    _stats = s;
+}
+
+void MeshcoreRepeater::getStats(MeshStats& out) {
+    LockGuard lock(_shared_mutex);
+    out = _stats;
 }
 
 void MeshcoreRepeater::handleCommand(const uint32_t sender_timestamp, char* command, char* reply) {

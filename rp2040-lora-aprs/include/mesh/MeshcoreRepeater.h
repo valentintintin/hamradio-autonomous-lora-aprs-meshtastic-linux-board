@@ -25,6 +25,15 @@ struct MeshNeighbour {
     uint32_t heard_ms;               // millis() de la dernière écoute (0 = case libre)
 };
 
+// Compteurs MeshCore recopiés par la tâche mesh (publishStats) : les autres tâches ne touchent jamais MeshCore.
+struct MeshStats {
+    uint32_t tx_flood, tx_direct, rx_flood, rx_direct;
+    uint32_t pkt_tx, pkt_rx, rx_errors;
+    uint32_t tx_air_ms, rx_air_ms;
+    int16_t noise_floor;             // dBm, 0 = pas encore mesuré
+    uint16_t err_flags;
+};
+
 // Secret/hash de chaque canal dérivé du nom par sha256, jamais stocké dans
 // les settings eux-mêmes.
 class MeshcoreRepeater : public MyMesh {
@@ -32,7 +41,7 @@ public:
     MeshcoreRepeater(mesh::MainBoard& board, mesh::Radio& radio, mesh::MillisecondClock& ms,
                      mesh::RNG& rng, mesh::RTCClock& rtc, mesh::MeshTables& tables)
     : MyMesh(board, radio, ms, rng, rtc, tables) {
-        _neighbours_mutex = xSemaphoreCreateMutex();
+        _shared_mutex = xSemaphoreCreateMutex();
     };
 
     void begin(FILESYSTEM* fs) {
@@ -57,13 +66,14 @@ public:
 
     void loadChannelsFromSettings();
 
-    // Écrit par la tâche mesh (onAdvertRecv), lu par la tâche cli : _neighbours_mutex.
+    // Écrit par la tâche mesh (onAdvertRecv), lu par la tâche cli : _shared_mutex.
     void rememberNeighbour(const uint8_t* key, const char* name, bool has_pos, int32_t lat, int32_t lon, float snr);
     // Copie le i-ème voisin ; false si case libre.
     bool getNeighbour(uint8_t index, MeshNeighbour& out);
 
-    // _err_flags est protégé dans mesh::Dispatcher ; lecture seule pour la commande `json`.
-    uint16_t getErrFlags() const { return _err_flags; }
+    // publishStats() : tâche mesh seulement (lit MeshCore et la radio) ; getStats() : n'importe quelle tâche.
+    void publishStats();
+    void getStats(MeshStats& out);
 
     // Réapplique les réglages radio MeshCore (mêmes appels que MyMesh::begin) après une réinitialisation de la puce.
     void applyRadioPrefs() {
@@ -96,5 +106,6 @@ private:
     MeshcoreChannelRegion channels[MAX_GROUP_CHANNELS] = {};
     volatile bool _reload_channels = false;
     MeshNeighbour _neighbours_seen[MESH_NEIGHBOURS_MAX] = {};
-    SemaphoreHandle_t _neighbours_mutex;
+    MeshStats _stats = {};
+    SemaphoreHandle_t _shared_mutex;  // protège _neighbours_seen et _stats
 };

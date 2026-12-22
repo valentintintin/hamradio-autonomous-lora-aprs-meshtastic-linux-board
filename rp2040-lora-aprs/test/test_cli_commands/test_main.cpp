@@ -389,6 +389,17 @@ static void test_json_system_state() {
   o = run("json");
   TEST_ASSERT_TRUE(o.find("{\"call\":\"F4AAA\",\"age_s\":0,\"direct_age_s\":0,\"hours\":[1,0,0,0,0,0,0,0],\"lat\":49.0583,\"lon\":-72.0292}") != std::string::npos);
   TEST_ASSERT_TRUE(o.find("{\"call\":\"F4BBB\",\"age_s\":0,\"direct_age_s\":null,\"hours\":[1,0,0,0,0,0,0,0],\"lat\":null,\"lon\":null}") != std::string::npos);
+  // planchers de bruit : 433 lu en direct, 868 via l'instantané de la tâche mesh (change seulement à publishStats)
+  aprs_radio_driver.setNoiseFloor(-101);
+  mesh_radio_driver.setNoiseFloor(-107);
+  the_mesh.publishStats();
+  mesh_radio_driver.setNoiseFloor(-90);
+  o = run("json");
+  TEST_ASSERT_TRUE(o.find("\"aprs\":{") != std::string::npos && o.find("\"noise_floor\":-101") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"noise_floor\":-107") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"noise_floor\":-90") == std::string::npos);
+  the_mesh.publishStats();
+  TEST_ASSERT_TRUE(run("json").find("\"noise_floor\":-90") != std::string::npos);
   // voisins MeshCore : un avec position, un sans, nom hostile
   const uint8_t k1[4] = {0xA1, 0xB2, 0xC3, 0xD4};
   const uint8_t k2[4] = {0x01, 0x02, 0x03, 0x04};

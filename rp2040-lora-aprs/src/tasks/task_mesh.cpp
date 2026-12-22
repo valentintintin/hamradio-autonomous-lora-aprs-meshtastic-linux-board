@@ -18,6 +18,9 @@ extern MeshcoreRepeater the_mesh;
 // radio réveille la tâche immédiatement.
 #define MESH_TASK_MAX_WAIT_MS 20
 
+// Période de recopie des compteurs MeshCore pour la commande `json`.
+#define MESH_STATS_PERIOD_MS 1000
+
 #define MESH_CMD_MAX 160
 #define MESH_CMD_TIMEOUT_MS 5000
 
@@ -78,6 +81,7 @@ void taskMeshLoop(void* params) {
   LOG_D(TAG, "Task démarrée");
   g_mesh_task_handle = xTaskGetCurrentTaskHandle();
   unsigned long next_health_check = millis() + RADIO_HEALTH_PERIOD_MS;
+  unsigned long next_stats = millis();
 
   for (;;) {
     heartbeat(HB_MESH);
@@ -95,6 +99,11 @@ void taskMeshLoop(void* params) {
 
     the_mesh.requestChannelReloadApply();
     the_mesh.loop();
+
+    if ((long)(millis() - next_stats) >= 0) {
+      next_stats = millis() + MESH_STATS_PERIOD_MS;
+      the_mesh.publishStats();
+    }
 
     // Même tâche que MeshCore : pas de course avec ses accès radio. Le contrôle lui-même
     // ignore la radio hors RX (émission, CAD...).

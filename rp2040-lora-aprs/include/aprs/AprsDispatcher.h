@@ -60,6 +60,8 @@ public:
   uint32_t msUntilNextAction(unsigned long now) const;
 
   uint16_t getErrFlags() const { return _err_flags; }
+  // Dernier plancher de bruit mesuré (dBm, 0 = pas encore mesuré) : valeur en cache, pas d'accès SPI.
+  int getNoiseFloor() const { return _radio->getNoiseFloor(); }
   void resetErrFlags() { _err_flags = 0; }
 
 private:

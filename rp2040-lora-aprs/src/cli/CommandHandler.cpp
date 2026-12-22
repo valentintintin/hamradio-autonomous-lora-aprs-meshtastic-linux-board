@@ -428,7 +428,7 @@ static void jsonHeard(Print& out) {
   out.print("]");
 }
 
-// Compteurs seuls, lus sans toucher la radio : getLastRSSI/SNR interrogent la puce en SPI, à ne pas appeler hors tâche mesh.
+// Compteurs et plancher de bruit en cache, lus sans toucher la radio.
 static void jsonAprs(Print& out) {
   if (!settings.system.aprs_enabled) {
     out.print(",\"aprs\":null");
@@ -439,6 +439,7 @@ static void jsonAprs(Print& out) {
   jsonUint(out, ',', "rx", aprs_dispatcher.getPacketsReceived());
   jsonUint(out, ',', "tx_air_ms", aprs_dispatcher.getTotalAirTimeTx());
   jsonUint(out, ',', "rx_air_ms", aprs_dispatcher.getTotalAirTimeRx());
+  out.printf(",\"noise_floor\":%d", aprs_dispatcher.getNoiseFloor());
   jsonUint(out, ',', "err_flags", aprs_dispatcher.getErrFlags());
   jsonHeard(out);
   out.print("}");
@@ -469,23 +470,26 @@ static void jsonNeighbours(Print& out) {
 }
 
 // Compteurs MeshCore lus depuis la tâche cli : entiers alignés écrits par la tâche mesh, lecture seule, sans effet sur la boucle.
+// Compteurs recopiés par la tâche mesh (publishStats) : jamais d'accès direct à MeshCore depuis cette tâche.
 static void jsonMesh(Print& out) {
   if (!settings.system.mesh_enabled) {
     out.print(",\"mesh\":null");
     return;
   }
+  MeshStats m;
+  the_mesh.getStats(m);
   out.print(",\"mesh\":");
-  jsonUint(out, '{', "tx_flood", the_mesh.getNumSentFlood());
-  jsonUint(out, ',', "tx_direct", the_mesh.getNumSentDirect());
-  jsonUint(out, ',', "rx_flood", the_mesh.getNumRecvFlood());
-  jsonUint(out, ',', "rx_direct", the_mesh.getNumRecvDirect());
-  jsonUint(out, ',', "pkt_tx", radio_driver.getPacketsSent());
-  jsonUint(out, ',', "pkt_rx", radio_driver.getPacketsRecv());
-  jsonUint(out, ',', "rx_errors", radio_driver.getPacketsRecvErrors());
-  jsonUint(out, ',', "tx_air_ms", the_mesh.getTotalAirTime());
-  jsonUint(out, ',', "rx_air_ms", the_mesh.getReceiveAirTime());
-  out.printf(",\"noise_floor\":%d", radio_driver.getNoiseFloor());
-  jsonUint(out, ',', "err_flags", the_mesh.getErrFlags());
+  jsonUint(out, '{', "tx_flood", m.tx_flood);
+  jsonUint(out, ',', "tx_direct", m.tx_direct);
+  jsonUint(out, ',', "rx_flood", m.rx_flood);
+  jsonUint(out, ',', "rx_direct", m.rx_direct);
+  jsonUint(out, ',', "pkt_tx", m.pkt_tx);
+  jsonUint(out, ',', "pkt_rx", m.pkt_rx);
+  jsonUint(out, ',', "rx_errors", m.rx_errors);
+  jsonUint(out, ',', "tx_air_ms", m.tx_air_ms);
+  jsonUint(out, ',', "rx_air_ms", m.rx_air_ms);
+  out.printf(",\"noise_floor\":%d", m.noise_floor);
+  jsonUint(out, ',', "err_flags", m.err_flags);
   jsonNeighbours(out);
   out.print("}");
 }

@@ -49,7 +49,11 @@ static void handleRx() {
   if (st != RADIOLIB_ERR_NONE) {
     Serial.printf("RXERR %d\n", st);
   } else {
-    Serial.printf("RX %.0f %.1f ", radio.getRSSI(), radio.getSNR());
+    Serial.print("RX ");  // pas de printf("%f") dans cette libc
+    Serial.print(radio.getRSSI(), 0);
+    Serial.print(' ');
+    Serial.print(radio.getSNR(), 1);
+    Serial.print(' ');
     for (size_t i = 0; i < len && i < sizeof(buf); i++) Serial.printf("%02x", buf[i]);
     Serial.println();
   }
@@ -108,8 +112,15 @@ static void sendWh65b(float t, int hum, int dir, float avg, float gust, float ra
     st = radio.transmit(b, WH65B_PAYLOAD_LEN);
   }
   if (st == RADIOLIB_ERR_NONE) {
-    Serial.printf("WX ok %.1f %d %d %.2f %.2f %.2f %d %.1f\n", d.temperature_C, d.humidity, d.wind_dir_deg,
-                  d.wind_avg_m_s, d.wind_max_m_s, d.rainfall_mm, d.uv, d.light_lux);
+    Serial.print("WX ok ");
+    Serial.print(d.temperature_C, 1); Serial.print(' ');
+    Serial.print(d.humidity); Serial.print(' ');
+    Serial.print(d.wind_dir_deg); Serial.print(' ');
+    Serial.print(d.wind_avg_m_s, 2); Serial.print(' ');
+    Serial.print(d.wind_max_m_s, 2); Serial.print(' ');
+    Serial.print(d.rainfall_mm, 2); Serial.print(' ');
+    Serial.print(d.uv); Serial.print(' ');
+    Serial.println(d.light_lux, 1);
   } else {
     Serial.printf("WX err %d\n", st);
   }
@@ -172,28 +183,33 @@ static void pollRelays() {
   }
 }
 
+// Lit n nombres décimaux (newlib-nano n'a pas sscanf("%f")) ; faux s'il en manque ou s'il reste du texte.
+static bool parseNums(const char* p, float* v, int n) {
+  for (int i = 0; i < n; i++) {
+    char* end;
+    v[i] = strtof(p, &end);
+    if (end == p) return false;
+    p = end;
+  }
+  while (*p == ' ') p++;
+  return *p == 0;
+}
+
 static void handleLine(char* line) {
-  float f, b; int s, c, p;
-  float wt, wa, wg, wr, wl; int wh, wd, wu;
-  int kb, n;
-  if (sscanf(line, "lora %f %f %d %d", &f, &b, &s, &c) == 4) {
-    freq = f; bw = b; sf = s; cr = c;
+  float v[8];
+  int p;
+  if (!strncmp(line, "lora ", 5) && parseNums(line + 5, v, 4)) {
+    freq = v[0]; bw = v[1]; sf = v[2]; cr = v[3];
     if (radioConfigure()) Serial.println("OK");
   } else if (sscanf(line, "power %d", &p) == 1 && p >= -9 && p <= 22) {
     power_dbm = p;
     radio.setOutputPower(p);
     Serial.println("OK");
-  } else if (sscanf(line, "ota fsk %d %d", &kb, &n) == 2 && n > 0 && n <= 65535) {
-    const FskProfile* pr = nullptr;
-    for (const FskProfile& x : FSK_PROFILES) if (x.kbps == kb) pr = &x;
-    if (pr) sendOta(pr, n); else Serial.println("ERR debit (12 30 50 100 150 200 300)");
-  } else if (sscanf(line, "ota lora %d", &n) == 1 && n > 0 && n <= 65535) {
-    sendOta(nullptr, n);
   } else if (!strncmp(line, "tx ", 3)) {
     sendAprs(line + 3);
-  } else if (sscanf(line, "wx %f %d %d %f %f %f %d %f", &wt, &wh, &wd, &wa, &wg, &wr, &wu, &wl) == 8 &&
-             wh >= 0 && wh <= 100 && wd >= 0 && wd < 360 && wt >= -40 && wt <= 80 && wa >= 0 && wg >= 0 && wr >= 0 && wu >= 0 && wl >= 0) {
-    sendWh65b(wt, wh, wd, wa, wg, wr, wu, wl);
+  } else if (!strncmp(line, "wx ", 3) && parseNums(line + 3, v, 8) && v[1] >= 0 && v[1] <= 100 && v[2] >= 0 &&
+             v[2] < 360 && v[0] >= -40 && v[0] <= 80 && v[3] >= 0 && v[4] >= 0 && v[5] >= 0 && v[6] >= 0 && v[7] >= 0) {
+    sendWh65b(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
   } else if (!strcmp(line, "relays")) {
     printRelays();
   } else {

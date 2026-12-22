@@ -48,7 +48,6 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
     return false;
   }
 
-  telemetry.weather_outside.is_valid = true;
   last_valid_ms = millis();
   telemetry.weather_outside.base.temperature_c = data.temperature_C;
   telemetry.weather_outside.base.humidity = (float)data.humidity;
@@ -58,6 +57,8 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
   telemetry.weather_outside.rain_mm = data.rainfall_mm;
   setIfPresent(telemetry.weather_outside.light_lux, data.light_lux);
   telemetry.weather_outside.uv_index = data.uvi;
+  // En dernier : un lecteur (APRS, json) qui voit is_valid ne doit pas lire des champs pas encore écrits.
+  telemetry.weather_outside.is_valid = true;
 
   LOG_I(TAG, "WH65B T:%.1fC H:%d%% V:%.1fm/s D:%d R:%.1fmm UV:%d RSSI:%.0f",
     data.temperature_C, data.humidity, data.wind_avg_m_s,

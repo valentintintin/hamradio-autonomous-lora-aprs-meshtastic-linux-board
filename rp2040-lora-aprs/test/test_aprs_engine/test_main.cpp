@@ -356,12 +356,18 @@ static void test_third_party_own_inner_source_ignored() {
 
 // ---------- Queries ----------
 
-static void test_query_directed_ping_replies_pong_and_consumed() {
+static void test_query_directed_ping_replies_trace_and_consumed() {
   rx("F4XYZ>APRS,WIDE2-2::F4ABC-1  :?PING?");
   pump(700);
   TEST_ASSERT_EQUAL(1, tx_frames.size());
-  TEST_ASSERT_TRUE(has(tx_frames[0], "PONG"));
-  TEST_ASSERT_TRUE(has(tx_frames[0], "::F4XYZ    :"));
+  TEST_ASSERT_TRUE(has(tx_frames[0], "::F4XYZ    :F4ABC-1>APRS,WIDE2-2"));
+}
+
+static void test_query_directed_aprst_replies_trace() {
+  rx("F4XYZ>APRS,F4AAA*,WIDE2-1::F4ABC-1  :?APRST");
+  pump(700);
+  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  TEST_ASSERT_TRUE(has(tx_frames[0], ":F4ABC-1>APRS,F4AAA*,WIDE2-1"));
 }
 
 static void test_query_directed_to_other_digipeated_no_reply() {
@@ -377,14 +383,13 @@ static void test_query_general_ping_no_reply() {
   for (auto& t : tx_frames) TEST_ASSERT_FALSE(has(t, "PONG"));
 }
 
-static void test_query_general_aprs_sends_position_once() {
+static void test_query_general_never_answered() {
   rx("F4XYZ>APRS:?APRS?");
-  pump(300);
-  TEST_ASSERT_EQUAL(1, tx_frames.size());
-  TEST_ASSERT_TRUE(has(tx_frames[0], "F4ABC-1>APLRT1"));
-  rx("F4XYZ2>APRS:?APRS?");        // anti-flood 5 min sur les générales
-  pump(300);
-  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  rx("F4XYZ>APRS:?WX?");
+  rx("F4XYZ>APRS:?IGATE?");
+  pump(700);
+  TEST_ASSERT_EQUAL(0, cb.weather_calls);
+  TEST_ASSERT_EQUAL(0, tx_frames.size());
 }
 
 static void test_query_directed_aprs_not_rate_limited() {
@@ -400,6 +405,55 @@ static void test_query_directed_wx_sends_weather() {
   TEST_ASSERT_EQUAL(1, cb.weather_calls);
   TEST_ASSERT_EQUAL(1, tx_frames.size());
   TEST_ASSERT_TRUE(has(tx_frames[0], "t068"));
+}
+
+static void test_query_aprsd_lists_direct_stations_only() {
+  rx("F4AAA>APRS:>direct");
+  rx("F4BBB>APRS,F4CCC*:>via digi");
+  rx("F4XYZ>APRS::F4ABC-1  :?APRSD");
+  pump(700);
+  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  TEST_ASSERT_TRUE(has(tx_frames[0], "::F4XYZ    :Directs=F4AAA"));
+  TEST_ASSERT_FALSE(has(tx_frames[0], "F4BBB"));
+}
+
+static void test_query_aprsd_nobody_heard_silent() {
+  rx("F4XYZ>APRS::F4ABC-1  :?APRSD");
+  pump(700);
+  TEST_ASSERT_EQUAL(0, tx_frames.size());
+}
+
+static void test_query_aprsh_counts_per_hour() {
+  rx("F4AAA>APRS:>a");
+  rx("F4AAA>APRS:>b");
+  rx("F4AAA>APRS:>c");
+  rx("F4XYZ>APRS::F4ABC-1  :?APRSH F4AAA");
+  pump(700);
+  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  TEST_ASSERT_TRUE(has(tx_frames[0], "::F4XYZ    :F4AAA HEARD: 3 . . . . . . ."));
+}
+
+static void test_query_aprsh_sends_position_object_when_known() {
+  rx("F4AAA>APRS:!4903.50N/07201.75W-test");
+  rx("F4XYZ>APRS::F4ABC-1  :?APRSH F4AAA");
+  pump(1000);
+  TEST_ASSERT_EQUAL(2, tx_frames.size());
+  TEST_ASSERT_TRUE(has(tx_frames[0], "F4AAA HEARD: 1"));
+  TEST_ASSERT_TRUE(has(tx_frames[1], ";F4AAA    *"));
+}
+
+static void test_query_aprsh_unknown_station_silent() {
+  rx("F4XYZ>APRS::F4ABC-1  :?APRSH F4ZZZ");
+  pump(700);
+  TEST_ASSERT_EQUAL(0, tx_frames.size());
+}
+
+static void test_query_aprss_sends_status() {
+  cb.status = "ON";
+  rx("F4XYZ>APRS::F4ABC-1  :?APRSS");
+  pump(300);
+  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  TEST_ASSERT_TRUE(has(tx_frames[0], ">ON"));
 }
 
 static void test_query_unsupported_directed_consumed_silently() {
@@ -627,12 +681,19 @@ int main() {
   RUN_TEST(test_third_party_inner_path_ignored);
   RUN_TEST(test_third_party_message_for_us_acked);
   RUN_TEST(test_third_party_own_inner_source_ignored);
-  RUN_TEST(test_query_directed_ping_replies_pong_and_consumed);
+  RUN_TEST(test_query_directed_ping_replies_trace_and_consumed);
+  RUN_TEST(test_query_directed_aprst_replies_trace);
   RUN_TEST(test_query_directed_to_other_digipeated_no_reply);
   RUN_TEST(test_query_general_ping_no_reply);
-  RUN_TEST(test_query_general_aprs_sends_position_once);
+  RUN_TEST(test_query_general_never_answered);
   RUN_TEST(test_query_directed_aprs_not_rate_limited);
   RUN_TEST(test_query_directed_wx_sends_weather);
+  RUN_TEST(test_query_aprsd_lists_direct_stations_only);
+  RUN_TEST(test_query_aprsd_nobody_heard_silent);
+  RUN_TEST(test_query_aprsh_counts_per_hour);
+  RUN_TEST(test_query_aprsh_sends_position_object_when_known);
+  RUN_TEST(test_query_aprsh_unknown_station_silent);
+  RUN_TEST(test_query_aprss_sends_status);
   RUN_TEST(test_query_unsupported_directed_consumed_silently);
   RUN_TEST(test_send_position_content);
   RUN_TEST(test_send_position_null_comment);

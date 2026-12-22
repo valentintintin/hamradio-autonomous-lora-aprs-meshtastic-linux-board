@@ -310,45 +310,178 @@ void AprsEngine::handleDigipeat(aprs::PacketLite& pkt) {
   encodeAndSend(written, AprsPriority::Digipeat, delay);
 }
 
-// Répond aux queries APRS (?APRS, ?WX, ?PING). Retourne true si la query nous
-// est adressée : elle est alors consommée et ne doit pas être digipeatée.
-// Les queries générales et celles destinées à d'autres stations retournent
-// false pour continuer à se propager via les digipeaters.
+// Fait glisser les compteurs horaires jusqu'à l'heure courante.
+static void ageHours(HeardStation& h, uint32_t now) {
+  uint32_t elapsed = (now - h.bucket_ms) / APRS_HOUR_MS;
+  if (elapsed == 0) {
+    return;
+  }
+  if (elapsed >= APRS_HEARD_HOURS) {
+    memset(h.hours, 0, sizeof(h.hours));
+    h.bucket_ms = now;
+    return;
+  }
+  memmove(h.hours + elapsed, h.hours, APRS_HEARD_HOURS - elapsed);
+  memset(h.hours, 0, elapsed);
+  h.bucket_ms += elapsed * APRS_HOUR_MS;
+}
+
+// Mémorise l'émetteur d'une trame. « Direct » = aucun digipeater n'a répété la trame (pas de '*').
+void AprsEngine::rememberHeard(const aprs::PacketLite& pkt) {
+  uint32_t now = millis();
+  HeardStation* slot = nullptr;
+  for (HeardStation& h : _heard) {
+    if (h.last_ms != 0 && strcasecmp(h.call, pkt.source) == 0) {
+      slot = &h;
+      break;
+    }
+  }
+  if (!slot) {
+    // Case libre ou, à défaut, la plus ancienne.
+    slot = &_heard[0];
+    for (HeardStation& h : _heard) {
+      if (h.last_ms == 0) {
+        slot = &h;
+        break;
+      }
+      if (now - h.last_ms > now - slot->last_ms) {
+        slot = &h;
+      }
+    }
+    memset(slot, 0, sizeof(*slot));
+    strncpy(slot->call, pkt.source, sizeof(slot->call) - 1);
+    slot->bucket_ms = now;
+  }
+  ageHours(*slot, now);
+  if (slot->hours[0] < 9) {
+    slot->hours[0]++;
+  }
+  // millis() == 0 est réservé à « case libre ».
+  slot->last_ms = now ? now : 1;
+  if (!strchr(pkt.path, '*') && !pkt.viaThirdParty) {
+    slot->last_direct_ms = slot->last_ms;
+  }
+  if (pkt.type == aprs::PacketType::Position) {
+    aprs::Position pos;
+    if (aprs::decodePosition(pkt, pos)) {
+      slot->has_pos = true;
+      slot->symbol = pos.symbol;
+      slot->overlay = pos.overlay;
+      slot->latitude = (float)pos.latitude;
+      slot->longitude = (float)pos.longitude;
+    }
+  }
+}
+
+// ?APRSD : « Directs=A B C », stations entendues sans digipeater depuis 30 min.
+bool AprsEngine::replyDirects(const char* to) {
+  char text[68];
+  size_t n = snprintf(text, sizeof(text), "Directs=");
+  uint32_t now = millis();
+  bool any = false;
+  for (const HeardStation& h : _heard) {
+    if (h.last_direct_ms == 0 || now - h.last_direct_ms > APRS_HEARD_WINDOW_MS ||
+        strcasecmp(h.call, to) == 0) {
+      continue;
+    }
+    // Liste tronquée si elle ne tient pas dans un message APRS (67 car. max).
+    if (n + strlen(h.call) + 1 >= sizeof(text)) {
+      break;
+    }
+    n += snprintf(text + n, sizeof(text) - n, "%s%s", any ? " " : "", h.call);
+    any = true;
+  }
+  if (!any) {
+    return false;  // rien à dire : la spec autorise le silence
+  }
+  return sendMessage(to, text);
+}
+
+// ?APRSH indicatif : « INDICATIF HEARD: 1 3 . 2 ... », nombre de trames entendues par heure
+// sur les 8 dernières heures (heure en cours d'abord, '.' = aucune).
+// Si on connaît sa position, elle suit en objet APRS (nom limité à 9 car. : sinon omis).
+bool AprsEngine::replyHeardStats(const char* to, const char* call) {
+  uint32_t now = millis();
+  for (HeardStation& h : _heard) {
+    if (h.last_ms == 0 || strcasecmp(h.call, call) != 0) {
+      continue;
+    }
+    ageHours(h, now);
+    char text[68];
+    size_t n = snprintf(text, sizeof(text), "%s HEARD:", h.call);
+    for (uint8_t c : h.hours) {
+      n += snprintf(text + n, sizeof(text) - n, " %c", c ? (char)('0' + c) : '.');
+    }
+    bool ok = sendMessage(to, text);
+    if (h.has_pos && strlen(h.call) <= aprs::kObjectNameLength) {
+      aprs::ObjectItem obj;
+      strncpy(obj.name, h.call, sizeof(obj.name) - 1);
+      aprs::Position pos;
+      pos.latitude = h.latitude;
+      pos.longitude = h.longitude;
+      pos.symbol = h.symbol;
+      pos.overlay = h.overlay;
+      size_t written = 0;
+      if (aprs::encodeObjectItem(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
+                                 aprs::PacketType::Object, obj, pos, "", _text_buf, sizeof(_text_buf),
+                                 &written) == aprs::Result::Ok) {
+        ok = encodeAndSend(written, AprsPriority::Beacon) && ok;
+      }
+    }
+    return ok;
+  }
+  return false;
+}
+
+// ?APRST / ?PING? : chemin suivi par la query pour nous atteindre.
+bool AprsEngine::replyTrace(const char* to, const aprs::PacketLite& pkt) {
+  char text[68];
+  snprintf(text, sizeof(text), "%s>%s%s%s", settings.aprs.callsign, pkt.destination,
+           pkt.path[0] ? "," : "", pkt.path);
+  return sendMessage(to, text);
+}
+
+// Répond aux queries APRS dirigées vers nous (?APRSP, ?APRSS, ?APRSD, ?APRSH, ?APRST, ?PING?,
+// plus ?APRS et ?WX dirigés). Les générales (?APRS?, ?WX?, ?IGATE?) ne reçoivent jamais de réponse.
+// Retourne true si la query nous est adressée : elle est alors consommée et ne doit pas être
+// digipeatée. Les autres retournent false pour continuer à se propager via les digipeaters.
 bool AprsEngine::handleQuery(const aprs::PacketLite& pkt) {
   aprs::Query query;
   if (!aprs::decodeQuery(pkt, query)) {
     return false;
   }
 
-  bool directed = query.destination[0] != '\0';
-  if (directed && strcasecmp(query.destination, settings.aprs.callsign) != 0) {
+  if (query.destination[0] == '\0' || strcasecmp(query.destination, settings.aprs.callsign) != 0) {
     return false;
   }
 
-  if (!directed) {
-    unsigned long now = millis();
-    if (_last_general_query_reply_ms != 0 &&
-        (now - _last_general_query_reply_ms) < APRS_GENERAL_QUERY_MIN_INTERVAL_MS) {
-      LOG_T(TAG, "Query générale %s ignorée (anti-flood)", query.type);
-      return false;
-    }
-    _last_general_query_reply_ms = now;
-  }
-
-  LOG_I(TAG, "Query %s de %s (%s)", query.type, pkt.source, directed ? "dirigée" : "générale");
+  LOG_I(TAG, "Query %s de %s", query.type, pkt.source);
 
   if (strcasecmp(query.type, "APRS") == 0 || strcasecmp(query.type, "APRSP") == 0) {
     sendPosition(settings.aprs.comment);
   } else if (strcasecmp(query.type, "WX") == 0) {
     sendWeather();
-  } else if (strcasecmp(query.type, "PING") == 0) {
-    if (directed) {
-      sendMessage(pkt.source, "PONG");
+  } else if (strcasecmp(query.type, "PING") == 0 || strcasecmp(query.type, "APRST") == 0) {
+    replyTrace(pkt.source, pkt);
+  } else if (strcasecmp(query.type, "APRSS") == 0) {
+    char text[64];
+    text[0] = '\0';
+    if (_event_cb) {
+      _event_cb->fillStatusText(text, sizeof(text));
+    }
+    if (text[0]) {
+      sendStatus(text);
+    }
+  } else if (strcasecmp(query.type, "APRSD") == 0) {
+    replyDirects(pkt.source);
+  } else if (strcasecmp(query.type, "APRSH") == 0) {
+    if (query.argument[0]) {
+      replyHeardStats(pkt.source, query.argument);
     }
   } else {
     LOG_D(TAG, "Query %s non supportée", query.type);
   }
-  return directed;
+  return true;
 }
 
 void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rssi, float snr) {
@@ -380,6 +513,8 @@ void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rs
   if (strcasecmp(_rx_pkt.source, settings.aprs.callsign) == 0) {
     return;
   }
+
+  rememberHeard(_rx_pkt);
 
   if (_event_cb) {
     _event_cb->onAprsFrameReceived(_rx_pkt, rssi, snr);

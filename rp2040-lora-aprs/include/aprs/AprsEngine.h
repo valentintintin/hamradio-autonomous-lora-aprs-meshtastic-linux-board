@@ -17,7 +17,25 @@
 
 #define APRS_TEXT_BUFFER_SIZE 256
 
-#define APRS_GENERAL_QUERY_MIN_INTERVAL_MS 300000  // 5 min
+// Stations entendues, pour ?APRSD (en direct) et ?APRSH (compteurs des 8 dernières heures).
+// Tableau fixe, pas d'allocation.
+#define APRS_HEARD_MAX 12
+#define APRS_HEARD_WINDOW_MS 1800000  // 30 min : fenêtre de ?APRSD
+#define APRS_HEARD_HOURS 8
+#define APRS_HOUR_MS 3600000UL
+
+struct HeardStation {
+  char call[aprs::kCallsignLength + 1];
+  uint32_t last_ms;         // dernière trame entendue (0 = case libre)
+  uint32_t last_direct_ms;  // dernière trame entendue sans digipeater (0 = jamais)
+  uint32_t bucket_ms;       // début de l'heure en cours dans hours[]
+  uint8_t hours[APRS_HEARD_HOURS];  // trames entendues par heure (0 = heure en cours), plafonné à 9
+  bool has_pos;             // dernière position reçue de cette station (pour ?APRSH)
+  char symbol;
+  char overlay;
+  float latitude;
+  float longitude;
+};
 
 class AprsEngine : public AprsRxCallback {
 public:
@@ -57,7 +75,8 @@ private:
 
   AprsDedup _dedup;
 
-  unsigned long _last_general_query_reply_ms = 0;
+  // Protégé par _mutex (onAprsPacketReceived et handleQuery le prennent).
+  HeardStation _heard[APRS_HEARD_MAX] = {};
 
   char _last_status_text[64] = {};
   Timer _status_timer; // filet de sécurité : renvoie le statut même inchangé
@@ -66,5 +85,9 @@ private:
 
   // true si la query nous est adressée (consommée, à ne pas digipeater)
   bool handleQuery(const aprs::PacketLite& pkt);
+  void rememberHeard(const aprs::PacketLite& pkt);
+  bool replyDirects(const char* to);
+  bool replyHeardStats(const char* to, const char* call);
+  bool replyTrace(const char* to, const aprs::PacketLite& pkt);
   void handleDigipeat(aprs::PacketLite& pkt);
 };

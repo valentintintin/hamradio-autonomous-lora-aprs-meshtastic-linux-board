@@ -107,12 +107,19 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_third_party_inner_path_ignored` | le path intérieur ne déclenche pas de digipeat | aucune émission si l'extérieur est épuisé |
 | `test_third_party_message_for_us_acked` | message pour nous encapsulé | remonté avec la source intérieure et ACK émis |
 | `test_third_party_own_inner_source_ignored` | notre trame réinjectée par une passerelle | aucune émission |
-| `test_query_directed_ping_replies_pong_and_consumed` | `?PING?` adressé à nous | une réponse `PONG` au bon destinataire, pas de digipeat |
+| `test_query_directed_ping_replies_trace_and_consumed` | `?PING?` adressé, reçu via `WIDE2-2` | 1 message `F4ABC-1>APRS,WIDE2-2` au demandeur, pas de digipeat |
+| `test_query_directed_aprst_replies_trace` | `?APRST` adressé, chemin `F4AAA*,WIDE2-1` | message avec ce chemin |
 | `test_query_directed_to_other_digipeated_no_reply` | `?PING?` pour un autre | digipeaté, sans `PONG` |
 | `test_query_general_ping_no_reply` | `?PING?` général | aucun `PONG` |
-| `test_query_general_aprs_sends_position_once` | `?APRS?` général : position, avec anti-flood de 5 min | 1 position ; la seconde requête n'en produit pas |
+| `test_query_general_never_answered` | `?APRS?`, `?WX?`, `?IGATE?` généraux | aucune émission, météo non appelée |
 | `test_query_directed_aprs_not_rate_limited` | `?APRS?` adressée : pas d'anti-flood | 2 réponses pour 2 requêtes |
 | `test_query_directed_wx_sends_weather` | `?WX?` adressée | callback météo appelé, 1 trame contenant `t068` |
+| `test_query_aprsd_lists_direct_stations_only` | `?APRSD` adressée après une trame directe et une trame via digipeater (`*`) | 1 message `Directs=F4AAA`, sans F4BBB |
+| `test_query_aprsd_nobody_heard_silent` | `?APRSD` sans station entendue | aucune réponse |
+| `test_query_aprsh_counts_per_hour` | `?APRSH F4AAA` après 3 trames de F4AAA | `F4AAA HEARD: 3 . . . . . . .` |
+| `test_query_aprsh_sends_position_object_when_known` | `?APRSH F4AAA` après une position de F4AAA | message `HEARD` puis objet `;F4AAA    *` |
+| `test_query_aprsh_unknown_station_silent` | `?APRSH` d'une station jamais entendue | aucune réponse |
+| `test_query_aprss_sends_status` | `?APRSS` adressée, statut `ON` | 1 trame statut `>ON` |
 | `test_query_unsupported_directed_consumed_silently` | requête inconnue adressée à nous | aucune émission, pas de digipeat |
 | `test_send_position_content` | contenu de la position émise | trame décodable : source, destination, lat/lon, symbole, altitude et commentaire corrects |
 | `test_send_position_null_comment` | commentaire nul | émission réussie |

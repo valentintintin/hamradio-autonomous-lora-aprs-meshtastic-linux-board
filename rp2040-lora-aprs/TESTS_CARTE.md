@@ -151,8 +151,9 @@ qui émet à vide peut griller.
 - [ ] Même trame deux fois en < 30 s → répétée une fois ; après 30 s → répétée de nouveau
 - [ ] `set aprs.digipeat false` → plus rien répété ; `true` → reprise
 - [ ] Trame tierce partie (`}…`) → décision sur le chemin de l'enveloppe extérieure
-- [ ] Requête générale `?APRS?` → position envoyée ; seconde requête < 5 min → ignorée (anti-flood) mais digipeatée
-- [ ] Requête dirigée `:F4HVV-15 :?APRSP` → position ; `?WX` → météo ; `?PING` → message « PONG » ; non répétées
+- [ ] Requêtes générales `?APRS?`, `?WX?`, `?IGATE?` → aucune réponse, mais digipeatées
+- [ ] Requête dirigée `:F4HVV-15 :?APRSP` → position ; `?WX` → météo ; `?PING?` / `?APRST` → message avec le chemin de la requête ; non répétées
+- [ ] `?APRSS` → statut ; `?APRSD` → `Directs=…` (stations entendues sans digipeater, 30 min) ; `?APRSH INDICATIF` → `INDICATIF HEARD: n n . …` (8 dernières heures), suivi de la position de la station en objet si elle en a émis une ; rien à dire → silence
 - [ ] Message `:F4HVV-15 :version{12` → « ack12 » puis réponse avec la version ; sans `{id` → réponse sans ack
 - [ ] Message pour un autre indicatif → pas exécuté, digipeaté s'il a un chemin
 - [ ] Commande distante inconnue → réponse « Unknown: … » ; `help` à distance → aucune réponse

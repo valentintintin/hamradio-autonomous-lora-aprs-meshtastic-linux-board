@@ -34,6 +34,7 @@
 #include "cli/CommandHandler.h"
 
 LogLevel g_log_level = LOG_INFO;
+uint32_t g_log_count[LOG_TRACE + 1] = {};
 
 static ArduinoMillis ms_clock;
 StdRNG fast_rng;

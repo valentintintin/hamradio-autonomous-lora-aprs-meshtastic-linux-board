@@ -13,6 +13,8 @@ enum LogLevel : uint8_t {
 };
 
 extern LogLevel g_log_level;
+// Lignes de log émises depuis le boot, par niveau, même filtrées par g_log_level (commande `json`).
+extern uint32_t g_log_count[LOG_TRACE + 1];
 inline time_t currentTime = 0;
 
 inline const char* logLevelPrefix(LogLevel lvl) {
@@ -42,6 +44,7 @@ inline const char* logUptime(char* buf, size_t len) {
 
 #define LOG_MSG(lvl, tag, fmt, ...) \
   do { \
+    __atomic_fetch_add(&g_log_count[lvl], 1, __ATOMIC_RELAXED); \
     if ((lvl) <= g_log_level) { \
       char _ts[32]; \
       Serial.printf("%s [%s] [%-8s] " fmt "\n", logLevelPrefix(lvl), logUptime(_ts, sizeof(_ts)), tag, ##__VA_ARGS__); \

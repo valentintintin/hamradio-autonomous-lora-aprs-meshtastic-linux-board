@@ -62,6 +62,9 @@ public:
 
   void onAprsPacketReceived(const uint8_t* data, uint8_t len, float rssi, float snr) override;
 
+  // Copie la i-ème station entendue, compteurs horaires remis à l'heure courante. false si case libre.
+  bool getHeard(uint8_t index, HeardStation& out);
+
 private:
   AprsEventCallback* _event_cb;
 

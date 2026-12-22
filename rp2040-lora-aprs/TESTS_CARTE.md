@@ -50,7 +50,7 @@ qui émet à vide peut griller.
 ### 2. Commandes CLI générales
 - [ ] `help` → les 6 lignes d'aide ; `version` → « v0.1.0 / MC … | … | F4HVV » + Up/Heap ; `uptime` → secondes croissantes
 - [ ] `freemem` → « Heap: N » (noter la valeur de référence au boot + 5 min)
-- [ ] `json` (USB) → une ligne JSON valide (`python3 -m json.tool`), tensions batterie/solaire cohérentes avec `history`, `outside` à `null` sans station météo ; par radio → « Série uniquement » ; `aprs.tx`/`rx` et `mesh.pkt_rx` augmentent avec le trafic réel, `logs.error`/`warn` cohérents avec les lignes vues sur le port série
+- [ ] `json` (USB) → une ligne JSON valide (`python3 -m json.tool`), tensions batterie/solaire cohérentes avec `history`, `outside` à `null` sans station météo ; par radio → « Série uniquement » ; `aprs.tx`/`rx` et `mesh.pkt_rx` augmentent avec le trafic réel, `mesh.neighbours` : répéteurs voisins réels (nom, SNR, position) comparés à la liste de l'app MeshCore ; `aprs.heard` : indicatifs entendus en vrai avec âges et compteurs horaires cohérents avec `?APRSH` ; `logs.error`/`warn` cohérents avec les lignes vues sur le port série
 - [ ] `list` → 87 clés avec valeurs et plages `[min..max]`
 - [ ] Commande inconnue `foo` → log W « Commande inconnue: foo (tapez 'help') » ; ligne vide ignorée ; espaces en tête tolérés (`   uptime`)
 - [ ] Ligne > 160 caractères → tronquée, pas de plantage ; fins de ligne CRLF (terminal Windows) acceptées

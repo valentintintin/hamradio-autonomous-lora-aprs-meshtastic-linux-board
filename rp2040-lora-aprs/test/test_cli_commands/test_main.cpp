@@ -1,5 +1,7 @@
 #include <unity.h>
 #include "cli/CommandHandler.h"
+#include "aprs/AprsEngine.h"
+#include "mesh/MeshcoreRepeater.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
 #include "core/StringPrint.h"
@@ -16,6 +18,8 @@
 
 // Globaux définis dans src/main.cpp
 extern Settings settings;
+extern AprsEngine aprs_engine;
+extern MeshcoreRepeater the_mesh;
 extern TelemetryData telemetry;
 extern SettingsRegistry settings_registry;
 extern SettingsManager settings_manager;
@@ -377,6 +381,27 @@ static void test_json_system_state() {
   TEST_ASSERT_TRUE(o.find("\"aprs\":{\"tx\":") != std::string::npos);
   TEST_ASSERT_TRUE(o.find("\"mesh\":{\"tx_flood\":") != std::string::npos);
   TEST_ASSERT_TRUE(o.find("\"wdt_reboots\":") != std::string::npos);
+  // stations entendues : une avec position, une sans
+  std::string f1 = std::string("<\xFF\x01") + "F4AAA>APRS:!4903.50N/07201.75W-test";
+  std::string f2 = std::string("<\xFF\x01") + "F4BBB>APRS,WIDE1-1*:>ok";
+  aprs_engine.onAprsPacketReceived((const uint8_t*)f1.data(), (uint8_t)f1.size(), -80.f, 7.f);
+  aprs_engine.onAprsPacketReceived((const uint8_t*)f2.data(), (uint8_t)f2.size(), -80.f, 7.f);
+  o = run("json");
+  TEST_ASSERT_TRUE(o.find("{\"call\":\"F4AAA\",\"age_s\":0,\"direct_age_s\":0,\"hours\":[1,0,0,0,0,0,0,0],\"lat\":49.0583,\"lon\":-72.0292}") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("{\"call\":\"F4BBB\",\"age_s\":0,\"direct_age_s\":null,\"hours\":[1,0,0,0,0,0,0,0],\"lat\":null,\"lon\":null}") != std::string::npos);
+  // voisins MeshCore : un avec position, un sans, nom hostile
+  const uint8_t k1[4] = {0xA1, 0xB2, 0xC3, 0xD4};
+  const uint8_t k2[4] = {0x01, 0x02, 0x03, 0x04};
+  the_mesh.rememberNeighbour(k1, "Mont-Blanc", true, 45832100, 6864900, -5.25f);
+  the_mesh.rememberNeighbour(k2, "a\"b\\c\xC3\xA9", false, 0, 0, 7.0f);
+  o = run("json");
+  TEST_ASSERT_TRUE(o.find("{\"id\":\"a1b2c3d4\",\"name\":\"Mont-Blanc\",\"snr\":-5.25,\"age_s\":0,\"lat\":45.8321,\"lon\":6.8649}") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("{\"id\":\"01020304\",\"name\":\"a?b?c??\",\"snr\":7.00,\"age_s\":0,\"lat\":null,\"lon\":null}") != std::string::npos);
+  // une nouvelle écoute met à jour la case, sans doublon
+  the_mesh.rememberNeighbour(k1, "Mont-Blanc", true, 45832100, 6864900, 3.0f);
+  o = run("json");
+  TEST_ASSERT_TRUE(o.find("\"snr\":3.00") != std::string::npos);
+  TEST_ASSERT_TRUE(o.find("\"snr\":-5.25") == std::string::npos);
   // radio désactivée : null
   settings.system.aprs_enabled = false;
   settings.system.mesh_enabled = false;

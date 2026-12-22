@@ -107,7 +107,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
   }
 
   if (strcmp(cmd, "json") == 0) {
-    // ~1 Ko : ne tient pas dans une réponse radio.
+    // ~4 Ko : ne tient pas dans une réponse radio.
     if (!isLocal) {
       out.println("Série uniquement");
       return true;
@@ -384,6 +384,50 @@ static void jsonEnergy(Print& out, const char* name, const EnergyData& e) {
   out.print("}");
 }
 
+// Texte reçu par radio (indicatif, nom) : ASCII imprimable seulement, le reste devient '?', sinon un `"`,
+// un `\` ou un octet UTF-8 invalide casserait le JSON.
+static void jsonStr(Print& out, const char* s) {
+  out.print("\"");
+  for (; *s; s++) {
+    const bool safe = *s >= 0x20 && *s < 0x7F && *s != '"' && *s != '\\';
+    out.print(safe ? *s : '?');
+  }
+  out.print("\"");
+}
+
+// Stations entendues : âge de la dernière trame (et de la dernière directe), trames par heure (heure en cours d'abord).
+static void jsonHeard(Print& out) {
+  out.print(",\"heard\":[");
+  const uint32_t now = millis();
+  HeardStation h;
+  bool first = true;
+  for (uint8_t i = 0; i < APRS_HEARD_MAX; i++) {
+    if (!aprs_engine.getHeard(i, h)) {
+      continue;
+    }
+    out.print(first ? "{\"call\":" : ",{\"call\":");
+    first = false;
+    jsonStr(out, h.call);
+    jsonUint(out, ',', "age_s", (now - h.last_ms) / 1000);
+    if (h.last_direct_ms) {
+      jsonUint(out, ',', "direct_age_s", (now - h.last_direct_ms) / 1000);
+    } else {
+      out.print(",\"direct_age_s\":null");
+    }
+    out.print(",\"hours\":[");
+    for (uint8_t k = 0; k < APRS_HEARD_HOURS; k++) {
+      out.printf(k ? ",%u" : "%u", h.hours[k]);
+    }
+    out.print("]");
+    if (h.has_pos) {
+      out.printf(",\"lat\":%.4f,\"lon\":%.4f}", h.latitude, h.longitude);
+    } else {
+      out.print(",\"lat\":null,\"lon\":null}");
+    }
+  }
+  out.print("]");
+}
+
 // Compteurs seuls, lus sans toucher la radio : getLastRSSI/SNR interrogent la puce en SPI, à ne pas appeler hors tâche mesh.
 static void jsonAprs(Print& out) {
   if (!settings.system.aprs_enabled) {
@@ -396,7 +440,32 @@ static void jsonAprs(Print& out) {
   jsonUint(out, ',', "tx_air_ms", aprs_dispatcher.getTotalAirTimeTx());
   jsonUint(out, ',', "rx_air_ms", aprs_dispatcher.getTotalAirTimeRx());
   jsonUint(out, ',', "err_flags", aprs_dispatcher.getErrFlags());
+  jsonHeard(out);
   out.print("}");
+}
+
+// Répéteurs entendus en zéro saut : SNR, âge de la dernière écoute, position annoncée.
+static void jsonNeighbours(Print& out) {
+  out.print(",\"neighbours\":[");
+  const uint32_t now = millis();
+  MeshNeighbour n;
+  bool first = true;
+  for (uint8_t i = 0; i < MESH_NEIGHBOURS_MAX; i++) {
+    if (!the_mesh.getNeighbour(i, n)) {
+      continue;
+    }
+    out.printf("%s{\"id\":\"%02x%02x%02x%02x\",\"name\":", first ? "" : ",", n.key[0], n.key[1], n.key[2], n.key[3]);
+    first = false;
+    jsonStr(out, n.name);
+    out.printf(",\"snr\":%.2f", n.snr4 / 4.0f);
+    jsonUint(out, ',', "age_s", (now - n.heard_ms) / 1000);
+    if (n.has_pos) {
+      out.printf(",\"lat\":%.4f,\"lon\":%.4f}", n.lat / 1e6f, n.lon / 1e6f);
+    } else {
+      out.print(",\"lat\":null,\"lon\":null}");
+    }
+  }
+  out.print("]");
 }
 
 // Compteurs MeshCore lus depuis la tâche cli : entiers alignés écrits par la tâche mesh, lecture seule, sans effet sur la boucle.
@@ -417,6 +486,7 @@ static void jsonMesh(Print& out) {
   jsonUint(out, ',', "rx_air_ms", the_mesh.getReceiveAirTime());
   out.printf(",\"noise_floor\":%d", radio_driver.getNoiseFloor());
   jsonUint(out, ',', "err_flags", the_mesh.getErrFlags());
+  jsonNeighbours(out);
   out.print("}");
 }
 

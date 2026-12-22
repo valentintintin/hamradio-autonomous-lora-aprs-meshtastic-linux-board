@@ -4,6 +4,7 @@
 #include <base64.hpp>
 
 #include "core/Log.h"
+#include "core/LockGuard.h"
 
 #include "hal/eeprom/MeshcoreBackup.h"
 #include <LittleFS.h>
@@ -14,6 +15,64 @@ extern CommandHandler command_handler;
 extern MeshcoreBackup meshcore_backup;
 
 #define PUBLIC_GROUP_PSK                "izOH6cXN6mrJ5e26oRXNcg=="
+
+// Même filtre que MyMesh : répéteur entendu en zéro saut, hors « Share » (codes de transport {0, 0}).
+void MeshcoreRepeater::onAdvertRecv(mesh::Packet* packet, const mesh::Identity& id, uint32_t timestamp,
+                                    const uint8_t* app_data, size_t app_data_len) {
+    MyMesh::onAdvertRecv(packet, id, timestamp, app_data, app_data_len);
+    const bool share = packet->hasTransportCodes() && packet->transport_codes[0] == 0 && packet->transport_codes[1] == 0;
+    if (packet->getPathHashCount() != 0 || share) {
+        return;
+    }
+    AdvertDataParser parser(app_data, (uint8_t)app_data_len);
+    if (parser.isValid() && parser.getType() == ADV_TYPE_REPEATER) {
+        rememberNeighbour(id.pub_key, parser.getName(), parser.hasLatLon(), parser.getIntLat(), parser.getIntLon(),
+                          packet->getSNR());
+    }
+}
+
+void MeshcoreRepeater::rememberNeighbour(const uint8_t* key, const char* name, bool has_pos, int32_t lat, int32_t lon,
+                                         float snr) {
+    LockGuard lock(_neighbours_mutex);
+    const uint32_t now = millis();
+    MeshNeighbour* slot = nullptr;
+    for (MeshNeighbour& n : _neighbours_seen) {
+        if (n.heard_ms != 0 && memcmp(n.key, key, sizeof(n.key)) == 0) {
+            slot = &n;
+            break;
+        }
+    }
+    if (!slot) {
+        // Case libre ou, à défaut, la plus ancienne.
+        slot = &_neighbours_seen[0];
+        for (MeshNeighbour& n : _neighbours_seen) {
+            if (n.heard_ms == 0) {
+                slot = &n;
+                break;
+            }
+            if (now - n.heard_ms > now - slot->heard_ms) {
+                slot = &n;
+            }
+        }
+        memset(slot, 0, sizeof(*slot));
+        memcpy(slot->key, key, sizeof(slot->key));
+    }
+    strncpy(slot->name, name, sizeof(slot->name) - 1);
+    slot->has_pos = has_pos;
+    slot->lat = lat;
+    slot->lon = lon;
+    slot->snr4 = (int8_t)(snr * 4);
+    slot->heard_ms = now ? now : 1;  // 0 est réservé à « case libre »
+}
+
+bool MeshcoreRepeater::getNeighbour(uint8_t index, MeshNeighbour& out) {
+    LockGuard lock(_neighbours_mutex);
+    if (index >= MESH_NEIGHBOURS_MAX || _neighbours_seen[index].heard_ms == 0) {
+        return false;
+    }
+    out = _neighbours_seen[index];
+    return true;
+}
 
 void MeshcoreRepeater::handleCommand(const uint32_t sender_timestamp, char* command, char* reply) {
   while (*command == ' ') {

@@ -326,6 +326,16 @@ static void ageHours(HeardStation& h, uint32_t now) {
   h.bucket_ms += elapsed * APRS_HOUR_MS;
 }
 
+bool AprsEngine::getHeard(uint8_t index, HeardStation& out) {
+  RecursiveLockGuard lock(_mutex);
+  if (index >= APRS_HEARD_MAX || _heard[index].last_ms == 0) {
+    return false;
+  }
+  out = _heard[index];
+  ageHours(out, millis());
+  return true;
+}
+
 // Mémorise l'émetteur d'une trame. « Direct » = aucun digipeater n'a répété la trame (pas de '*').
 void AprsEngine::rememberHeard(const aprs::PacketLite& pkt) {
   uint32_t now = millis();

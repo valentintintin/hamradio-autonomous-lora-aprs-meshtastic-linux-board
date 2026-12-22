@@ -30,7 +30,7 @@ I433RadioHw& radio_433_hw = radio_433_hw_real;
 InternalRp2040RTCClock rtc_clock;
 SensorManager sensors;
 
-static ExternalRtcReal external_rtc_real(i2c_bus);
+static ExternalRtcReal external_rtc_real(i2c_bus, Wire);
 IExternalRtc& externalRtc = external_rtc_real;
 
 bool mesh_radio_init() {

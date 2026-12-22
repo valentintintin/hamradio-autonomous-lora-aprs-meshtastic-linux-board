@@ -8,7 +8,8 @@
 // le verrouillage via I2CBus se fait ici, autour de chaque appel.
 class ExternalRtcReal : public IExternalRtc {
 public:
-  explicit ExternalRtcReal(I2CBus& bus) : _bus(&bus), _rtc(bus.wire()) {}
+  // `wire` passé à part : bus.wire() lu ici verrait i2c_bus (autre fichier) avant sa construction, donc nul.
+  ExternalRtcReal(I2CBus& bus, TwoWire& wire) : _bus(&bus), _rtc(wire) {}
 
   bool begin() override;
   bool isPresent() const override { return _present; }

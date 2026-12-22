@@ -38,6 +38,7 @@ relais) : brancher les charges AVANT la première mise sous tension. Aucun test 
 qui émet à vide peut griller.
 
 ### 1. Flash, premier démarrage, chargement de la config
+- [ ] Le boot atteint la CLI avec la RTC montée : « Prêt. Tapez 'help'. » en moins de 10 s, aucun reboot en boucle (non testable en natif : l'ordre d'initialisation des globales entre `variant/target.cpp` et `main.cpp` n'existe que sur la cible ; ancien défaut : RTC construite avant `i2c_bus`, `Wire` nul, carte figée après « EEPROM M24M01 OK »)
 - [ ] Flash effacé (`pio run -t erase` puis flash de `full_image.py`, pas `pio run -t upload` : le slot n'a pas de boot2) et EEPROM vierge : « Aucune config trouvée, défauts chargés », « Génération nouvelle identité », boot complet sans reboot
 - [ ] Flash effacé mais EEPROM avec une config : « Chargée depuis EEPROM (copie vers LittleFS) », `get aprs.callsign` = valeur d'avant
 - [ ] Boot normal : « Chargée depuis LittleFS », « CONFIG 81 paramètres, log=info, mode=full »

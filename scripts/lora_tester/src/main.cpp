@@ -66,6 +66,7 @@ static void sendAprs(const char* text) {
   memcpy(buf + 3, text, n);
   int16_t st = radio.transmit(buf, n + 3);
   if (st == RADIOLIB_ERR_NONE) Serial.println("TX ok"); else Serial.printf("TX err %d\n", st);
+  rx_flag = false;       // la fin d'émission lève la même interruption qu'une réception
   radio.startReceive();  // transmit() laisse la radio en veille
 }
 

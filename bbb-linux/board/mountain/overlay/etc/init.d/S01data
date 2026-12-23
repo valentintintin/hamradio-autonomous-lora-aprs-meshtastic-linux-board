@@ -1,0 +1,20 @@
+#!/bin/sh
+# Monte /data (partition 3 du support démarré : SD ou eMMC). Vérifiée avant montage ; si elle est
+# irrécupérable on la refait : les télémétries restent dans l'EEPROM de la carte, la clé SSH est
+# recopiée depuis l'image, seules les clés d'hôte changent.
+case "$1" in
+  start)
+	# partition 3 du support qui porte la racine (SD ou eMMC), déduite de la partition 2 montée en /
+	mm=$(awk '$5=="/"{print $3; exit}' /proc/self/mountinfo)
+	dev=/dev/$(basename "$(readlink /sys/dev/block/$mm)" | sed 's/p2$/p3/')
+	case "$dev" in /dev/mmcblk*p3) ;; *) echo "data : partition 3 introuvable ($dev)"; exit 1 ;; esac
+	e2fsck -p "$dev" >/dev/null 2>&1
+	[ $? -ge 4 ] && mkfs.ext4 -q -L data "$dev"
+	mount -o noatime "$dev" /data || { echo "data : montage impossible"; leds set 3 1; exit 1; }
+	leds set 0 1
+	mkdir -p /data/dropbear /data/root/.ssh /data/images
+	chmod 700 /data/root /data/root/.ssh
+	cp /etc/ssh_authorized_keys /data/root/.ssh/authorized_keys
+	mount -o bind /data/root /root
+	;;
+esac

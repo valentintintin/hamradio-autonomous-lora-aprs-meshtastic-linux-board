@@ -1,0 +1,15 @@
+auto lo
+iface lo inet loopback
+
+# IP fixe, sans attendre le lien : la radio Wi-Fi peut démarrer après la BBB
+auto eth0
+iface eth0 inet static
+	address 192.168.1.253
+	netmask 255.255.255.0
+	gateway 192.168.1.1
+
+# Mini-USB (gadget CDC Ethernet) : la BBB est 192.168.7.2, donner 192.168.7.1/30 au PC
+auto usb0
+iface usb0 inet static
+	address 192.168.7.2
+	netmask 255.255.255.252

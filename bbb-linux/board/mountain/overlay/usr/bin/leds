@@ -1,0 +1,13 @@
+#!/bin/sh
+# leds on|off          : allume/éteint les 4 LED. `off` crée /data/noleds : plus aucune LED ne s'allume (cycle compris).
+# leds set N 0|1        : état d'une LED (N = 0..3, sérigraphie USRn), sans effet si /data/noleds existe.
+# Sens des LED : 0 = Linux et /data OK ; 1 = cycle en cours ; 2 = lien vers le serveur ; 3 = une étape a échoué.
+D=/sys/class/leds
+case "$1" in
+	on)  rm -f /data/noleds; v=1 ;;
+	off) touch /data/noleds; v=0 ;;
+	set) [ -e /data/noleds ] && exit 0
+	     case $2 in 0) n=heartbeat ;; 1) n=mmc0 ;; *) n=usr$2 ;; esac
+	     echo $3 > $D/beaglebone:green:$n/brightness; exit ;;
+esac
+for l in $D/*/brightness; do echo $v > $l; done

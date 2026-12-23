@@ -1,0 +1,11 @@
+config BR2_PACKAGE_DASHBOARD
+	bool "dashboard"
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_USE_MMU
+	select BR2_PACKAGE_CIVETWEB
+	select BR2_PACKAGE_CIVETWEB_LIB
+	select BR2_PACKAGE_CJSON
+	select BR2_PACKAGE_SQLITE
+	help
+	  Tableau de bord du répéteur (../dashboard) : serveur web, et dialogue avec la carte
+	  RP2040 par son CLI USB (heure, historique, image).

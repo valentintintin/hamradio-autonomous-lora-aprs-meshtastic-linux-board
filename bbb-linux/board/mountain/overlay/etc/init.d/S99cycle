@@ -1,0 +1,11 @@
+#!/bin/sh
+# `touch /data/nocycle` : la BBB reste allumée (maintenance par SSH et tableau de bord).
+case "$1" in
+  start)
+	if [ -e /data/nocycle ]; then
+		/usr/bin/web.sh >/dev/null 2>&1 &
+	else
+		/usr/bin/cycle.sh >/dev/null 2>&1 &
+	fi
+	;;
+esac

@@ -1,0 +1,2 @@
+# Pas d'attente au prompt : le boot enchaîne tout de suite sur extlinux/extlinux.conf (distro_bootcmd)
+CONFIG_BOOTDELAY=0

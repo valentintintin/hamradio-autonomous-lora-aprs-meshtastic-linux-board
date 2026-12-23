@@ -198,7 +198,7 @@ static bool parseNums(const char* p, float* v, int n) {
 
 static void handleLine(char* line) {
   float v[8];
-  int p;
+  int p, kb, n;
   if (!strncmp(line, "lora ", 5) && parseNums(line + 5, v, 4)) {
     freq = v[0]; bw = v[1]; sf = v[2]; cr = v[3];
     if (radioConfigure()) Serial.println("OK");
@@ -206,6 +206,12 @@ static void handleLine(char* line) {
     power_dbm = p;
     radio.setOutputPower(p);
     Serial.println("OK");
+  } else if (sscanf(line, "ota fsk %d %d", &kb, &n) == 2 && n > 0 && n <= 65535) {
+    const FskProfile* pr = nullptr;
+    for (const FskProfile& x : FSK_PROFILES) if (x.kbps == kb) pr = &x;
+    if (pr) sendOta(pr, n); else Serial.println("ERR debit (12 30 50 100 150 200 300)");
+  } else if (sscanf(line, "ota lora %d", &n) == 1 && n > 0 && n <= 65535) {
+    sendOta(nullptr, n);
   } else if (!strncmp(line, "tx ", 3)) {
     sendAprs(line + 3);
   } else if (!strncmp(line, "wx ", 3) && parseNums(line + 3, v, 8) && v[1] >= 0 && v[1] <= 100 && v[2] >= 0 &&

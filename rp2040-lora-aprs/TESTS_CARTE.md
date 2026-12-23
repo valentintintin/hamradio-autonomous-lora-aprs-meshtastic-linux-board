@@ -255,6 +255,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 ### 12. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
 - [ ] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâches aprs/beacon/weather ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent
 - [ ] `aprs.enabled false` : `history` continue de s'enrichir, `relay 1 off`/`on` agit, la coupure sous-tension fonctionne toujours (baisser l'alimentation sous `relay.N.min_mv`), l'historique garde ses valeurs batterie/solaire
+- [ ] `mesh set repeat off`, `reboot` → après 1 min, `mesh stats-packets` : 0 émis (pas d'advert au boot) ; `repeat on` → advert zéro saut ~16 s après le boot
 - [ ] `mesh.enabled false` : pas d'« Init radio 868 », pas de tâche mesh ; APRS, balises, météo OK ; `mesh ver` → « Radio 868 désactivée (mesh.enabled=false) »
 - [ ] Les deux à `false` : aucune radio, mais énergie, relais, capteurs, historiques, watchdog et CLI vivants ; télémétrie en CSV via `history`
 - [ ] `aprs.enabled false` : la station météo WH65B n'est plus reçue (433 coupée) et l'historique enregistre alors la sentinelle extérieure (voir §5)

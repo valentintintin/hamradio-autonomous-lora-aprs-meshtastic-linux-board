@@ -240,7 +240,10 @@ void bootInitMeshAndAprs() {
     sensors.begin();
     the_mesh.begin(&LittleFS);
     meshcore_backup.sync(LittleFS);  // première copie (carte déjà en service) et prefs créées par begin()
-    the_mesh.sendSelfAdvertisement(16000, false);
+    // Répéteur muet (`set repeat off`) : pas d'advert au boot non plus.
+    if (!the_mesh.getNodePrefs()->disable_fwd) {
+      the_mesh.sendSelfAdvertisement(16000, false);
+    }
   }
 
   if (settings.system.aprs_enabled) {

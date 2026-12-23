@@ -10,8 +10,10 @@ Toute modification se juge à cette aune : robustesse d'abord, et le moins de co
 |---|---|
 | `rp2040-lora-aprs/` | Firmware (PlatformIO, C++). L'essentiel du travail. |
 | `web/` | Pages PHP d'affichage de la télémétrie. Géré par l'utilisateur : ne pas auditer ni modifier sans demande. |
+| `dashboard/` | Tableau de bord (BeagleBone et serveur maison) : C (civetweb, cJSON, SQLite) + une page ; aussi la ligne de commande de `cycle.sh`. `README.md`, `test.py`. |
 | `bootloader/` | Bootloader double slot (RP2040) avec essai et retour automatique : OTA série, README détaillé. Figé : jamais mis à jour à distance. |
 | `scripts/` | Outils PC : dump EEPROM en CSV, port série, caméras, `lora_tester/` (firmware du RP2040-LoRa Waveshare : écoute/émission LoRa 433, image des 4 relais), `radio_probe/` (sonde sans émission des radios 433 et 868 de la carte : détection + plancher de bruit). |
+| `bbb-linux/` | Image Buildroot (BR2_EXTERNAL) de la BeagleBone Black : cycle horaire télémétrie/images/WebP, `dashboard` (CLI USB de la carte et page web). Voir son README. |
 | `docs/` | Schémas (`SCH_*.pdf`), spec APRS (`APRS101.PDF`), format de télémétrie, manuel MPPT. |
 
 Bibliothèque sœur : `/home/valentin/Documents/Projets/SimpleLibAprs` (décodage/encodage APRS, ses propres tests :

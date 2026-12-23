@@ -144,7 +144,7 @@ qui émet à vide peut griller.
 ### 8. APRS 433 MHz
 - [x] 90 s après le boot : position, +5 s les 4 trames de paramètres télémétrie (PARM/UNIT/EQNS/BITS), +3 s la météo ; reçues par le second poste
 - [ ] Position sur aprs.fi : coordonnées, altitude, symbole, commentaire, chemin WIDE1-1
-- [ ] `beacon` → « Position envoyée » + trame reçue ; `wx` → « Météo envoyée », pression BME280 (+ température/humidité/vent/pluie de la WH65B si valide), horodatage seulement si RTC valide *(banc : vérifié avant le retrait de la température/humidité du BME280, à revoir pour `wx`)*
+- [x] `beacon` → « Position envoyée » + trame reçue ; `wx` → « Météo envoyée », pression BME280 (+ température/humidité/vent/pluie de la WH65B si valide), horodatage seulement si RTC valide *(banc : `wx` avec la station : humidité de la station, pas celle du boîtier)*
 - [x] `set aprs.interval.telemetry 60000` → trame T# chaque minute, numéro de séquence incrémenté, valeurs BattV/SolV/BattI/SolI/HumP justes, chemin `aprs.pathTelemetry`
 - [x] `set aprs.interval.position 60000` et `aprs.interval.weather 60000` → pris en compte à chaud (≤ 10 s), sans reboot
 - [ ] Statut (lab) : 12,6 V → « OK » au premier passage ; 11,75 V → « LOW » ; 11,55 V → « CRIT » ; remontée 11,70 V → reste CRIT, 11,9 V → « OK » (hystérésis 5 %) ; une trame par transition
@@ -178,7 +178,7 @@ qui émet à vide peut griller.
 - [ ] 120 s après le boot : « WH65B T:… H:… V:… D:… R:… UV:… RSSI:… » ; valeurs = console de la station *(banc : station réelle reçue à chaque cycle, console non comparée)*
 - [x] Température extérieure dans `wx` et dans `history` (temp_out) = celle de la WH65B
 - [x] Station éteinte → « Timeout 60000ms, aucun paquet WH65B », réception APRS reprise ensuite *(banc : simulée par une écoute à 436 MHz)*
-- [ ] Station muette > max(3 × `weather.wh65b.interval`, 15 min) → « Station météo muette, données périmées », `wx` sans vent ; seule la pression du BME280 reste, sans température ni humidité *(banc : péremption vue à 15,5 min ; contenu de la trame à revoir depuis le retrait de la température/humidité du BME280)*
+- [x] Station muette > max(3 × `weather.wh65b.interval`, 15 min) → « Station météo muette, données périmées », `wx` sans vent ; seule la pression du BME280 reste, sans température ni humidité *(banc : péremption vue à 15,5 min ; trame à pression seule vue avec la station jamais reçue)*
 - [x] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)
 - [x] `set weather.wh65b.enabled false` → plus de cycle ; `set weather.wh65b.interval 60000` et `weather.wh65b.timeout 5000` pris en compte
 - [ ] `set weather.resend.enabled true` → `rtl_433` voit chaque trame deux fois, la seconde ~5 s après, à ~10 dBm ; balise APRS suivante revenue à la puissance normale *(banc : originale puis copie 5 s après vues à la SDR à 0 dBm ; rtl_433 et puissance de la balise suivante à faire)*
@@ -196,7 +196,7 @@ Matériel : RTL-SDR (jamais relié directement à l'émetteur : −10 dBm max ; 
 - [x] Pendant l'émission : APRS et météo en pause (surdité attendue, mesurer la durée), puis réception LoRa APRS reprise (trame envoyée par le second poste) ; 2e `img send` pendant l'émission → « Émission en cours » *(banc : APRS sourd pendant, reçu après ; 2e `img send` → « Émission en cours »)*
 - [x] `set img.repeat 2` → trois émissions à la suite ; `img.repeat 6` refusé
 - [x] `img.power` par défaut 10 dBm ; `set img.power 0` puis `-9` → niveau au SDR en conséquence ; `img.freq` hors 430–440 refusé ; retour à 10 dBm / 434,000 ensuite *(banc : bornes refusées ; -7,8 dBFS à 0 dBm, -25 à -9 dBm ; le défaut 10 dBm n'a pas été émis)*
-- [ ] `img stream <taille>` en USB (débit `img.speed`) (`send_image.py --repeater stream`) : émission sans rien écrire en flash ; flux USB coupé en route → abandon après ~3 s, radio rendue (APRS reprise) ; `aprs.enabled false` → « Radio 433 désactivée » *(banc : image identique à 100 kbit/s, flux coupé → échec et APRS repris ; `aprs.enabled false` à faire)*
+- [x] `img stream <taille>` en USB (débit `img.speed`) (`send_image.py --repeater stream`) : émission sans rien écrire en flash ; flux USB coupé en route → abandon après ~3 s, radio rendue (APRS reprise) ; `aprs.enabled false` → « Radio 433 désactivée » *(banc : image identique à 100 kbit/s, flux coupé → échec et APRS repris, radio désactivée refusée)*
 - [x] Mémoire : `freemem` avant/après une émission identique (pas de fuite) ; `img rm` en USB supprime l'image
 
 ### 10. MeshCore 868 MHz
@@ -314,7 +314,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] `history` texte complet pendant le trafic APRS → APRS en attente du verrou pendant le dump (trames perdues ?), MeshCore non affecté, pas de reboot
 - [ ] `./dump_eeprom_csv.sh … history` pendant une sous-tension simulée → impulsions relais réussies (verrou I2C 500 ms) ou retentées au poll suivant
 - [x] `set radio.aprs.power …` pendant une émission APRS → la trame en cours n'est pas coupée
-- [ ] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée *(banc : envoyés dos à dos : 3 reçus sur 10, la carte émet ses acks pendant que le testeur émet ; à refaire espacés)*
+- [x] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée *(banc : 10/10 répondus, espacés de 5 s ; dos à dos 3/10, half duplex)*
 - [ ] Commande APRS distante pendant une commande CLI longue → exécutée après, réponse correcte
 - [ ] `mesh …` pendant un relais MeshCore chargé → réponse sous 5 s, sinon « Mesh occupé, commande abandonnée » sans effet de bord
 

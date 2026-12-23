@@ -13,9 +13,9 @@
 
 // Le compteur de reboots watchdog consécutifs vit dans un registre "scratch"
 // du périphérique watchdog (survit à un reset matériel, contrairement à la
-// RAM normale) : au-delà de WATCHDOG_MAX_CONSECUTIVE_REBOOTS, une tâche bloquée
-// ne redémarre plus la carte (le reste continue de fonctionner). Le chien reste
-// armé : un blocage dans setup() réessaie sans fin au lieu de figer la carte.
+// RAM normale) : au-delà de WATCHDOG_MAX_CONSECUTIVE_REBOOTS, les essais sont
+// espacés : une tâche bloquée ne redémarre la carte qu'une heure après le boot
+// (le reste fonctionne entre-temps). Un blocage dans setup() réessaie sans fin.
 
 extern EventLogHistory event_log_history;
 extern I2CBus i2c_bus;
@@ -26,6 +26,7 @@ extern I2CBus i2c_bus1;
 #define WATCHDOG_FEED_PERIOD_MS     2000
 #define WATCHDOG_HEALTHY_UPTIME_MS  (5UL * 60UL * 1000UL)  // 5 min sans blocage = boot considéré sain
 #define WATCHDOG_MAX_CONSECUTIVE_REBOOTS 5
+#define WATCHDOG_RETRY_DELAY_MS     (60UL * 60UL * 1000UL)  // entre deux essais, après trop de reboots
 
 #define WDT_SCRATCH_REBOOT_COUNT SCRATCH_WDT_REBOOT_COUNT
 
@@ -145,19 +146,21 @@ void watchdogEarlyInit() {
   rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
 }
 
+bool watchdogMustFeed(bool alive, uint32_t uptime_ms) {
+  return alive || (g_wdt_too_many_reboots && uptime_ms < WATCHDOG_RETRY_DELAY_MS);
+}
+
 void taskWatchdog(void* params) {
   (void)params;
 
   // Armement et comptabilité des reboots déjà faits en tête de setup() (watchdogEarlyInit).
-  bool tolerant = g_wdt_too_many_reboots;  // tâche bloquée : plus de reboot jusqu'à 5 min saines
-
   if (g_wdt_reboot_count > 0) {
     LOG_E(TAG, "Reboot cause par watchdog (#%lu)", (unsigned long)g_wdt_reboot_count);
     event_log_history.log(EVENT_WATCHDOG_REBOOT, (int32_t)g_wdt_reboot_count);
   }
-  if (tolerant) {
-    LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : une tâche bloquée ne redémarre plus la carte, "
-               "qui reste en mode dégradé",
+  if (g_wdt_too_many_reboots) {
+    LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : une tâche bloquée ne redémarrera la carte "
+               "qu'au bout d'une heure",
                (unsigned long)g_wdt_reboot_count);
     event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)g_wdt_reboot_count);
   } else {
@@ -188,19 +191,19 @@ void taskWatchdog(void* params) {
     checkI2cBus(i2c_watch[1], 1);
 
     const bool alive = allTasksAlive();
-    if (alive) {
-      rp2040.wdt_reset();
-    } else if (tolerant) {
-      rp2040.wdt_reset();
+    if (!alive) {
       healthy_uptime_timer.restart();  // il faut 5 min saines d'affilée
+    }
+    if (watchdogMustFeed(alive, millis())) {
+      rp2040.wdt_reset();
     } else {
       LOG_E(TAG, "Watchdog non nourri — reboot correcteur imminent (<=%dms)", WATCHDOG_TIMEOUT_MS);
     }
 
-    // Une série transitoire de reboots ne doit pas laisser la carte tolérante pendant des mois.
+    // Une série transitoire de reboots ne doit pas laisser les essais espacés pendant des mois.
     if (alive && !healthy_uptime_reached && healthy_uptime_timer.hasExpired()) {
       healthy_uptime_reached = true;
-      tolerant = false;
+      g_wdt_too_many_reboots = false;
       watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = 0;
       LOG_I(TAG, "Uptime sain : compteur de reboots watchdog remis à zéro");
       // Slot à l'essai (après un ota) : le bootloader revient à l'ancien tant qu'il n'est pas confirmé.

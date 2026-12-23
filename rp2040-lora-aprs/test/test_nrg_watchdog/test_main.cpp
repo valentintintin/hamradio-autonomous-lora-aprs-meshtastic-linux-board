@@ -81,6 +81,16 @@ static void test_watchdog_stays_armed_after_too_many_reboots() {
   TEST_ASSERT_EQUAL_UINT32(8000, rp2040.wdt_timeout_ms);
 }
 
+// Après trop de reboots : un essai par heure, jamais d'abandon.
+static void test_blocked_task_retries_once_per_hour_after_too_many() {
+  g_wdt_too_many_reboots = true;
+  TEST_ASSERT_TRUE(watchdogMustFeed(false, 59UL * 60UL * 1000UL));
+  TEST_ASSERT_FALSE(watchdogMustFeed(false, 60UL * 60UL * 1000UL));
+  TEST_ASSERT_TRUE(watchdogMustFeed(true, 2UL * 60UL * 60UL * 1000UL));
+  g_wdt_too_many_reboots = false;
+  TEST_ASSERT_FALSE(watchdogMustFeed(false, 1000));
+}
+
 static void test_sleep_zero_returns_without_heartbeat() {
   g_heartbeat_ms[HB_CLI] = 0;
   sleepWithHeartbeat(HB_CLI, 0);
@@ -113,6 +123,7 @@ int main() {
   RUN_TEST(test_other_reset_clears_counter);
   RUN_TEST(test_too_many_only_after_five_consecutive);
   RUN_TEST(test_watchdog_stays_armed_after_too_many_reboots);
+  RUN_TEST(test_blocked_task_retries_once_per_hour_after_too_many);
   RUN_TEST(test_voluntary_reboot_is_not_a_crash);
   RUN_TEST(test_weather_timeout_lowered_mid_listen_is_not_a_hang);
   RUN_TEST(test_sleep_zero_returns_without_heartbeat);

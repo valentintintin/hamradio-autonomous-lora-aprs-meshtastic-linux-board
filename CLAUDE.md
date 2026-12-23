@@ -56,8 +56,8 @@ Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`
 - **Watchdog logiciel** : chaque tâche appelle `heartbeat(HB_x)` ; seuils dans `task_watchdog.cpp`. Une attente longue
   utilise `sleepWithHeartbeat()`. Toute nouvelle attente ou commande lente doit rester sous son seuil.
 - **Watchdog matériel** : 8 s, armé en tête de `setup()`, nourri seulement si toutes les tâches sont vivantes.
-  Plus de 5 reboots watchdog consécutifs : une tâche bloquée ne redémarre plus la carte jusqu'à 5 min saines ;
-  le chien reste armé (un blocage dans `setup()` réessaie sans fin).
+  Plus de 5 reboots watchdog consécutifs : une tâche bloquée ne redémarre la carte qu'une heure après le boot,
+  jusqu'à 5 min saines ; un blocage dans `setup()` réessaie sans fin.
 - **Registres scratch** (`include/core/ScratchRegisters.h`) : survivent à un reset à chaud, pas à une coupure.
   Utilisés pour le compteur de reboots, l'état des relais et le compteur d'auto-réparation. pico-sdk réserve 4 à 7.
 

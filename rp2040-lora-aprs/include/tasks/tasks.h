@@ -51,6 +51,7 @@ bool imageStream(const char* args, Stream& in, Print& out, void (*beat)());
 void taskWatchdog(void* params);
 void watchdogEarlyInit();
 bool allTasksAlive();  // faux : une tâche n'a plus battu depuis son seuil (journalisée)
+bool watchdogMustFeed(bool alive, uint32_t uptime_ms);  // faux : laisser le chien redémarrer la carte
 extern uint32_t g_wdt_reboot_count;
 extern bool g_wdt_too_many_reboots;
 

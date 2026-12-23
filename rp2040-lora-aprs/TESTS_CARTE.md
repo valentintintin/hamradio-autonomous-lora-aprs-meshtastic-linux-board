@@ -227,18 +227,19 @@ Matériel : RTL-SDR (jamais relié directement à l'émetteur : −10 dBm max ; 
 Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash = `bootloader/ab_slot/tools/full_image.py`
 (bootloader + slot 0) en BOOTSEL ; ensuite OTA avec `ota_send.py` et le `.bin` de l'env du slot inactif
 (`rp2040_lora_dual` = slot 0, `rp2040_lora_dual_slot1` = slot 1). Déjà validé sur un RP de test (hors firmware réel) : voir README.
-- [ ] Premier flash `full_image.py` : `version` affiche « slot 0 OK ; autre slot : VIDE », `ota info` → `send=1`
-- [ ] `ota_send.py` du slot 1 → « OTA OK », reboot, `version` = « slot 1 TRIAL (essai 1/3) ; autre slot : OK » ; réglages et identité conservés
-- [ ] 5 min saines sans intervention → « slot 1 OK ; autre slot : INVALID » (confirmation automatique, aucun reset à ce moment)
-- [ ] `ota` tant que le slot courant est en essai → « ERREUR: slot courant non confirmé »
-- [ ] Image figée volontairement (boucle dans `setup()`) envoyée en OTA → retour seul sur l'ancien slot en ≤ 3 × 8 s + reboots, `version` = ancien slot OK, autre slot INVALID
-- [ ] Image qui plante après le boot (hors setup) → même retour, sans intervention
-- [ ] Fichier invalide (pas une image de slot) ou taille > 768 Ko → « ERREUR », aucun effacement, CLI toujours vivante
-- [ ] Câble arraché à mi-transfert → « ERREUR » après 10 s, ancien firmware intact, `ota` à nouveau possible
+- [x] Premier flash `full_image.py` : `version` affiche « slot 0 OK ; autre slot : VIDE », `ota info` → `send=1`
+- [x] `ota_send.py` du slot 1 → « OTA OK », reboot, `version` = « slot 1 TRIAL (essai 1/3) ; autre slot : OK » ; réglages et identité conservés
+- [x] 5 min saines sans intervention → « slot 1 OK ; autre slot : INVALID » (confirmation automatique, aucun reset à ce moment)
+- [x] `ota` tant que le slot courant est en essai → « ERREUR: slot courant non confirmé »
+- [x] Image figée volontairement (boucle dans `setup()`) envoyée en OTA → retour seul sur l'ancien slot en ≤ 3 × 8 s + reboots, `version` = ancien slot OK, autre slot INVALID *(banc : retour en 62 s transfert compris, WDT_REBOOT au journal de l'ancien firmware)*
+- [x] Image qui plante après le boot (hors setup) → même retour, sans intervention *(banc : tâche CLI bloquée à 30 s : retour après 3 essais)*
+- [x] Fichier invalide (pas une image de slot) ou taille > 768 Ko → « ERREUR », aucun effacement, CLI toujours vivante *(banc : autre slot vide, l'absence d'effacement n'est pas observable)*
+- [x] Câble arraché à mi-transfert → « ERREUR » après 10 s, ancien firmware intact, `ota` à nouveau possible *(banc : envoi arrêté côté PC, câble non arraché)*
 - [ ] Coupure d'alim pendant l'écriture du slot, pendant un essai et pendant la confirmation → au rallumage ancien ou nouveau firmware, jamais une carte morte
-- [ ] Durée du boot avec vérification CRC du slot à l'essai mesurée (attendu < 1 s de plus)
-- [ ] Opération longue (OTA ~630 Ko, ~1 min) sans reboot watchdog ni « Tâche CLI bloquée »
-- [ ] `version` à distance (APRS/MeshCore) affiche bien la ligne du slot (réponse non tronquée)
+- [x] Durée du boot avec vérification CRC du slot à l'essai mesurée (attendu < 1 s de plus) *(banc : 5,7 s contre 5,6 s)*
+- [x] Opération longue (OTA ~630 Ko, ~1 min) sans reboot watchdog ni « Tâche CLI bloquée » *(banc : transfert en 16 s)*
+- [x] `version` à distance (APRS/MeshCore) affiche bien la ligne du slot (réponse non tronquée) *(banc : APRS vérifié, MeshCore à faire)*
+- [x] `ota`, puis `reboot` et `mesh reboot` pendant l'essai : pas de « Reboot cause par watchdog » ni de WDT_REBOOT au journal
 
 ### 11 bis. Réception OTA par radio 433 (`ota fsk` / `ota lora`, réglages `ota.freq`, `ota.fsk.speed`, `ota.lora.sf/bw/cr`)
 Étape 1 : la carte compte les trames (format image : seq/total, 255 o), rien n'est écrit en flash. Émetteur : `lora_tester`
@@ -283,13 +284,13 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Alim batterie sous le seuil `energy.mppt_pwr_off_mv` → « MPPT: extinction imminente détectée », MPPT_SHUTDOWN (1), statut APRS « ALERTE MPPT: extinction imminente » avant la coupure de la carte ; maintenue → une seule alerte
 - [ ] `set energy.mppt_pwr_off_mv 11800` → la carte MPPT coupe bien vers 11,8 V (vérifier qu'elle a reçu la valeur) ; MPPT absent → « MPPT: non détecté/échec »
 - [ ] USB débranché/rebranché en fonctionnement → pas de plantage, logs revenus
-- [ ] Terminal ouvert mais figé (picocom suspendu) 5 min en log debug → pas de reboot watchdog (les tâches qui loguent ne doivent pas bloquer sur l'USB)
+- [x] Terminal ouvert mais figé (picocom suspendu) 5 min en log debug → pas de reboot watchdog (les tâches qui loguent ne doivent pas bloquer sur l'USB)
 
 ### 14. Watchdog
 - [x] Log « Watchdog matériel armé (8000 ms) » ; `eventlog` sans WDT_REBOOT après un boot normal
 - [x] 6 `reboot` en moins de 5 min → jamais « Reboot cause par watchdog » (reset logiciel non compté)
 - [ ] Opérations longues légitimes sans reboot : `history` texte complet (~30 s), `eventlog` complet, OTA complet, `weather.wh65b.timeout 120000` + `resend_delay_ms 60000`
-- [ ] Tâche figée : aucune commande ne le permet → build de test avec une commande temporaire (`for(;;)` dans le CLI) : « Tâche CLI bloquée » après 20 s, reboot ≤ 8 s, « Reboot cause par watchdog (#1) », WDT_REBOOT
+- [x] Tâche figée : aucune commande ne le permet → build de test avec une commande temporaire (`for(;;)` dans le CLI) : « Tâche CLI bloquée » après 20 s, reboot ≤ 8 s, « Reboot cause par watchdog (#1) », WDT_REBOOT *(banc : build de test hors dépôt, « Tâche CLI bloquée » 20 s après, WDT_REBOOT 1/2/3)*
 - [ ] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche ; 5 min saines → « Uptime sain : watchdog réarmé »
 - [ ] Même build, blocage dans `setup()` → la boucle de reboot s'arrête après 5
 

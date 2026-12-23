@@ -157,6 +157,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_only_spaces_message` | message d'espaces | 1 réponse |
 | `test_reply_length_bounded` | longueur de la réponse à `get` | 1 trame de moins de 200 octets |
 | `test_reply_has_no_newline_in_aprs_frame` | pas de saut de ligne dans un message APRS | ni `\n` ni `\r` dans la trame |
+| `test_version_reply_whole_and_on_one_line` | `version` par APRS | réponse entière (sous la limite radio), sur une seule ligne |
 | `test_telemetry_channels` | contenu des canaux de télémétrie | BattV, tension et courants solaire/batterie, HumP, booléens WiFi/Cam/Pi et nom du projet conformes aux mesures |
 | `test_telemetry_encodes_through_engine` | la télémétrie remplie s'encode | encodage `Ok`, trame de moins de 120 octets |
 | `test_weather_inside_only` | météo avec la station intérieure seule | température en °F (68), humidité, pression arrondie (1014), pas de vent ni pluie |

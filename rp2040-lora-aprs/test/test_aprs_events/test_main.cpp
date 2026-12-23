@@ -5,6 +5,7 @@
 #include <vector>
 #include <math.h>
 #include "aprs/AprsEventHandler.h"
+#include "cli/CommandHandler.h"
 #include "hal/chargers/ChargeControllerHal.h"
 #include "config/Settings.h"
 #include "SimWorld.h"
@@ -13,6 +14,7 @@ extern Settings settings;
 extern TelemetryData telemetry;
 extern AprsDispatcher aprs_dispatcher;
 extern ChargeControllerHal* active_charger;
+extern CommandHandler command_handler;
 
 struct FakeCharger : ChargeControllerHal {
   bool ok = true;
@@ -132,6 +134,18 @@ static void test_reply_has_no_newline_in_aprs_frame() {
   TEST_ASSERT_EQUAL(1, tx_frames.size());
   TEST_ASSERT_TRUE_MESSAGE(tx_frames[0].find('\n') == std::string::npos && tx_frames[0].find('\r') == std::string::npos,
                            "reponse APRS avec saut de ligne");
+}
+
+// « version » tient sur plusieurs lignes et finit par l'état du slot : rien ne doit manquer à distance.
+static void test_version_reply_whole_and_on_one_line() {
+  static char full[256];
+  command_handler.execute("version", full, sizeof(full));
+  TEST_ASSERT_TRUE_MESSAGE(strlen(full) + 1 < CLI_RADIO_REPLY_MAX_LEN, "version ne tient plus dans une reponse radio");
+  handler.onAprsMessageReceived("F4XYZ", "version");
+  pump(0);
+  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  TEST_ASSERT_TRUE(tx_frames[0].find('\n') == std::string::npos);
+  TEST_ASSERT_TRUE(tx_frames[0].find("Heap") != std::string::npos);
 }
 
 // ---------- fillTelemetryData ----------
@@ -305,6 +319,7 @@ int main() {
   RUN_TEST(test_only_spaces_message);
   RUN_TEST(test_reply_length_bounded);
   RUN_TEST(test_reply_has_no_newline_in_aprs_frame);
+  RUN_TEST(test_version_reply_whole_and_on_one_line);
   RUN_TEST(test_telemetry_channels);
   RUN_TEST(test_telemetry_encodes_through_engine);
   RUN_TEST(test_weather_inside_only);

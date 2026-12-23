@@ -33,6 +33,10 @@ void AprsEventHandler::onAprsMessageReceived(const char* from, const char* messa
     snprintf(reply, sizeof(reply), "Unknown: %.30s", cmd);
   }
 
+  // Un message APRS ne contient pas de saut de ligne (réponses à plusieurs lignes : version, list).
+  for (char* p = reply; *p; p++) {
+    if (*p == '\n' || *p == '\r') *p = ' ';
+  }
   if (reply[0]) {
     aprs_engine.sendMessage(from, reply);
   }

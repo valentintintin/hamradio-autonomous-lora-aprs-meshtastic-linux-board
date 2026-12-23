@@ -4,7 +4,8 @@
 
 class MeshcoreRepeater;
 
-constexpr size_t CLI_RADIO_REPLY_MAX_LEN = 100;
+// « version » doit tenir en entier (~130 au pire) ; le tampon de réponse MeshCore fait 161.
+constexpr size_t CLI_RADIO_REPLY_MAX_LEN = 150;
 
 class CommandHandler {
 public:

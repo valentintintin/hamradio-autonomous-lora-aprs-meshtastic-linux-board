@@ -19,11 +19,13 @@ struct MockCb : AprsEventCallback {
   std::vector<std::pair<std::string, std::string>> msgs;
   std::string status;
   int weather_calls = 0, telemetry_calls = 0;
+  bool pressure_only = false;
   void onAprsFrameReceived(const aprs::PacketLite& p, float, float) override { frames_from.push_back(p.source); }
   void onAprsMessageReceived(const char* from, const char* m) override { msgs.push_back({from, m}); }
   void fillStatusText(char* buf, size_t len) override { snprintf(buf, len, "%s", status.c_str()); }
   void fillWeatherData(aprs::Weather& w) override {
     weather_calls++;
+    if (pressure_only) { w.usePressure = true; w.pressure = 1006; return; }
     w.useTemperature = true; w.temperatureFahrenheit = 68;
     w.useHumidity = true; w.humidity = 55;
   }
@@ -545,6 +547,15 @@ static void test_send_weather_uses_callback_no_position() {
   TEST_ASSERT_TRUE(has(tx_frames[0], "h55"));
 }
 
+static void test_send_weather_pressure_only() {
+  cb.pressure_only = true;  // station muette : il reste la pression du BME280
+  TEST_ASSERT_TRUE(eng->sendWeather());
+  pump(0);
+  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  TEST_ASSERT_TRUE(has(tx_frames[0], "t..."));
+  TEST_ASSERT_TRUE(has(tx_frames[0], "b10060"));
+}
+
 static void test_send_weather_without_callback() {
   eng->setEventCallback(nullptr);
   TEST_ASSERT_FALSE(eng->sendWeather());  // aucune mesure : rien à émettre
@@ -704,6 +715,7 @@ int main() {
   RUN_TEST(test_send_ack);
   RUN_TEST(test_send_item);
   RUN_TEST(test_send_weather_uses_callback_no_position);
+  RUN_TEST(test_send_weather_pressure_only);
   RUN_TEST(test_send_weather_without_callback);
   RUN_TEST(test_telemetry_sequence_increments);
   RUN_TEST(test_telemetry_uses_telemetry_path);

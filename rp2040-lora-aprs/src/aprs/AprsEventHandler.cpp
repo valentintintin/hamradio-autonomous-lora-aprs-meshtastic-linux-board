@@ -68,14 +68,9 @@ void AprsEventHandler::fillTelemetryData(aprs::Telemetry& telemetryAprs) {
 }
 
 void AprsEventHandler::fillWeatherData(aprs::Weather& weather) {
-  // Pression nulle : BME280 absent ou muet, rien à publier (un 0 passerait pour une mesure).
+  // BME280 dans le boîtier : seule sa pression vaut pour l'extérieur (température et humidité faussées).
+  // Pression nulle : absent ou muet (un 0 passerait pour une mesure).
   if (telemetry.weather_inside.pressure_hpa > 0) {
-    weather.useTemperature = true;
-    weather.temperatureFahrenheit = (int16_t)(telemetry.weather_inside.base.temperature_c * 9.0 / 5.0 + 32.0);
-
-    weather.useHumidity = true;
-    weather.humidity = (uint8_t)telemetry.weather_inside.base.humidity;
-
     weather.usePressure = true;
     weather.pressure = (uint16_t)lroundf(telemetry.weather_inside.pressure_hpa);  // hPa entiers : la lib code x10 elle-même
   }

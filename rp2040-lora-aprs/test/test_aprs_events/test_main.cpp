@@ -182,16 +182,15 @@ static void test_telemetry_encodes_through_engine() {
 
 // ---------- fillWeatherData ----------
 
-static void test_weather_inside_only() {
+static void test_weather_inside_gives_pressure_only() {
   telemetry.weather_inside.base.temperature_c = 20.0f;
   telemetry.weather_inside.base.humidity = 55.0f;
   telemetry.weather_inside.pressure_hpa = 1013.6f;
   telemetry.weather_outside.is_valid = false;
   aprs::Weather w;
   handler.fillWeatherData(w);
-  TEST_ASSERT_TRUE(w.useTemperature);
-  TEST_ASSERT_EQUAL(68, w.temperatureFahrenheit);
-  TEST_ASSERT_EQUAL(55, w.humidity);
+  TEST_ASSERT_FALSE(w.useTemperature);  // mesures du boîtier : jamais publiées comme météo
+  TEST_ASSERT_FALSE(w.useHumidity);
   TEST_ASSERT_TRUE(w.usePressure);
   TEST_ASSERT_EQUAL(1014, w.pressure);     // arrondi, hPa entiers
   TEST_ASSERT_FALSE(w.useWindSpeed);
@@ -222,8 +221,8 @@ static void test_weather_station_without_bme() {
 }
 
 static void test_weather_negative_temperature() {
-  telemetry.weather_inside.base.temperature_c = -10.0f;
-  telemetry.weather_inside.pressure_hpa = 900.0f;
+  telemetry.weather_outside.is_valid = true;
+  telemetry.weather_outside.base.temperature_c = -10.0f;
   aprs::Weather w;
   handler.fillWeatherData(w);
   TEST_ASSERT_EQUAL(14, w.temperatureFahrenheit);
@@ -322,7 +321,7 @@ int main() {
   RUN_TEST(test_version_reply_whole_and_on_one_line);
   RUN_TEST(test_telemetry_channels);
   RUN_TEST(test_telemetry_encodes_through_engine);
-  RUN_TEST(test_weather_inside_only);
+  RUN_TEST(test_weather_inside_gives_pressure_only);
   RUN_TEST(test_weather_without_any_sensor);
   RUN_TEST(test_weather_station_without_bme);
   RUN_TEST(test_weather_negative_temperature);

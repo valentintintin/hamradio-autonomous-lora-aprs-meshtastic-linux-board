@@ -66,8 +66,8 @@ bool AprsEngine::sendWeather() {
   if (_event_cb) {
     _event_cb->fillWeatherData(weather);
   }
-  if (!weather.useTemperature) {
-    return false;  // aucun capteur : pas de rapport
+  if (!weather.useTemperature && !weather.usePressure) {
+    return false;  // aucune mesure : pas de rapport
   }
 
   // Rapport sans position ni symbole : n'écrase pas l'icône de la trame position.

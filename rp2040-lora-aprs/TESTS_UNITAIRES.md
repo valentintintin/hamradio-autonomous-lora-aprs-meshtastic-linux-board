@@ -446,6 +446,7 @@ BME280 (`Bme280Hal`) et tâche capteurs, sur le monde simulé.
 |---|---|---|
 | `test_bme_query_requires_init` | `query` refusée tant que le capteur n'est pas initialisé | `query` faux, la structure n'est pas modifiée |
 | `test_bme_query_units` | conversion d'unités (Pa vers hPa) | température -12,5, humidité 63, pression 1021,7 hPa |
+| `test_bme_unplugged_is_reported_and_recovers` | un BME280 débranché à chaud est signalé, puis relu après rebranchement | `query` faux et pression à 0 tant qu'il manque, mesures revenues ensuite |
 | `test_sensor_task_updates_telemetry` | la tâche capteurs recopie la mesure dans la télémétrie et suit ses changements | température/pression intérieures = valeurs simulées, `last_update_ms` non nul puis croissant après changement de température, `uptime_s` cohérent |
 
 ## test_misc_weather_task
@@ -482,7 +483,7 @@ Briques bas niveau : `ThresholdDebounce` (seuils temporisés), `I2CBus` (verrou,
 | `test_jump_from_max_to_min_goes_through_armed` | pas de passage direct de `Max` à `Min` sans confirmation | `Max` confirmé, puis valeur basse : `MinArmed` |
 | `test_changing_threshold_drops_confirmed_state` | changer un seuil invalide l'état confirmé | `Min` devient `Normal` avec `setMinValue(40)` ; même valeur : sans effet |
 | `test_i2c_lock_contention_and_recover` | verrou I2C tenu : un autre thread ne l'obtient pas et `recover` ne redémarre pas un bus tenu | `lock(30 ms)` faux, `recover` faux (après 500 ms) ; après `unlock`, `recover` vrai |
-| `test_i2c_native_wire_nacks_everything` | `Wire` natif ne répond à aucune adresse | `scan` ne détecte rien, `probe` faux |
+| `test_i2c_native_wire_nacks_everything` | `Wire` natif ne répond à aucune adresse (BME280 simulé retiré) | `scan` ne détecte rien, `probe` faux |
 | `test_i2c_probe_reports_busy_when_lock_taken` | `probe` distingue « bus occupé » d'une panne | verrou pris : `probe` faux et `busy` vrai ; verrou libre : `busy` faux |
 | `test_pulse_returns_to_inverse_level` | l'impulsion revient au niveau inverse de celui demandé | niveau haut : sortie 0 ; niveau bas : sortie bit 5 à 1 (repos haut), même si déjà haute |
 | `test_pulse_high_during_delay` | la broche reste au niveau actif pendant la durée d'impulsion | bit 2 à 1 en milieu d'impulsion (80 ms) |

@@ -95,6 +95,7 @@ static void test_i2c_lock_contention_and_recover() {
 }
 
 static void test_i2c_native_wire_nacks_everything() {
+  SimWorld::instance().temperature_c = -300.0f;  // BME280 simulé absent : le seul à répondre
   i2c_bus.begin();
   i2c_bus.scan();
   TEST_ASSERT_FALSE(i2c_bus.hasDetected());

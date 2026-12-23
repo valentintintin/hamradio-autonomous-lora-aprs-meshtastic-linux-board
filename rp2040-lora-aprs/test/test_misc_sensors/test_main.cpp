@@ -36,6 +36,23 @@ static void test_bme_query_units() {
   TEST_ASSERT_FLOAT_WITHIN(0.1f, 1021.7f, d.pressure_hpa);  // Pa -> hPa
 }
 
+static void test_bme_unplugged_is_reported_and_recovers() {
+  auto& w = SimWorld::instance();
+  { std::lock_guard<std::mutex> l(w.mutex); w.temperature_c = 20.0f; w.pressure_hpa = 1008.0f; }
+  Bme280Hal h(i2c_bus);
+  TEST_ASSERT_TRUE(h.begin());
+  WeatherDataBme d = {};
+  TEST_ASSERT_TRUE(h.query(d));
+
+  { std::lock_guard<std::mutex> l(w.mutex); w.temperature_c = -300.0f; }  // débranché
+  TEST_ASSERT_FALSE(h.query(d));
+  TEST_ASSERT_EQUAL_FLOAT(0, d.pressure_hpa);  // pas de vieille pression
+
+  { std::lock_guard<std::mutex> l(w.mutex); w.temperature_c = 20.0f; }  // rebranché
+  TEST_ASSERT_TRUE(h.query(d));
+  TEST_ASSERT_FLOAT_WITHIN(0.1f, 1008.0f, d.pressure_hpa);
+}
+
 static void test_sensor_task_updates_telemetry() {
   auto& w = SimWorld::instance();
   { std::lock_guard<std::mutex> l(w.mutex); w.temperature_c = 7.0f; w.humidity_pct = 41.0f; w.pressure_hpa = 990.0f; }
@@ -63,6 +80,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_bme_query_requires_init);
   RUN_TEST(test_bme_query_units);
+  RUN_TEST(test_bme_unplugged_is_reported_and_recovers);
   RUN_TEST(test_sensor_task_updates_telemetry);
   int r = UNITY_END();
   fflush(stdout);

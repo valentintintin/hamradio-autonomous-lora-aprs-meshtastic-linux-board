@@ -30,6 +30,15 @@ def readline(s, timeout=10):
     raise SystemExit("timeout : pas de réponse de la carte")
 
 
+def reply(s, expected, timeout=10):
+    """Attend la réponse à « ota » : les lignes de log qui arrivent entre-temps sont sautées."""
+    end = time.time() + timeout
+    while True:
+        line = readline(s, end - time.time())
+        if line == expected or line.startswith("ERREUR"):
+            return line
+
+
 with serial.Serial(a.port, a.baud, timeout=1) as s:
     s.reset_input_buffer()
     s.write(b"ota info\n")
@@ -47,7 +56,7 @@ with serial.Serial(a.port, a.baud, timeout=1) as s:
     print("carte : slot %s (%s) -> envoi de %s (%d octets)" % (info["slot"], info["state"], path, len(data)))
 
     s.write(b"ota %d\n" % len(data))
-    line = readline(s)
+    line = reply(s, "OK")
     if line != "OK":
         raise SystemExit(line)
     for i in range(0, len(data), 256):
@@ -55,6 +64,6 @@ with serial.Serial(a.port, a.baud, timeout=1) as s:
         s.flush()
         print("\r%3d %%" % (100 * min(i + 256, len(data)) // len(data)), end="", file=sys.stderr)
     print(file=sys.stderr)
-    line = readline(s, 60)
+    line = reply(s, "OTA OK", 60)
     print(line)
     sys.exit(0 if line == "OTA OK" else 1)

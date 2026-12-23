@@ -5,7 +5,7 @@
 
 // Longueur fixe d'une trame WH65B (utilisée par le mode FSK ici, et par le
 // décodeur FineOffsetWH65B côté tâche météo).
-#define WH65B_PAYLOAD_LEN 27
+#define WH65B_PAYLOAD_LEN 17
 
 typedef struct {
     int id;

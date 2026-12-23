@@ -100,9 +100,9 @@ static void sendWh65b(float t, int hum, int dir, float avg, float gust, float ra
   if (!d.crc_ok) { Serial.println("WX err encodage"); return; }
 
   // Mêmes réglages que Radio433HwReal::switchToFskWh65bWeather ; préambule 32 bits pour une émission plus franche.
-  uint8_t sync[] = {0xAA, 0x2D};
+  uint8_t sync[] = {0x2D, 0xD4};
   radio.clearPacketReceivedAction();
-  int16_t st = radio.beginFSK(freq, 8.21f, 57.136f, 270.0f, power_dbm, 32, 1.8f);
+  int16_t st = radio.beginFSK(freq, 17.24f, 35.7f, 270.0f, power_dbm, 32, 1.8f);
   if (st == RADIOLIB_ERR_NONE) st = radio.setEncoding(RADIOLIB_ENCODING_NRZ);
   if (st == RADIOLIB_ERR_NONE) st = radio.setCRC(0);
   if (st == RADIOLIB_ERR_NONE) st = radio.fixedPacketLengthMode(WH65B_PAYLOAD_LEN);

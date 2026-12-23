@@ -467,6 +467,7 @@ Décodeur de trames de la station météo Fine Offset WH65B (`FineOffsetWH65B::d
 | `test_rain` | compteur de pluie 16 bits | 256*0,254 mm ; 65535*0,254 mm (compteur plein = valeur) |
 | `test_uv_index_boundaries` | bornes de conversion UV brut vers indice UVI | 0 et 432 : 0 ; 433 et 851 : 1 ; 852 : 2 ; 5029 : 12 ; 5030 et 0xFFFE : 13 ; `uv` brut conservé |
 | `test_light` | luminosité en lux | 100000 -> 10000,0 lux ; 0 reste 0 lux valide |
+| `test_real_station_frame` | trame captée au SDR sur la station réelle | CRC et somme bons, id 0x9A, 19,4 °C, 56 %, vent 222° |
 
 ## test_nrg_core
 Briques bas niveau : `ThresholdDebounce` (seuils temporisés), `I2CBus` (verrou, récupération, sonde) et impulsions de `Tca9555Hal::pulsePin`.

@@ -11,11 +11,12 @@ extern Settings settings;
 
 #define TAG "APRS-RADIO"
 
-#define WH65B_BITRATE     8.21f
-#define WH65B_FREQ_DEV    57.136f
+// Mesurés au SDR sur la station réelle.
+#define WH65B_BITRATE     17.24f
+#define WH65B_FREQ_DEV    35.7f
 #define WH65B_RX_BW       270.0f
-#define WH65B_SYNC_WORD_0 0xAA
-#define WH65B_SYNC_WORD_1 0x2D
+#define WH65B_SYNC_WORD_0 0x2D
+#define WH65B_SYNC_WORD_1 0xD4
 
 // RadioLib exige un pointeur de fonction C brut pour setPacketReceivedAction()
 static TaskHandle_t fsk_waiting_task = nullptr;

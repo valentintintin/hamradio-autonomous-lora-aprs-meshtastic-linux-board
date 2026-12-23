@@ -174,7 +174,7 @@ qui émet à vide peut griller.
 ### 9. Météo WH65B (FSK 433,92 MHz par défaut, réglage `weather.wh65b.freq`)
 - [ ] `set weather.wh65b.freq 434.0` → au cycle météo suivant, écoute (et retransmission si `weather.resend.enabled`) sur 434,000 MHz au SDR ; une trame du testeur (`wx …` sur 434.000) est décodée ; `433.92` rétabli ensuite ; `868` refusé
 - [ ] 120 s après le boot : « WH65B T:… H:… V:… D:… R:… UV:… RSSI:… » ; valeurs = console de la station
-- [ ] Température extérieure dans `wx` et dans `history` (temp_out) = celle de la WH65B **(échec attendu : task_weather ne recopie ni température ni humidité, on émet 0 °C / 32 °F)**
+- [ ] Température extérieure dans `wx` et dans `history` (temp_out) = celle de la WH65B
 - [ ] Station éteinte → « Timeout 60000ms, aucun paquet WH65B », réception APRS reprise ensuite
 - [ ] Station éteinte 1 h → `wx` renvoie encore l'ancien vent (`is_valid` n'est jamais remis à faux) : décider d'une péremption
 - [ ] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)

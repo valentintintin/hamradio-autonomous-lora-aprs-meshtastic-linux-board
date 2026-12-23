@@ -75,7 +75,7 @@ static void test_three_failed_reinits_trigger_one_reboot() {
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, HEAL, "reboot trop tôt");
   radioHealthReinit(RADIO_ID_MESH, false);
   TEST_ASSERT_EQUAL_UINT32(1, HEAL);
-  // REINIT limité à 1/h ; DEAD_REBOOT journalisé à chaque fois
+  // REINIT limité à 1/h ; DEAD_REBOOT journalisé avec le reboot
   TEST_ASSERT_EQUAL_UINT16(ev + 2, events());
 }
 
@@ -115,8 +115,10 @@ static void test_rearmed_event_rate_limited() {
 static void test_dead_radio_at_reboot_limit_stays_up() {
   HEAL = 3;  // quota épuisé
   radioHealthOk(RADIO_ID_MESH);
+  const auto ev = events();
   for (int i = 0; i < 4; i++) radioHealthReinit(RADIO_ID_MESH, false);
   TEST_ASSERT_EQUAL_UINT32(3, HEAL);
+  TEST_ASSERT_EQUAL_UINT16_MESSAGE(ev, events(), "pas de DEAD_REBOOT sans reboot");
 }
 
 int main() {

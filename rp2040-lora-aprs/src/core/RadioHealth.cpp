@@ -54,7 +54,9 @@ void radioHealthReinit(RadioId id, bool ok) {
 
   if (!ok && ++s_fails[id] >= RADIO_REINIT_MAX_FAILS) {
     LOG_E(TAG, "Radio %ld irrécupérable : reboot", (long)id);
-    event_log_history.log(EVENT_RADIO_DEAD_REBOOT, (int32_t)id);
-    selfHealReboot();
+    // Journalisé seulement si le reboot part : en mode dégradé, un événement par minute écraserait le journal.
+    if (selfHealReboot()) {
+      event_log_history.log(EVENT_RADIO_DEAD_REBOOT, (int32_t)id);
+    }
   }
 }

@@ -538,7 +538,7 @@ Choix de la tension batterie dans `taskEnergy`, observé par la coupure sous-ten
 | `test_success_resets_failure_streak` | une réinitialisation réussie remet la série d'échecs à zéro | 2 échecs, 1 succès, 2 échecs : aucun reboot |
 | `test_ok_resets_failure_streak_and_radios_are_independent` | `radioHealthOk` remet la série à zéro et chaque radio a son compteur | aucun reboot (compteur 0) malgré 3 échecs répartis entre APRS et mesh |
 | `test_rearmed_event_rate_limited` | l'événement « radio réarmée » est limité par radio | 3 appels mesh : +1 événement ; un appel APRS : +1 de plus |
-| `test_dead_radio_at_reboot_limit_stays_up` | radio morte avec quota de reboots épuisé : pas de reboot | compteur reste à 3 après 4 échecs |
+| `test_dead_radio_at_reboot_limit_stays_up` | radio morte avec quota de reboots épuisé : pas de reboot | compteur reste à 3 après 4 échecs, aucun `RADIO_DEAD_REBOOT` au journal |
 
 ## test_nrg_selfheal_warm
 `SelfHeal` après un reset à chaud.

@@ -5,7 +5,7 @@
 ### Dans le code
 - [x] Review du code touchant à FreeRtos (communication entre tâches, bloquages etc)
 - [ ] Fréquence CPU réduite pour consommer moins : à mesurer, tester l'APRS et la météo d'abord (48 ou 96 MHz)
-- [ ] OTA radio FSK : avec un émetteur décalé de 8,5 kHz (testeur), rien n'est reçu à 50 kbit/s et moins. Cause probable, non vérifiée : déviation (`ImageFsk.cpp`) trop petite devant l'écart, le SX126x n'ayant pas de correction de fréquence en FSK (élargir le filtre seul ne suffirait pas). Avec un E22 à TCXO, seul 12 kbit/s resterait juste
+- [x] OTA radio FSK : avec un émetteur décalé de 8,5 kHz (testeur), rien n'est reçu à 50 kbit/s et moins. Cause probable, non vérifiée : déviation (`ImageFsk.cpp`) trop petite devant l'écart, le SX126x n'ayant pas de correction de fréquence en FSK (élargir le filtre seul ne suffirait pas). Avec un E22 à TCXO, seul 12 kbit/s resterait juste. Accepté tel quel : 100 kbit/s (défaut) suffit
 - [ ] APRS : « Radio hors RX depuis plus de 8000 ms » à chaque première rafale de balises (faux positif, `err_flags` reste levé dans `json`)
 
 ### Pour un déploiement sans encombres
@@ -50,7 +50,7 @@ qui émet à vide peut griller.
 - [x] Durée du boot chronométrée (attendu < 10 s : 2 s d'attente USB + 3 s de détection VE.Direct) ; aucune étape seule > 8 s
 - [ ] Démarrage sur l'alimentation seule, USB débranché : la carte tourne (balise reçue 90 s après), aucun blocage sur le port série
 - [x] Après chaque flash d'un firmware dont `Settings` a changé : `defaults` → « Défauts chargés (non sauvé) », `save` → « Sauvegardé », `reboot`, `list` sans valeur absurde
-- [ ] Même « Repeater ID » MeshCore après `reboot`, après coupure d'alim, après `defaults`+`save` *(banc : identique après `reboot` et `defaults`+`save`, coupure à faire)*
+- [x] Même « Repeater ID » MeshCore après `reboot`, après coupure d'alim, après `defaults`+`save` *(banc : identique après `reboot` et `defaults`+`save`, et coupure)*
 
 ### 2. Commandes CLI générales
 - [x] `help` → les 6 lignes d'aide ; `version` → « v0.1.0 / MC … | … | F4HVV » + Up/Heap ; `uptime` → secondes croissantes
@@ -73,7 +73,7 @@ qui émet à vide peut griller.
 - [x] Booléen : `set aprs.digipeat off`/`on`/`0`/`1`/`TRUE` acceptés ; `oui` → « Booléen invalide 'oui' (true/false) »
 - [x] Énumération : `set system.log_level debug` → « Log: debug » immédiat ; `verbose` → « Invalide 'verbose', choix: none/error/warn/info/debug/trace »
 - [x] Clé inconnue `set foo 1` → « Inconnue: foo »
-- [ ] `set` sans `save` puis `reboot` → ancienne valeur ; avec `save` → nouvelle valeur conservée après reboot ET après coupure totale *(banc : reboot vérifié, coupure totale à faire)*
+- [x] `set` sans `save` puis `reboot` → ancienne valeur ; avec `save` → nouvelle valeur conservée après reboot ET après coupure totale *(banc : reboot et coupure totale vérifiés)*
 - [ ] `save` avec l'EEPROM débranchée → « Sauvegardé » (LittleFS seul), puis EEPROM rebranchée + `save` → copie EEPROM à jour (test §1 n° 2)
 - [x] `set aprs.enabled false` ou `set mesh.enabled false` → « Reboot requis », rien ne change avant `save`+`reboot` ; valeur invalide (`maybe`) → refusée
 - [ ] Réglages croisés non vérifiés : `set relay.1.min_mv 12500` + `set relay.1.restore_mv 12000` accepté → observer le comportement (oscillation ?) puis décider d'une validation *(banc : accepté, pas d'oscillation observable sans alim réglable)*
@@ -86,7 +86,7 @@ qui émet à vide peut griller.
 ### 4. Horloge (RTC RX8025T)
 - [x] `clockdate 20/12/26 14:30:00` → « RTC: 20/12/2026 14:30:00 UTC », horodatage des logs à jour
 - [x] Format faux `clockdate 2026-12-20` → « Usage: clockdate JJ/MM/AA HH:MM:SS » ; date impossible `31/02/26 25:00:00` → observer (refusée : « Usage »)
-- [ ] `reboot` puis coupure d'alim de 5 min → heure conservée (sauvegarde RTC), « Horloge RP2040 synchronisée depuis la puce RX8025T » *(banc : heure conservée au reboot, coupure à faire)*
+- [x] `reboot` puis coupure d'alim de 5 min → heure conservée (sauvegarde RTC), « Horloge RP2040 synchronisée depuis la puce RX8025T » *(banc : heure conservée au reboot et après 6 min de coupure ; ligne de log au boot non vue)*
 - [ ] Sauvegarde RTC vidée (pile/supercap retirée, alim coupée) → « heure non fiable (VLF) » ; `wx` part sans horodatage ; `clockdate` efface le VLF
 - [ ] RTC débranchée au boot → « Puce RX8025T non détectée » ; rebranchée à chaud → synchronisée dans la minute (relance toutes les 60 s)
 - [ ] Dérive sur 72 h comparée à un PC NTP (attendu : quelques secondes)
@@ -101,7 +101,7 @@ qui émet à vide peut griller.
 - [x] `./dump_eeprom_csv.sh /dev/ttyACM0 history 5` → CSV de 5 lignes ; dump complet chronométré (~10 s)
 - [x] `eventlog 20` → événements produits pendant les tests (codes lisibles, horodatage UTC correct) ; `eventlog clear` ; `./dump_eeprom_csv.sh … eventlog`
 - [x] `set system.event_log.enabled false` puis `relay 1 on` → aucun événement ajouté ; remettre `true`
-- [ ] Coupure d'alim → nombre de records identique au redémarrage (« Historique: N/M records ») *(banc : identique après reboot, coupure à faire)*
+- [x] Coupure d'alim → nombre de records identique au redémarrage (« Historique: N/M records ») *(banc : identique après reboot et coupure)*
 - [ ] EEPROM absente au boot → « EEPROM non détectée », `history` → « Historique indisponible », `eventlog` → « Eventlog indisponible », reste du firmware normal
 - [ ] EEPROM débranchée à chaud → « Erreur écriture record » en W au prochain enregistrement, pas de blocage ; rebranchée → écritures reprises
 - [x] Station météo éteinte ou muette > 3 × `weather.wh65b.interval` → les records suivants ont `temp_out` et `hum_out` vides dans `history` (sentinelle INT16_MIN / 0xFF en binaire) ; station rallumée → valeurs revenues *(banc : `temp_out`/`hum_out` vides, écoute à 436 MHz)*

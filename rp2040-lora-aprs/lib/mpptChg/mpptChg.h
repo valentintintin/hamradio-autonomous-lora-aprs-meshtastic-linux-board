@@ -105,12 +105,9 @@ private:
     bool _Write8(uint8_t reg, uint8_t val);
     bool _Write16(uint8_t reg, uint16_t val);
 
-    TwoWire &wire = Wire;
+    TwoWire *wire = &Wire;
     int alertPin;
     int nightPin;
-#ifndef ARDUINO
-    int linuxI2cFd;
-#endif
 };
 
 #endif // MPPT_CHG_H_

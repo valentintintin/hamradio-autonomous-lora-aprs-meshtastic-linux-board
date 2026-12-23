@@ -6,34 +6,21 @@
 #include "mpptChg.h"
 #include <stdbool.h>
 
-#ifdef ARDUINO
 #include "Arduino.h"
 #include "Wire.h"
-#else
-#include "wiringPi.h"
-#include "wiringPiI2C.h"
-#endif
 
 mpptChg::mpptChg() { alertPin = -1; nightPin = -1; }
 mpptChg::mpptChg(int aPin) { alertPin = aPin; nightPin = -1; }
 mpptChg::mpptChg(int aPin, int nPin) { alertPin = aPin; nightPin = nPin; }
 
 bool mpptChg::begin() {
-#ifdef ARDUINO
     return begin(Wire);
-#else
-    if (alertPin != -1) pinMode(alertPin, INPUT);
-    if (nightPin != -1) pinMode(nightPin, INPUT);
-    uint16_t val;
-    linuxI2cFd = wiringPiI2CSetup(MPPT_CHG_I2C_ADDR);
-    return (linuxI2cFd != -1) && _Read16(0, &val) && val > 0;
-#endif
 }
 
 bool mpptChg::begin(TwoWire &wire) {
     if (alertPin != -1) pinMode(alertPin, INPUT);
     if (nightPin != -1) pinMode(nightPin, INPUT);
-    this->wire = wire;
+    this->wire = &wire;
     uint16_t val;
     return _Read16(0, &val) && val > 0;
 }
@@ -141,67 +128,44 @@ bool mpptChg::isPowerEnabled(bool* val) {
 
 // Private
 bool mpptChg::_Read8(uint8_t reg, uint8_t* val) {
-#ifdef ARDUINO
-    wire.beginTransmission(MPPT_CHG_I2C_ADDR);
-    wire.write(reg);
-    int retVal = wire.endTransmission();
+    wire->beginTransmission(MPPT_CHG_I2C_ADDR);
+    wire->write(reg);
+    int retVal = wire->endTransmission();
     if (retVal == 0) {
-        retVal = wire.requestFrom(MPPT_CHG_I2C_ADDR, 1);
-        if (retVal == 1) { *val = (uint8_t)wire.read(); return true; }
+        retVal = wire->requestFrom(MPPT_CHG_I2C_ADDR, 1);
+        if (retVal == 1) { *val = (uint8_t)wire->read(); return true; }
     }
     return false;
-#else
-    int retVal = wiringPiI2CReadReg8(linuxI2cFd, (int)reg);
-    if (retVal != -1) { *val = (uint8_t)retVal; return true; }
-    return false;
-#endif
 }
 
 bool mpptChg::_Read16(uint8_t reg, uint16_t* val) {
-#ifdef ARDUINO
-    wire.beginTransmission(MPPT_CHG_I2C_ADDR);
-    wire.write(reg);
-    int retVal = wire.endTransmission();
+    wire->beginTransmission(MPPT_CHG_I2C_ADDR);
+    wire->write(reg);
+    int retVal = wire->endTransmission();
     if (retVal == 0) {
-        retVal = wire.requestFrom(MPPT_CHG_I2C_ADDR, 2);
+        retVal = wire->requestFrom(MPPT_CHG_I2C_ADDR, 2);
         if (retVal == 2) {
-            *val = (uint16_t)wire.read() << 8;
-            *val |= (uint16_t)wire.read();
+            *val = (uint16_t)wire->read() << 8;
+            *val |= (uint16_t)wire->read();
             return true;
         }
     }
     return false;
-#else
-    int retVal = wiringPiI2CReadReg16(linuxI2cFd, (int)reg);
-    if (retVal != -1) {
-        *val = (uint16_t)((retVal & 0xFF) << 8) | ((retVal >> 8) & 0xFF);
-        return true;
-    }
-    return false;
-#endif
 }
 
 bool mpptChg::_Write8(uint8_t reg, uint8_t val) {
-#ifdef ARDUINO
-    wire.beginTransmission(MPPT_CHG_I2C_ADDR);
-    wire.write(reg);
-    wire.write(val);
-    return (wire.endTransmission() == 0);
-#else
-    return (wiringPiI2CWriteReg8(linuxI2cFd, (int)reg, (int)val) >= 0);
-#endif
+    wire->beginTransmission(MPPT_CHG_I2C_ADDR);
+    wire->write(reg);
+    wire->write(val);
+    return (wire->endTransmission() == 0);
 }
 
 bool mpptChg::_Write16(uint8_t reg, uint16_t val) {
-#ifdef ARDUINO
-    wire.beginTransmission(MPPT_CHG_I2C_ADDR);
-    wire.write(reg);
-    wire.write(val >> 8);
-    wire.write(val & 0xFF);
-    return (wire.endTransmission() == 0);
-#else
-    return (wiringPiI2CWriteReg16(linuxI2cFd, (int)reg, (int)((val >> 8) | ((val & 0xFF) << 8))) >= 0);
-#endif
+    wire->beginTransmission(MPPT_CHG_I2C_ADDR);
+    wire->write(reg);
+    wire->write(val >> 8);
+    wire->write(val & 0xFF);
+    return (wire->endTransmission() == 0);
 }
 
 const char *mpptChg::getStatusAsString(uint16_t s) {

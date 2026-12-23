@@ -66,6 +66,9 @@ bool AprsEngine::sendWeather() {
   if (_event_cb) {
     _event_cb->fillWeatherData(weather);
   }
+  if (!weather.useTemperature) {
+    return false;  // aucun capteur : pas de rapport
+  }
 
   // Rapport sans position ni symbole : n'écrase pas l'icône de la trame position.
   // RTC pas réglée (année < année de compilation) : on omet l'horodatage plutôt que d'envoyer une fausse date.

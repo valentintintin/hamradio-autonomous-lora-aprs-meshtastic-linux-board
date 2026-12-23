@@ -116,7 +116,7 @@ qui émet à vide peut griller.
 - [ ] Victron branché après le boot → non détecté jusqu'au prochain reboot (détection au boot seulement) : à savoir
 - [ ] MPPT et Victron tous deux présents → MPPT retenu ; aucun des deux → « repli sur l'INA3221 » ; rien du tout → « Aucun chargeur solaire détecté », statut APRS « UNK »
 - [ ] BME280 : température à ±1 °C du thermomètre, humidité plausible, pression ≈ pression station locale
-- [ ] BME280 absent → la trame `wx` part avec 0 °C/0 %/0 hPa ? (à vérifier : envoie-t-on des valeurs fausses)
+- [ ] BME280 absent et station muette → `wx` répond « Échec envoi météo », rien n'est émis ; BME280 absent et station reçue → trame sans champ pression
 
 ### 7. Relais (TCA9555, relais bistables)
 - [ ] `relay 1 on` / `relay 1 off` → « Relais 1=ON (manuel) », bascule au multimètre (continuité) ; idem relais 2, 3, 4 ; événement RELAY_MANUAL_SET

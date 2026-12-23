@@ -547,9 +547,9 @@ static void test_send_weather_uses_callback_no_position() {
 
 static void test_send_weather_without_callback() {
   eng->setEventCallback(nullptr);
-  TEST_ASSERT_TRUE(eng->sendWeather());
+  TEST_ASSERT_FALSE(eng->sendWeather());  // aucune mesure : rien à émettre
   pump(0);
-  TEST_ASSERT_EQUAL(1, tx_frames.size());
+  TEST_ASSERT_EQUAL(0, tx_frames.size());
 }
 
 static void test_telemetry_sequence_increments() {

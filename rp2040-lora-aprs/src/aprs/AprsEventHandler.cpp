@@ -64,16 +64,21 @@ void AprsEventHandler::fillTelemetryData(aprs::Telemetry& telemetryAprs) {
 }
 
 void AprsEventHandler::fillWeatherData(aprs::Weather& weather) {
-  weather.useTemperature = true;
-  weather.temperatureFahrenheit = (int16_t)(telemetry.weather_inside.base.temperature_c * 9.0 / 5.0 + 32.0);
+  // Pression nulle : BME280 absent ou muet, rien à publier (un 0 passerait pour une mesure).
+  if (telemetry.weather_inside.pressure_hpa > 0) {
+    weather.useTemperature = true;
+    weather.temperatureFahrenheit = (int16_t)(telemetry.weather_inside.base.temperature_c * 9.0 / 5.0 + 32.0);
 
-  weather.useHumidity = true;
-  weather.humidity = (uint8_t)telemetry.weather_inside.base.humidity;
+    weather.useHumidity = true;
+    weather.humidity = (uint8_t)telemetry.weather_inside.base.humidity;
 
-  weather.usePressure = true;
-  weather.pressure = (uint16_t)lroundf(telemetry.weather_inside.pressure_hpa);  // hPa entiers : la lib code x10 elle-même
+    weather.usePressure = true;
+    weather.pressure = (uint16_t)lroundf(telemetry.weather_inside.pressure_hpa);  // hPa entiers : la lib code x10 elle-même
+  }
 
   if (telemetry.weather_outside.is_valid) {
+    weather.useTemperature = true;
+    weather.useHumidity = true;
     weather.temperatureFahrenheit = (int16_t)(telemetry.weather_outside.base.temperature_c * 9.0 / 5.0 + 32.0);
     weather.humidity = (uint8_t)telemetry.weather_outside.base.humidity;
 

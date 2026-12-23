@@ -130,7 +130,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_send_ack` | envoi d'ACK | `::F4XYZ-3  :ack99` |
 | `test_send_item` | objet APRS vivant puis tué | `)REL1!` puis `)REL1_` |
 | `test_send_weather_uses_callback_no_position` | rapport météo via le callback | 1 trame sans position, avec `t068` et `h55` |
-| `test_send_weather_without_callback` | météo sans callback | émission réussie, 1 trame |
+| `test_send_weather_without_callback` | météo sans aucune mesure | échec, rien émis |
 | `test_telemetry_sequence_increments` | numéro de séquence de télémétrie | `T#001` puis `T#002` |
 | `test_telemetry_uses_telemetry_path` | path dédié à la télémétrie | trame avec `,WIDE2-2:T#` |
 | `test_telemetry_params_four_frames_in_order` | paramètres de télémétrie | 4 trames : PARM, UNIT, EQNS, BITS dans cet ordre |
@@ -160,6 +160,8 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_telemetry_channels` | contenu des canaux de télémétrie | BattV, tension et courants solaire/batterie, HumP, booléens WiFi/Cam/Pi et nom du projet conformes aux mesures |
 | `test_telemetry_encodes_through_engine` | la télémétrie remplie s'encode | encodage `Ok`, trame de moins de 120 octets |
 | `test_weather_inside_only` | météo avec la station intérieure seule | température en °F (68), humidité, pression arrondie (1014), pas de vent ni pluie |
+| `test_weather_without_any_sensor` | ni BME280 ni station | aucun champ température, humidité, pression |
+| `test_weather_station_without_bme` | station météo seule | température et humidité de la station, pas de pression |
 | `test_weather_negative_temperature` | conversion d'une température négative | -10 °C donne 14 °F |
 | `test_weather_outside_overrides_and_converts_units` | la station extérieure prime et ses unités sont converties | 23 °F, 80 %, pression intérieure 1000, vent 270 deg, 22 mph, rafale 44 mph, pluie environ 100 centièmes de pouce |
 | `test_status_unknown_without_charger_or_soc` | pas de chargeur ou SOC illisible | `UNK` |

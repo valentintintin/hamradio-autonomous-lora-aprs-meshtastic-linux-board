@@ -186,8 +186,30 @@ static void test_weather_inside_only() {
   TEST_ASSERT_FALSE(w.useRain24Hour);
 }
 
+static void test_weather_without_any_sensor() {
+  aprs::Weather w;
+  handler.fillWeatherData(w);
+  TEST_ASSERT_FALSE(w.useTemperature);
+  TEST_ASSERT_FALSE(w.useHumidity);
+  TEST_ASSERT_FALSE(w.usePressure);
+}
+
+static void test_weather_station_without_bme() {
+  telemetry.weather_outside.is_valid = true;
+  telemetry.weather_outside.base.temperature_c = 10.0f;
+  telemetry.weather_outside.base.humidity = 60.0f;
+  aprs::Weather w;
+  handler.fillWeatherData(w);
+  TEST_ASSERT_TRUE(w.useTemperature);
+  TEST_ASSERT_EQUAL(50, w.temperatureFahrenheit);
+  TEST_ASSERT_TRUE(w.useHumidity);
+  TEST_ASSERT_EQUAL(60, w.humidity);
+  TEST_ASSERT_FALSE(w.usePressure);
+}
+
 static void test_weather_negative_temperature() {
   telemetry.weather_inside.base.temperature_c = -10.0f;
+  telemetry.weather_inside.pressure_hpa = 900.0f;
   aprs::Weather w;
   handler.fillWeatherData(w);
   TEST_ASSERT_EQUAL(14, w.temperatureFahrenheit);
@@ -286,6 +308,8 @@ int main() {
   RUN_TEST(test_telemetry_channels);
   RUN_TEST(test_telemetry_encodes_through_engine);
   RUN_TEST(test_weather_inside_only);
+  RUN_TEST(test_weather_without_any_sensor);
+  RUN_TEST(test_weather_station_without_bme);
   RUN_TEST(test_weather_negative_temperature);
   RUN_TEST(test_weather_outside_overrides_and_converts_units);
   RUN_TEST(test_status_unknown_without_charger_or_soc);

@@ -5,7 +5,7 @@
 ### Dans le code
 - [x] Review du code touchant à FreeRtos (communication entre tâches, bloquages etc)
 - [ ] Fréquence CPU réduite pour consommer moins : à mesurer, tester l'APRS et la météo d'abord (48 ou 96 MHz)
-- [ ] OTA radio FSK : les filtres de réception (`ImageFsk.cpp`) n'ont pas de marge d'erreur de fréquence. Avec un émetteur décalé de 8,5 kHz (testeur), rien n'est reçu à 50 kbit/s et moins. Élargir coûte environ 2 dB de sensibilité : à décider
+- [ ] OTA radio FSK : avec un émetteur décalé de 8,5 kHz (testeur), rien n'est reçu à 50 kbit/s et moins. Cause probable, non vérifiée : déviation (`ImageFsk.cpp`) trop petite devant l'écart, le SX126x n'ayant pas de correction de fréquence en FSK (élargir le filtre seul ne suffirait pas). Avec un E22 à TCXO, seul 12 kbit/s resterait juste
 - [ ] APRS : « Radio hors RX depuis plus de 8000 ms » à chaque première rafale de balises (faux positif, `err_flags` reste levé dans `json`)
 
 ### Pour un déploiement sans encombres
@@ -144,7 +144,7 @@ qui émet à vide peut griller.
 ### 8. APRS 433 MHz
 - [x] 90 s après le boot : position, +5 s les 4 trames de paramètres télémétrie (PARM/UNIT/EQNS/BITS), +3 s la météo ; reçues par le second poste
 - [ ] Position sur aprs.fi : coordonnées, altitude, symbole, commentaire, chemin WIDE1-1
-- [x] `beacon` → « Position envoyée » + trame reçue ; `wx` → « Météo envoyée », pression BME280 (+ température/humidité/vent/pluie de la WH65B si valide), horodatage seulement si RTC valide
+- [ ] `beacon` → « Position envoyée » + trame reçue ; `wx` → « Météo envoyée », pression BME280 (+ température/humidité/vent/pluie de la WH65B si valide), horodatage seulement si RTC valide *(banc : vérifié avant le retrait de la température/humidité du BME280, à revoir pour `wx`)*
 - [x] `set aprs.interval.telemetry 60000` → trame T# chaque minute, numéro de séquence incrémenté, valeurs BattV/SolV/BattI/SolI/HumP justes, chemin `aprs.pathTelemetry`
 - [x] `set aprs.interval.position 60000` et `aprs.interval.weather 60000` → pris en compte à chaud (≤ 10 s), sans reboot
 - [ ] Statut (lab) : 12,6 V → « OK » au premier passage ; 11,75 V → « LOW » ; 11,55 V → « CRIT » ; remontée 11,70 V → reste CRIT, 11,9 V → « OK » (hystérésis 5 %) ; une trame par transition
@@ -178,7 +178,7 @@ qui émet à vide peut griller.
 - [ ] 120 s après le boot : « WH65B T:… H:… V:… D:… R:… UV:… RSSI:… » ; valeurs = console de la station *(banc : station réelle reçue à chaque cycle, console non comparée)*
 - [x] Température extérieure dans `wx` et dans `history` (temp_out) = celle de la WH65B
 - [x] Station éteinte → « Timeout 60000ms, aucun paquet WH65B », réception APRS reprise ensuite *(banc : simulée par une écoute à 436 MHz)*
-- [x] Station muette > max(3 × `weather.wh65b.interval`, 15 min) → « Station météo muette, données périmées », `wx` sans vent ; seule la pression du BME280 reste, sans température ni humidité *(banc : périmé à 15,5 min)*
+- [ ] Station muette > max(3 × `weather.wh65b.interval`, 15 min) → « Station météo muette, données périmées », `wx` sans vent ; seule la pression du BME280 reste, sans température ni humidité *(banc : péremption vue à 15,5 min ; contenu de la trame à revoir depuis le retrait de la température/humidité du BME280)*
 - [x] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)
 - [x] `set weather.wh65b.enabled false` → plus de cycle ; `set weather.wh65b.interval 60000` et `weather.wh65b.timeout 5000` pris en compte
 - [ ] `set weather.resend.enabled true` → `rtl_433` voit chaque trame deux fois, la seconde ~5 s après, à ~10 dBm ; balise APRS suivante revenue à la puissance normale *(banc : originale puis copie 5 s après vues à la SDR à 0 dBm ; rtl_433 et puissance de la balise suivante à faire)*

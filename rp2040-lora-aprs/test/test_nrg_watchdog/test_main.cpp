@@ -6,6 +6,7 @@
 #include "tasks/tasks.h"
 #include "tasks/task_heartbeat.h"
 #include "core/Reboot.h"
+#include "config/Settings.h"
 #include "core/ScratchRegisters.h"
 #include <hardware/structs/watchdog.h>
 
@@ -59,6 +60,18 @@ static void test_voluntary_reboot_is_not_a_crash() {
   TEST_ASSERT_EQUAL_UINT32(1, g_wdt_reboot_count);
 }
 
+// Réglages baissés à distance pendant une écoute longue : le cycle en cours suit les anciens, ce n'est pas un blocage.
+static void test_weather_timeout_lowered_mid_listen_is_not_a_hang() {
+  extern Settings settings;
+  settings.weather.wh65b_rx_timeout_ms = 5000;
+  settings.weather.resend_delay_ms = 0;
+  g_heartbeat_ms[HB_WEATHER] = millis() - 180000;
+  TEST_ASSERT_TRUE(allTasksAlive());
+  g_heartbeat_ms[HB_WEATHER] = millis() - 240000;  // vraiment figée
+  TEST_ASSERT_FALSE(allTasksAlive());
+  g_heartbeat_ms[HB_WEATHER] = 0;
+}
+
 static void test_sleep_zero_returns_without_heartbeat() {
   g_heartbeat_ms[HB_CLI] = 0;
   sleepWithHeartbeat(HB_CLI, 0);
@@ -91,6 +104,7 @@ int main() {
   RUN_TEST(test_other_reset_clears_counter);
   RUN_TEST(test_disarmed_only_after_five_consecutive);
   RUN_TEST(test_voluntary_reboot_is_not_a_crash);
+  RUN_TEST(test_weather_timeout_lowered_mid_listen_is_not_a_hang);
   RUN_TEST(test_sleep_zero_returns_without_heartbeat);
   RUN_TEST(test_short_sleep_beats_at_end);
   RUN_TEST(test_long_sleep_beats_every_five_seconds);

@@ -4,7 +4,6 @@
 #include "core/Boot.h"
 #include "core/ScratchRegisters.h"
 #include "core/SelfHeal.h"
-#include "config/Settings.h"
 #include "hal/eeprom/EventLogHistory.h"
 #include "hal/i2c/I2CBus.h"
 #include "tasks/task_heartbeat.h"
@@ -18,7 +17,6 @@
 // plus réarmé pour ce cycle — mieux vaut un appareil up en mode dégradé
 // qu'une boucle de reboot infinie sur un site difficile d'accès.
 
-extern Settings settings;
 extern EventLogHistory event_log_history;
 extern I2CBus i2c_bus;
 extern I2CBus i2c_bus1;
@@ -43,7 +41,7 @@ static bool isTaskStale(HeartbeatTask task, uint32_t max_age_ms) {
 // *_TASK_MAX_WAIT_MS = 60s), donc leur marge doit rester bien au-dessus pour
 // ne pas confondre un silence radio normal avec une tâche bloquée.
 #define HB_RADIO_STALE_MS 90000
-static bool allTasksAlive() {
+bool allTasksAlive() {
   if (isTaskStale(HB_MESH, HB_RADIO_STALE_MS)) {
     LOG_E(TAG, "Tâche mesh bloquée");
     return false;
@@ -68,8 +66,9 @@ static bool allTasksAlive() {
     LOG_E(TAG, "Tâche energy bloquée");
     return false;
   }
-  // Un cycle : écoute FSK + délai de renvoi + attente de fin d'émission de pause() (15 s) + 30 s de marge.
-  if (isTaskStale(HB_WEATHER, settings.weather.wh65b_rx_timeout_ms + settings.weather.resend_delay_ms + 15000 + 30000)) {
+  // Un cycle au pire des bornes des réglages : écoute 120 s + renvoi 60 s + pause() 15 s + 30 s de marge.
+  // Pas la valeur courante : la baisser à distance pendant une écoute longue redémarrait la carte.
+  if (isTaskStale(HB_WEATHER, 225000)) {
     LOG_E(TAG, "Tâche weather bloquée");
     return false;
   }

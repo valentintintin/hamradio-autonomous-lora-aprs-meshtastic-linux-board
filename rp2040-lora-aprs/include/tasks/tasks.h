@@ -50,6 +50,7 @@ bool imagePut(const char* args, Stream& in, Print& out, void (*beat)());
 bool imageStream(const char* args, Stream& in, Print& out, void (*beat)());
 void taskWatchdog(void* params);
 void watchdogEarlyInit();
+bool allTasksAlive();  // faux : une tâche n'a plus battu depuis son seuil (journalisée)
 extern uint32_t g_wdt_reboot_count;
 extern bool g_wdt_disarmed_by_reboots;
 

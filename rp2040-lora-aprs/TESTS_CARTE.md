@@ -43,6 +43,7 @@ qui émet à vide peut griller.
 - [ ] Flash effacé (`pio run -t erase` puis flash de `full_image.py`, pas `pio run -t upload` : le slot n'a pas de boot2) et EEPROM vierge : « Aucune config trouvée, défauts chargés », « Génération nouvelle identité », boot complet sans reboot
 - [ ] Flash effacé mais EEPROM avec une config : « Chargée depuis EEPROM (copie vers LittleFS) », `get aprs.callsign` = valeur d'avant
 - [ ] Boot normal : « Chargée depuis LittleFS », « CONFIG 81 paramètres, log=info, mode=full »
+- [ ] Radio 433 = SX1268 (E22-400M33S) : « Init radio 433 OK » (avant : `Init radio 433 FAIL`, code -2 CHIP_NOT_FOUND car RadioLib attendait un SX1262) ; `scripts/radio_probe` voit les deux radios ; plancher de bruit 433 ≈ -110 à -100 dBm ; puissance émise à `radio.aprs.power` 22 mesurée au wattmètre/SDR sur charge 50 Ω (la table PA RadioLib reste celle du SX1262 : écart éventuel à noter)
 - [ ] Log de boot complet : « EEPROM M24M01 OK », « Horloge RP2040 synchronisée… », « Init radio 868 OK », « Init radio 433 OK », « Repeater ID », « INA3221 OK », « MPPT charger OK » (ou repli), « BME280 OK », « Historique EEPROM: N slots », « Log événements EEPROM: N slots », « Création des tasks (mode=full) », « Watchdog matériel armé (8000 ms) », « Prêt. Tapez 'help'. »
 - [ ] Durée du boot chronométrée (attendu < 10 s : 2 s d'attente USB + 3 s de détection VE.Direct) ; aucune étape seule > 8 s
 - [ ] Démarrage sur l'alimentation seule, USB débranché : la carte tourne (balise reçue 90 s après), aucun blocage sur le port série

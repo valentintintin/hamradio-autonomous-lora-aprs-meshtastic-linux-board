@@ -17,7 +17,15 @@ extern InternalRp2040RTCClock rtc_clock;
 extern SensorManager sensors;
 extern MyBoard board;
 
-extern CustomSX1262 radio_433_sx1262;
+// L'E22-400M33S embarque un SX1268, dont la chaîne de version ("SX1268") est refusée par la classe SX1262 de RadioLib :
+// begin() renvoyait -2 (puce introuvable) et la radio 433 restait sourde. On reste un CustomSX1262 (les casts de
+// CustomSX1262Wrapper l'exigent) en déclarant la bonne puce. Table de puissance PA : celle du SX1262 (même PA).
+class Custom433 : public CustomSX1262 {
+public:
+  Custom433(Module* mod) : CustomSX1262(mod) { chipType = RADIOLIB_SX1268_CHIP_TYPE; }
+};
+
+extern Custom433 radio_433_sx1268;
 extern AprsRadioWrapper aprs_radio_driver;
 
 extern I433RadioHw& radio_433_hw;

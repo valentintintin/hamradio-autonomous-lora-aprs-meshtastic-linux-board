@@ -20,7 +20,7 @@ Bibliothèque sœur : `/home/valentin/Documents/Projets/SimpleLibAprs` (décodag
 ## Matériel
 
 RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
-- Radio 433 MHz : SX1262 (E22-400M33S, ~2 W). APRS LoRa, réception FSK de la station météo WH65B.
+- Radio 433 MHz : SX1268 (E22-400M33S, ~2 W). APRS LoRa, réception FSK de la station météo WH65B.
 - Radio 868 MHz : SX1262 (E22-900M30S, ~1 W). Répéteur MeshCore.
 - Bus I2C `Wire` (`i2c_bus`, broches 4/5, 3,3 V) : EEPROM M24M01 (128 Ko), RTC RX8025T, INA3221 (0x42, shunts 33 mΩ),
   carte MPPT MakerPower, BME280.

@@ -52,7 +52,7 @@ void taskWatchdog(void* params);
 void watchdogEarlyInit();
 bool allTasksAlive();  // faux : une tâche n'a plus battu depuis son seuil (journalisée)
 extern uint32_t g_wdt_reboot_count;
-extern bool g_wdt_disarmed_by_reboots;
+extern bool g_wdt_too_many_reboots;
 
 // Exécute une commande MeshCore dans la tâche mesh (MeshCore n'est pas thread-safe).
 // INACTIVE : pas de tâche mesh ; BUSY : pas de réponse en 5 s (reply non modifié).

@@ -555,7 +555,8 @@ Comptage des reboots watchdog (`watchdogEarlyInit`) et heartbeat par tranches (`
 |---|---|---|
 | `test_wdt_reset_increments_counter` | chaque reset watchdog incrémente le compteur du scratch | 1 puis 2 ; chien non désarmé |
 | `test_other_reset_clears_counter` | tout autre reset (mise sous tension, logiciel, broche RUN) remet le compteur à zéro | compteur et scratch à 0, non désarmé |
-| `test_disarmed_only_after_five_consecutive` | le chien n'est désarmé qu'à partir du 6e reboot watchdog consécutif | 5e : encore armé ; 6e : désarmé |
+| `test_too_many_only_after_five_consecutive` | les tâches bloquées ne sont tolérées qu'à partir du 6e reboot watchdog consécutif | 5e : mode normal ; 6e : toléré |
+| `test_watchdog_stays_armed_after_too_many_reboots` | le chien reste armé même après trop de reboots : un blocage dans `setup()` réessaie sans fin | armement à 8000 ms |
 | `test_voluntary_reboot_is_not_a_crash` | un reboot volontaire sous le watchdog du bootloader (slot à l'essai après un ota) n'est pas un plantage | compteur à 0 ; un vrai reset watchdog ensuite compte 1 |
 | `test_weather_timeout_lowered_mid_listen_is_not_a_hang` | baisser `weather.wh65b.timeout` pendant une écoute longue n'est pas un blocage (seuil fixe de 225 s) | 180 s sans battement : vivante ; 240 s : bloquée |
 | `test_sleep_zero_returns_without_heartbeat` | une attente nulle ne bat pas | heartbeat inchangé à 0 |

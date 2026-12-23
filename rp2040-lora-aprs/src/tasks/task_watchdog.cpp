@@ -13,9 +13,9 @@
 
 // Le compteur de reboots watchdog consécutifs vit dans un registre "scratch"
 // du périphérique watchdog (survit à un reset matériel, contrairement à la
-// RAM normale) : au-delà de WATCHDOG_MAX_CONSECUTIVE_REBOOTS, le chien n'est
-// plus réarmé pour ce cycle — mieux vaut un appareil up en mode dégradé
-// qu'une boucle de reboot infinie sur un site difficile d'accès.
+// RAM normale) : au-delà de WATCHDOG_MAX_CONSECUTIVE_REBOOTS, une tâche bloquée
+// ne redémarre plus la carte (le reste continue de fonctionner). Le chien reste
+// armé : un blocage dans setup() réessaie sans fin au lieu de figer la carte.
 
 extern EventLogHistory event_log_history;
 extern I2CBus i2c_bus;
@@ -128,7 +128,7 @@ static void checkI2cBus(I2cWatch& w, uint8_t num) {
 }
 
 uint32_t g_wdt_reboot_count = 0;
-bool g_wdt_disarmed_by_reboots = false;
+bool g_wdt_too_many_reboots = false;
 
 // Appelée tout en tête de setup() : un blocage pendant le boot doit aussi
 // être rattrapé. Ni log ni EEPROM ici, pas encore prêts (repris par taskWatchdog).
@@ -141,27 +141,23 @@ void watchdogEarlyInit() {
   }
   watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = count;
   g_wdt_reboot_count = count;
-  // Au-delà du max, on n'arme pas : sinon un blocage récurrent dans setup() boucle à l'infini.
-  g_wdt_disarmed_by_reboots = count > WATCHDOG_MAX_CONSECUTIVE_REBOOTS;
-  if (!g_wdt_disarmed_by_reboots) {
-    rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
-  }
+  g_wdt_too_many_reboots = count > WATCHDOG_MAX_CONSECUTIVE_REBOOTS;
+  rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
 }
 
 void taskWatchdog(void* params) {
   (void)params;
 
   // Armement et comptabilité des reboots déjà faits en tête de setup() (watchdogEarlyInit).
-  bool wdt_armed = !g_wdt_disarmed_by_reboots;
-  bool disarmed_by_reboots = g_wdt_disarmed_by_reboots;
+  bool tolerant = g_wdt_too_many_reboots;  // tâche bloquée : plus de reboot jusqu'à 5 min saines
 
   if (g_wdt_reboot_count > 0) {
     LOG_E(TAG, "Reboot cause par watchdog (#%lu)", (unsigned long)g_wdt_reboot_count);
     event_log_history.log(EVENT_WATCHDOG_REBOOT, (int32_t)g_wdt_reboot_count);
   }
-  if (disarmed_by_reboots) {
-    LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : watchdog désarmé pour ce cycle, "
-               "l'appareil reste up en mode dégradé plutôt que de boucler indéfiniment",
+  if (tolerant) {
+    LOG_E(TAG, "Trop de reboots watchdog consécutifs (%lu) : une tâche bloquée ne redémarre plus la carte, "
+               "qui reste en mode dégradé",
                (unsigned long)g_wdt_reboot_count);
     event_log_history.log(EVENT_WATCHDOG_TOO_MANY_REBOOTS, (int32_t)g_wdt_reboot_count);
   } else {
@@ -191,35 +187,26 @@ void taskWatchdog(void* params) {
     checkI2cBus(i2c_watch[0], 0);
     checkI2cBus(i2c_watch[1], 1);
 
-    if (!wdt_armed) {
-      // Une série transitoire de reboots ne doit pas laisser la carte sans
-      // protection pendant des mois : réarmement après un uptime sain continu.
-      if (disarmed_by_reboots) {
-        if (!allTasksAlive()) {
-          healthy_uptime_timer.restart();
-        } else if (healthy_uptime_timer.hasExpired()) {
-          rp2040.wdt_begin(WATCHDOG_TIMEOUT_MS);
-          wdt_armed = true;
-          disarmed_by_reboots = false;
-          healthy_uptime_reached = true;
-          watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = 0;
-          LOG_I(TAG, "Uptime sain : watchdog réarmé (%d ms)", WATCHDOG_TIMEOUT_MS);
-        }
-      }
-    } else if (allTasksAlive()) {
+    const bool alive = allTasksAlive();
+    if (alive) {
       rp2040.wdt_reset();
-
-      if (!healthy_uptime_reached && healthy_uptime_timer.hasExpired()) {
-        healthy_uptime_reached = true;
-        watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = 0;
-        LOG_D(TAG, "Uptime sain atteint, compteur de reboots watchdog remis à zéro");
-        // Slot à l'essai (après un ota) : le bootloader revient à l'ancien tant qu'il n'est pas confirmé.
-        if (!AbSlot::confirm()) {
-          LOG_E(TAG, "Confirmation du slot impossible");
-        }
-      }
+    } else if (tolerant) {
+      rp2040.wdt_reset();
+      healthy_uptime_timer.restart();  // il faut 5 min saines d'affilée
     } else {
       LOG_E(TAG, "Watchdog non nourri — reboot correcteur imminent (<=%dms)", WATCHDOG_TIMEOUT_MS);
+    }
+
+    // Une série transitoire de reboots ne doit pas laisser la carte tolérante pendant des mois.
+    if (alive && !healthy_uptime_reached && healthy_uptime_timer.hasExpired()) {
+      healthy_uptime_reached = true;
+      tolerant = false;
+      watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT] = 0;
+      LOG_I(TAG, "Uptime sain : compteur de reboots watchdog remis à zéro");
+      // Slot à l'essai (après un ota) : le bootloader revient à l'ancien tant qu'il n'est pas confirmé.
+      if (!AbSlot::confirm()) {
+        LOG_E(TAG, "Confirmation du slot impossible");
+      }
     }
 
     vTaskDelay(pdMS_TO_TICKS(WATCHDOG_FEED_PERIOD_MS));

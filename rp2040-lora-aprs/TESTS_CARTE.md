@@ -293,8 +293,8 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [x] 6 `reboot` en moins de 5 min → jamais « Reboot cause par watchdog » (reset logiciel non compté)
 - [x] Opérations longues légitimes sans reboot : `history` texte complet (~30 s), `eventlog` complet, OTA complet, `weather.wh65b.timeout 120000` + `resend_delay_ms 60000` *(banc : OTA et écoute 120 s ; `history` et `eventlog` avec quelques dizaines de records seulement)*
 - [x] Tâche figée : aucune commande ne le permet → build de test avec une commande temporaire (`for(;;)` dans le CLI) : « Tâche CLI bloquée » après 20 s, reboot ≤ 8 s, « Reboot cause par watchdog (#1) », WDT_REBOOT *(banc : build de test hors dépôt, « Tâche CLI bloquée » 20 s après, WDT_REBOOT 1/2/3)*
-- [x] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche ; 5 min saines → « Uptime sain : watchdog réarmé » *(banc : 1 blocage CLI puis 5 dans `setup()`, réarmement vu après 5 min)*
-- [x] Même build, blocage dans `setup()` → la boucle de reboot s'arrête après 5 *(banc : au 6e boot le watchdog n'est pas armé : un blocage permanent dans `setup()` laisse alors la carte figée jusqu'à une coupure)*
+- [ ] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche malgré la tâche bloquée ; 5 min saines → « compteur de reboots watchdog remis à zéro », un nouveau blocage redémarre de nouveau
+- [ ] Même build, blocage dans `setup()` → la carte réessaie sans fin (un reboot toutes les 8 s) et démarre dès que la cause disparaît, sans coupure d'alimentation
 - [x] Pendant une écoute météo de 120 s, baisser `weather.wh65b.timeout` à 5000 et `resend_delay_ms` à 0 → pas de « Tâche weather bloquée » ni de reboot
 
 ### 15. Alimentation : cas limites

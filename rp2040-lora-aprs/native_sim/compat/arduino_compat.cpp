@@ -243,7 +243,7 @@ void detachInterrupt(uint8_t pin) {
 
 uint8_t digitalPinToInterrupt(uint8_t pin) { return pin; }
 
-void RP2040::wdt_begin(uint32_t) {}
+void RP2040::wdt_begin(uint32_t timeout_ms) { wdt_timeout_ms = timeout_ms; }
 void RP2040::wdt_reset() {}
 
 uint32_t RP2040::getFreeHeap() {

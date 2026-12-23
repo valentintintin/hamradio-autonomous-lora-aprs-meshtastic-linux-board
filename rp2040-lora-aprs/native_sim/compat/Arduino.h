@@ -229,6 +229,8 @@ public:
 
 private:
   ResetReason _reset_reason = PWRON_RESET;
+public:
+  uint32_t wdt_timeout_ms = 0;  // dernier armement demandé (tests) ; après _reset_reason (cf. tests)
 };
 
 extern RP2040 rp2040;

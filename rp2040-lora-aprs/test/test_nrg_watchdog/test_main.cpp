@@ -5,6 +5,7 @@
 #include <initializer_list>
 #include "tasks/tasks.h"
 #include "tasks/task_heartbeat.h"
+#include "core/Reboot.h"
 #include "core/ScratchRegisters.h"
 #include <hardware/structs/watchdog.h>
 
@@ -47,6 +48,17 @@ static void test_disarmed_only_after_five_consecutive() {
   TEST_ASSERT_TRUE(g_wdt_disarmed_by_reboots);
 }
 
+// Slot à l'essai : le bootloader arme le watchdog, un reboot voulu arrive donc avec la raison WDT_RESET.
+static void test_voluntary_reboot_is_not_a_crash() {
+  WDT_COUNT = 2;
+  rebootNow();  // en natif : ne redémarre pas
+  setReason(RP2040::WDT_RESET);
+  watchdogEarlyInit();
+  TEST_ASSERT_EQUAL_UINT32(0, g_wdt_reboot_count);
+  watchdogEarlyInit();  // marque consommée : un vrai plantage ensuite compte
+  TEST_ASSERT_EQUAL_UINT32(1, g_wdt_reboot_count);
+}
+
 static void test_sleep_zero_returns_without_heartbeat() {
   g_heartbeat_ms[HB_CLI] = 0;
   sleepWithHeartbeat(HB_CLI, 0);
@@ -78,6 +90,7 @@ int main() {
   RUN_TEST(test_wdt_reset_increments_counter);
   RUN_TEST(test_other_reset_clears_counter);
   RUN_TEST(test_disarmed_only_after_five_consecutive);
+  RUN_TEST(test_voluntary_reboot_is_not_a_crash);
   RUN_TEST(test_sleep_zero_returns_without_heartbeat);
   RUN_TEST(test_short_sleep_beats_at_end);
   RUN_TEST(test_long_sleep_beats_every_five_seconds);

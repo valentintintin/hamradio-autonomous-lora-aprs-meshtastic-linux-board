@@ -554,6 +554,7 @@ Comptage des reboots watchdog (`watchdogEarlyInit`) et heartbeat par tranches (`
 | `test_wdt_reset_increments_counter` | chaque reset watchdog incrémente le compteur du scratch | 1 puis 2 ; chien non désarmé |
 | `test_other_reset_clears_counter` | tout autre reset (mise sous tension, logiciel, broche RUN) remet le compteur à zéro | compteur et scratch à 0, non désarmé |
 | `test_disarmed_only_after_five_consecutive` | le chien n'est désarmé qu'à partir du 6e reboot watchdog consécutif | 5e : encore armé ; 6e : désarmé |
+| `test_voluntary_reboot_is_not_a_crash` | un reboot volontaire sous le watchdog du bootloader (slot à l'essai après un ota) n'est pas un plantage | compteur à 0 ; un vrai reset watchdog ensuite compte 1 |
 | `test_sleep_zero_returns_without_heartbeat` | une attente nulle ne bat pas | heartbeat inchangé à 0 |
 | `test_short_sleep_beats_at_end` | une attente courte bat à la fin | durée >= 55 ms (pour 60 ms) et heartbeat daté de la fin |
 | `test_long_sleep_beats_every_five_seconds` | un long intervalle rafraîchit le heartbeat toutes les 5 s (sinon le seuil de 30 s ferait redémarrer la carte) | à 5,15 s d'une attente de 5,3 s : heartbeat non nul et vieux de moins de 400 ms |

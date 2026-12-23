@@ -135,7 +135,7 @@ bool g_wdt_disarmed_by_reboots = false;
 // être rattrapé. Ni log ni EEPROM ici, pas encore prêts (repris par taskWatchdog).
 void watchdogEarlyInit() {
   uint32_t count = watchdog_hw->scratch[WDT_SCRATCH_REBOOT_COUNT];
-  if (rp2040.getResetReason() == RP2040::WDT_RESET) {
+  if (rp2040.getResetReason() == RP2040::WDT_RESET && count != WDT_COUNT_REBOOT_VOULU) {
     count++;
   } else {
     count = 0;

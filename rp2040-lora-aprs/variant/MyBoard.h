@@ -4,6 +4,7 @@
 #include <MeshCore.h>
 
 #include "KeyValueStore.h"
+#include "core/Reboot.h"
 
 class MyBoard : public mesh::MainBoard {
 protected:
@@ -21,7 +22,7 @@ public:
 
   const char* getManufacturerName() const override { return "F4HVV"; }
 
-  void reboot() override { rp2040.reboot(); }
+  void reboot() override { rebootNow(); }
 
   bool startOTAUpdate(const char* id, char reply[]) override { return false; }
 };

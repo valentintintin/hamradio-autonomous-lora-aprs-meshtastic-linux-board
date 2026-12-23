@@ -1,5 +1,7 @@
 #include "core/Reboot.h"
+#include "core/ScratchRegisters.h"
 #include <Arduino.h>
+#include <hardware/structs/watchdog.h>
 #include <FreeRTOS.h>
 #include <task.h>
 
@@ -17,7 +19,7 @@ void rebootTask(void*) {
   if (reboot_dfu) {
     rp2040.rebootToBootloader();
   } else {
-    rp2040.reboot();
+    rebootNow();
   }
 
   // Atteint seulement en natif (le reboot matériel ne revient pas).
@@ -26,6 +28,11 @@ void rebootTask(void*) {
 }
 
 }  // namespace
+
+void rebootNow() {
+  watchdog_hw->scratch[SCRATCH_WDT_REBOOT_COUNT] = WDT_COUNT_REBOOT_VOULU;
+  rp2040.reboot();
+}
 
 RebootResult requestReboot(bool dfu, uint32_t delayMs) {
   // Prise de "pending" atomique : deux tâches (cœurs SMP) ne créent pas deux reboots.

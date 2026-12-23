@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Répéteur APRS / MeshCore</title>
+<style>
+:root { color-scheme: light dark; --bg: #f3f5f8; --card: #fff; --fg: #191919; --dim: #666; --line: #e1e5ea; --accent: #0b6fb8; --bad: #b3261e; --good: #1b7f4b; --series-1: #257de0; --series-2: #f47230; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0f1012; --card: #191919; --fg: #efefef; --dim: #9c9c9c; --line: #2e3033; --accent: #5ab0f0; --bad: #ff8a80; --good: #5fd39a; --series-1: #338ced; --series-2: #e76624; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; }
+header { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: .8rem 1.2rem; border-bottom: 1px solid var(--line); }
+h1 { font-size: 1.15rem; margin: 0; flex: 1; }
+h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0 0 .6rem; }
+h3 { font-size: .9rem; font-weight: 600; margin: 0 0 .3rem; }
+main { display: grid; gap: 1rem; padding: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); align-items: start; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; min-width: 0; overflow-x: auto; }
+.wide { grid-column: 1 / -1; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td, th { padding: .2rem .5rem .2rem 0; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+th { color: var(--dim); font-weight: 500; }
+button, input, select, a.button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .7rem; }
+button, a.button { cursor: pointer; text-decoration: none; }
+button:hover, a.button:hover { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.danger { color: var(--bad); }
+button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.row { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .6rem; align-items: center; }
+.row input[type=text] { flex: 1; min-width: 12rem; }
+pre { margin: 0; height: 22rem; overflow: auto; font: 12.5px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+#json { height: auto; max-height: 22rem; }
+.badge { padding: .15rem .6rem; border-radius: 99px; border: 1px solid currentColor; font-size: .85rem; }
+.ok { color: var(--good); } .ko { color: var(--bad); }
+.charts { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; height: 180px; touch-action: pan-y; }
+.chart text { fill: var(--dim); font-size: 11px; }
+.legend { display: flex; gap: 1rem; color: var(--dim); font-size: .85rem; }
+.key { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: .35rem; }
+.tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: .3rem .5rem; font-size: .8rem; white-space: nowrap; }
+.photos { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.photos img { width: 100%; border-radius: 6px; display: block; }
+.photos figcaption { color: var(--dim); font-size: .8rem; }
+.photos figure { margin: 0; }
+#preview { max-width: 320px; border-radius: 6px; }
+details summary { cursor: pointer; color: var(--dim); margin-top: .6rem; }
+[hidden] { display: none !important; }
+</style>
+
+<header>
+  <h1>Répéteur APRS / MeshCore</h1>
+  <span id="status" class="badge ko">…</span>
+  <button data-cmd="json">Actualiser</button>
+</header>
+
+<main>
+  <div id="telemetry" style="display: contents"></div>
+
+  <section id="relay-card" hidden>
+    <h2>Relais</h2>
+    <table id="relays"></table>
+  </section>
+
+  <section class="wide">
+    <h2>Historique</h2>
+    <div class="row" id="ranges" role="group" aria-label="Période">
+      <button data-hours="24" aria-pressed="true">24 h</button>
+      <button data-hours="168">7 jours</button>
+      <button data-hours="720">30 jours</button>
+      <button data-hours="8760">1 an</button>
+      <span id="last" class="legend"></span>
+    </div>
+    <div class="charts" id="charts"></div>
+    <details><summary>Tableau des valeurs</summary><div id="values" style="max-height: 20rem; overflow: auto"></div></details>
+  </section>
+
+  <section class="wide" id="photo-card" hidden>
+    <h2>Dernières photos</h2>
+    <div class="photos" id="photos"></div>
+  </section>
+
+  <section class="wide">
+    <h2>Commandes</h2>
+    <div class="row">
+      <button data-cmd="help">help</button>
+      <button data-cmd="list">list</button>
+      <button data-cmd="version">version</button>
+      <button data-cmd="uptime">uptime</button>
+      <button data-cmd="freemem">freemem</button>
+      <button data-cmd="beacon">beacon</button>
+      <button data-cmd="wx">wx</button>
+      <button data-cmd="history 20">history 20</button>
+      <button data-cmd="eventlog 20">eventlog 20</button>
+      <button data-cmd="img info">img info</button>
+      <button data-cmd="img send">img send</button>
+      <button data-cmd="ota info">ota info</button>
+      <button data-cmd="ota stat">ota stat</button>
+      <button data-cmd="save">save</button>
+      <button data-cmd="img rm" class="danger">img rm</button>
+      <button data-cmd="history clear" class="danger">history clear</button>
+      <button data-cmd="eventlog clear" class="danger">eventlog clear</button>
+      <button data-cmd="defaults" class="danger">defaults</button>
+      <button data-cmd="reboot" class="danger">reboot</button>
+      <button data-cmd="dfu" class="danger">dfu</button>
+    </div>
+    <form id="form" class="row">
+      <input id="cmd" type="text" list="models" maxlength="159" autocomplete="off" aria-label="Commande" placeholder="get aprs.callsign, set …, send aprs …, mesh …, clockdate JJ/MM/AA HH:MM:SS">
+      <button>Envoyer</button>
+      <button type="button" id="clock">Mettre à l'heure (UTC)</button>
+      <datalist id="models">
+        <option value="get "><option value="set "><option value="send aprs "><option value="mesh "><option value="relay "><option value="history "><option value="eventlog "><option value="ota fsk"><option value="ota lora"><option value="clockdate ">
+      </datalist>
+    </form>
+    <pre id="console" aria-live="polite"></pre>
+  </section>
+
+  <section>
+    <h2>Exporter en CSV</h2>
+    <div class="row">
+      <a class="button" data-csv="history">Historique</a>
+      <a class="button" data-csv="eventlog">Événements</a>
+    </div>
+    <p class="legend">Lu directement dans l'EEPROM de la carte (quelques secondes).</p>
+  </section>
+
+  <section>
+    <h2>Image vers la carte</h2>
+    <div class="row"><input type="file" id="photo" accept="image/*" aria-label="Image"></div>
+    <div class="row">
+      <label>Largeur <select id="width"><option>320</option><option>640</option><option>1280</option></select></label>
+      <label>Budget (Ko) <input type="number" id="budget" value="60" min="5" max="128" style="width: 6rem"></label>
+    </div>
+    <img id="preview" alt="Aperçu de l'image convertie" hidden>
+    <p id="image-info" class="legend"></p>
+    <div class="row">
+      <button id="put" disabled>img put (en ROM)</button>
+      <button id="stream" disabled>img stream (direct)</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Mise à jour (OTA)</h2>
+    <div class="row"><label>.bin slot 0 <input type="file" id="slot0"></label></div>
+    <div class="row"><label>.bin slot 1 <input type="file" id="slot1"></label></div>
+    <button id="ota">Envoyer le firmware</button>
+  </section>
+
+  <section class="wide">
+    <h2>JSON brut</h2>
+    <pre id="json">En attente de la télémétrie…</pre>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// À la maison, `bbb/` est relayé vers le BeagleBone par le serveur web ; `live` désigne qui parle à la carte.
+let live = '';
+
+// Toujours textContent : indicatifs et noms viennent de la radio.
+function el(tag, text, attrs = {}) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  Object.assign(e, attrs);
+  return e;
+}
+
+function svg(tag, attrs, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+async function getJson(url) {
+  const r = await fetch(url, {signal: AbortSignal.timeout(5000)});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+function log(line) {
+  const c = $('console');
+  const bottom = c.scrollHeight - c.scrollTop - c.clientHeight < 30;
+  c.append(line + '\n');
+  while (c.childNodes.length > 6000) c.firstChild.remove();
+  if (bottom) c.scrollTop = c.scrollHeight;
+}
+
+// ---------- Commandes ----------
+
+const DANGER = [
+  [/^dfu/, 'dfu laisse la carte dans le bootloader jusqu\'à une coupure d\'alimentation.'],
+  [/^(reboot|defaults)$/, 'Confirmer ?'],
+  [/^(history|eventlog) clear|^img rm/, 'Effacement définitif.'],
+  [/^relay \d+ off/, 'Ce relais coupe son alimentation.'],
+];
+
+async function post(path, body) {
+  try {
+    const r = await fetch(live + path, {method: 'POST', headers: {'X-Dashboard': '1'}, body});
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    if (!j.ok) log('!! échec (voir les lignes au-dessus ; carte absente ?)');
+    return j;
+  } catch (e) {
+    log('!! refusé ou serveur injoignable (' + e.message + ')');
+    return {ok: false};
+  }
+}
+
+async function send(cmd) {
+  cmd = cmd.trim();
+  if (!cmd) return;
+  const danger = DANGER.find(d => d[0].test(cmd));
+  if (danger && !confirm(cmd + '\n' + danger[1])) return;
+  log('> ' + cmd);
+  const j = await post('api/cmd', cmd);
+  if (cmd === 'json' || cmd.startsWith('relay ')) {
+    if (cmd !== 'json') await post('api/cmd', 'json');
+    await sleep(700);
+    await telemetry();
+  }
+  return j;
+}
+
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = () => send(b.dataset.cmd));
+$('form').onsubmit = e => { e.preventDefault(); send($('cmd').value); };
+$('clock').onclick = () => {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  send(`clockdate ${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${p(d.getUTCFullYear() % 100)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`);
+};
+document.querySelectorAll('[data-csv]').forEach(a => a.onclick = () => a.href = `${live}api/csv?kind=${a.dataset.csv}`);
+
+// ---------- Envois de fichiers ----------
+
+async function upload(kind, file, label) {
+  if (!confirm(`${kind} : envoyer ${label} (${file.size} octets) ?`)) return;
+  log(`> ${kind} ${file.size} (${label})`);
+  const buttons = [$('put'), $('stream'), $('ota')];
+  buttons.forEach(b => b.disabled = true);
+  const j = await post('api/upload?cmd=' + kind.replace(' ', '+'), file);
+  if (j.ok) log(`> ${kind} : réussi`);
+  buttons.forEach(b => b.disabled = false);
+}
+
+// La carte dit quel slot elle attend (« ota info »), comme avec ota_send.py.
+$('ota').onclick = async () => {
+  const j = await send('ota info');
+  for (let i = 0; i < 10 && j.ok; i++) {
+    await sleep(500);
+    const r = await getJson(`${live}api/lines?after=${j.after}`);
+    const m = r.lines.join('\n').match(/slot=\S+ state=(\S+) send=([01])/);
+    if (!m) continue;
+    if (m[1] !== 'OK') return log('!! slot en état ' + m[1] + ' : attendre sa confirmation');
+    const file = $('slot' + m[2]).files[0];
+    if (!file) return log('!! choisir le .bin du slot ' + m[2]);
+    return upload('ota', file, file.name);
+  }
+  log('!! pas de réponse à « ota info »');
+};
+
+// Le navigateur redimensionne et encode en WebP, à la meilleure qualité qui tient dans le budget.
+let webp = null;
+async function convert() {
+  webp = null;
+  $('put').disabled = $('stream').disabled = true;
+  $('preview').hidden = true;
+  const file = $('photo').files[0];
+  if (!file) return;
+  const image = await createImageBitmap(file);
+  const canvas = el('canvas');
+  canvas.width = Math.min(+$('width').value, image.width);
+  canvas.height = Math.round(image.height * canvas.width / image.width);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  const budget = Math.min(+$('budget').value, 128) * 1024;
+  let low = 0.02, high = 1, quality = 0;
+  for (let i = 0; i < 7; i++) {
+    const q = (low + high) / 2;
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/webp', q));
+    if (blob.type !== 'image/webp') return $('image-info').textContent = 'Ce navigateur ne produit pas de WebP : utiliser Chrome ou Firefox.';
+    if (blob.size <= budget) { webp = blob; quality = q; low = q; } else high = q;
+  }
+  if (!webp) return $('image-info').textContent = 'Ne tient pas dans le budget : réduire la largeur.';
+  $('preview').src = URL.createObjectURL(webp);
+  $('preview').hidden = false;
+  $('image-info').textContent = `WebP ${canvas.width}×${canvas.height}, qualité ${Math.round(quality * 100)}, ${(webp.size / 1024).toFixed(1)} Ko`;
+  $('put').disabled = $('stream').disabled = false;
+}
+$('photo').onchange = $('width').onchange = $('budget').onchange = convert;
+$('put').onclick = () => upload('img put', webp, 'image WebP');
+$('stream').onclick = () => upload('img stream', webp, 'image WebP');
+
+// ---------- Télémétrie ----------
+
+const UNITS = [['_mv', 'mV'], ['_ma', 'mA'], ['_c', '°C'], ['_hpa', 'hPa'], ['_ms', 'ms'], ['_s', 's'], ['_deg', '°'], ['_mm', 'mm'], ['_lux', 'lux'], ['_soc', '%']];
+const fmt = (k, v) => {
+  if (v === null) return '—';
+  if (Array.isArray(v)) return v.join(' ');
+  if (k === 'rtc') return new Date(v * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+  const u = UNITS.find(u => k.endsWith(u[0])) || (k === 'mv' && ['', 'mV']) || (k === 'ma' && ['', 'mA']) || (k === 'hum' && ['', '%']);
+  return u ? v + ' ' + u[1] : String(v);
+};
+
+function table(head, rows) {
+  const t = el('table');
+  if (head) t.appendChild(el('tr')).append(...head.map(h => el('th', h)));
+  for (const r of rows) t.appendChild(el('tr')).append(...r.map(c => el('td', c)));
+  return t;
+}
+
+function card(title, wide, ...nodes) {
+  const s = el('section', undefined, {className: wide ? 'wide' : ''});
+  s.append(el('h2', title), ...nodes);
+  return s;
+}
+
+// Rendu générique : un champ ajouté par le firmware apparaît sans toucher à cette page.
+function render(d) {
+  const cards = [], system = [], energy = [], lists = [];
+  const titles = {inside: 'Météo intérieure', outside: 'Météo extérieure', aprs: 'APRS 433', mesh: 'MeshCore 868', events: 'Journal', history: 'Historique carte', logs: 'Logs'};
+  for (const [key, v] of Object.entries(d)) {
+    if (key === 'relays') continue;
+    if (v && typeof v === 'object' && 'mv' in v) {
+      energy.push([key, fmt('mv', v.mv), fmt('ma', v.ma)]);
+    } else if (v && typeof v === 'object') {
+      const rows = [];
+      for (const [k, x] of Object.entries(v)) {
+        if (Array.isArray(x) && k !== 'hours') {
+          const cols = x.length ? Object.keys(x[0]) : [];
+          lists.push(card(`${titles[key] || key} : ${k} (${x.length})`, true, table(cols, x.map(o => cols.map(c => fmt(c, o[c]))))));
+        } else {
+          rows.push([k, fmt(k, x)]);
+        }
+      }
+      cards.push(card(titles[key] || key, false, table(null, rows)));
+    } else if (v === null) {
+      cards.push(card(titles[key] || key, false, el('p', 'Indisponible')));
+    } else {
+      system.push([key, fmt(key, v)]);
+    }
+  }
+  $('telemetry').replaceChildren(card('Énergie', false, table(['voie', 'tension', 'courant'], energy)),
+    card('Système', false, table(null, system)), ...cards, ...lists);
+
+  $('relay-card').hidden = !d.relays;
+  $('relays').replaceChildren(...(d.relays || []).map((on, i) => {
+    const tr = el('tr');
+    tr.append(el('td', 'Relais ' + (i + 1)), el('td', on ? 'ON' : 'OFF', {className: on ? 'ok' : 'ko'}));
+    const td = tr.appendChild(el('td'));
+    for (const v of ['on', 'off', 'auto']) td.append(el('button', v, {onclick: () => send(`relay ${i + 1} ${v}`)}), ' ');
+    return tr;
+  }));
+  $('json').textContent = JSON.stringify(d, null, 2);
+}
+
+let lastJson = '', next = 0;
+async function telemetry() {
+  let answer = null, from = '';
+  for (const source of ['bbb/', '']) {
+    try {
+      const r = await getJson(source + 'api/telemetry');
+      // le BBB l'emporte s'il répond et tient la carte, sinon le serveur de la page
+      if (source && !r.connected) continue;
+      answer = r; from = source;
+      break;
+    } catch (e) { /* pas de relais, ou BBB éteint */ }
+  }
+  if (from !== live) { live = from; next = 0; $('console').textContent = ''; }
+  const s = $('status');
+  if (!answer) {
+    s.textContent = 'serveur injoignable';
+    s.className = 'badge ko';
+    return;
+  }
+  const who = live ? 'BeagleBone' : 'carte';
+  s.textContent = !answer.connected ? 'carte absente (BeagleBone éteint ?)' : answer.data ? `${who} : il y a ${answer.age_s} s` : `${who} : pas de télémétrie`;
+  s.className = 'badge ' + (answer.connected && answer.data && answer.age_s < 90 ? 'ok' : 'ko');
+  const text = JSON.stringify(answer.data);
+  if (answer.data && text !== lastJson) { lastJson = text; render(answer.data); }
+}
+
+async function lines() {
+  const source = live;
+  try {
+    const r = await getJson(`${source}api/lines?after=${next}`);
+    if (source === live) { r.lines.forEach(log); next = r.next; }
+  } catch (e) { /* signalé par telemetry() */ }
+  setTimeout(lines, 1000);
+}
+
+// ---------- Historique et photos (base et images du serveur de la page) ----------
+
+// Colonnes de /api/history : ts, bat_mv, bat_ma, sol_mv, sol_ma, temp_in, temp_out, hum_in, hum_out
+const CHARTS = [
+  {title: 'Tension batterie (V)', series: [['Batterie', 1, 0.001]], digits: 2},
+  {title: 'Tension panneau (V)', series: [['Panneau', 3, 0.001]], digits: 1},
+  {title: 'Courant (mA)', series: [['Batterie', 2, 1], ['Panneau', 4, 1]], digits: 0},
+  {title: 'Température (°C)', series: [['Intérieur', 5, 1], ['Extérieur', 6, 1]], digits: 1},
+  {title: 'Humidité (%)', series: [['Intérieur', 7, 1], ['Extérieur', 8, 1]], digits: 0},
+];
+const when = ts => new Date(ts * 1000).toLocaleString('fr-FR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+
+function niceTicks(min, max) {
+  if (min === max) { min -= 1; max += 1; }
+  const raw = (max - min) / 3, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = mag * [1, 2, 5, 10].find(m => m * mag >= raw);
+  const ticks = [];
+  for (let v = Math.floor(min / step) * step; v < max + step; v += step) ticks.push(+v.toPrecision(10));
+  return ticks;
+}
+
+function chart(spec, rows, bucket) {
+  const box = el('div', undefined, {className: 'chart'});
+  box.append(el('h3', spec.title));
+  if (spec.series.length > 1) {
+    const legend = box.appendChild(el('div', undefined, {className: 'legend'}));
+    spec.series.forEach((s, i) => {
+      const item = legend.appendChild(el('span'));
+      const key = item.appendChild(el('span', undefined, {className: 'key'}));
+      key.style.background = `var(--series-${i + 1})`;
+      item.append(s[0]);
+    });
+  }
+  const values = spec.series.map(([, col, scale]) => rows.map(r => r[col] === null ? null : r[col] * scale));
+  const all = values.flat().filter(v => v !== null);
+  if (!all.length) { box.append(el('p', 'Pas de mesure sur la période.', {className: 'legend'})); return box; }
+
+  const ticks = niceTicks(Math.min(...all), Math.max(...all));
+  const width = Math.max(300, Math.min($('charts').clientWidth, 640)), height = 180, left = 46, right = 8, top = 8, bottom = 20;
+  const t0 = rows[0][0], t1 = Math.max(rows[rows.length - 1][0], t0 + bucket);
+  const x = ts => left + (ts - t0) / (t1 - t0) * (width - left - right);
+  const y = v => top + (ticks[ticks.length - 1] - v) / (ticks[ticks.length - 1] - ticks[0]) * (height - top - bottom);
+  const root = svg('svg', {viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': spec.title});
+  for (const v of ticks) {
+    root.append(svg('line', {x1: left, x2: width - right, y1: y(v), y2: y(v), stroke: 'var(--line)'}));
+    root.append(svg('text', {x: left - 6, y: y(v) + 4, 'text-anchor': 'end'}, v));
+  }
+  root.append(svg('text', {x: left, y: height - 4}, when(t0)));
+  root.append(svg('text', {x: width - right, y: height - 4, 'text-anchor': 'end'}, when(rows[rows.length - 1][0])));
+  values.forEach((serie, i) => {
+    let d = '', previous = null;
+    serie.forEach((v, k) => {
+      if (v === null) { previous = null; return; }
+      // un trou dans les données reste un trou
+      const gap = previous === null || rows[k][0] - previous > 2.5 * bucket;
+      d += `${gap ? 'M' : 'L'}${x(rows[k][0]).toFixed(1)},${y(v).toFixed(1)}${gap ? 'h0.1' : ''}`;
+      previous = rows[k][0];
+    });
+    root.append(svg('path', {d, fill: 'none', stroke: `var(--series-${i + 1})`, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}));
+  });
+
+  const cursor = svg('line', {y1: top, y2: height - bottom, stroke: 'var(--dim)', visibility: 'hidden'});
+  root.append(cursor);
+  const tip = el('div', undefined, {className: 'tip', hidden: true});
+  root.onpointermove = e => {
+    const box = root.getBoundingClientRect();
+    const ts = t0 + ((e.clientX - box.left) / box.width * width - left) / (width - left - right) * (t1 - t0);
+    let k = 0;
+    rows.forEach((r, i) => { if (Math.abs(r[0] - ts) < Math.abs(rows[k][0] - ts)) k = i; });
+    cursor.setAttribute('x1', x(rows[k][0]));
+    cursor.setAttribute('x2', x(rows[k][0]));
+    cursor.setAttribute('visibility', 'visible');
+    tip.replaceChildren(el('div', when(rows[k][0])), ...spec.series.map((s, i) =>
+      el('div', `${s[0]} : ${values[i][k] === null ? '—' : values[i][k].toFixed(spec.digits)}`)));
+    tip.hidden = false;
+    const px = x(rows[k][0]) / width * box.width;
+    tip.style.top = root.offsetTop + 'px';
+    tip.style.left = (px > box.width / 2 ? px - tip.offsetWidth - 8 : px + 8) + 'px';
+  };
+  root.onpointerleave = () => { tip.hidden = true; cursor.setAttribute('visibility', 'hidden'); };
+  box.append(root, tip);
+  return box;
+}
+
+let hours = 24;
+async function history() {
+  try {
+    const {rows, bucket_s} = await getJson('api/history?hours=' + hours);
+    if (!rows.length) {
+      $('charts').replaceChildren(el('p', 'Pas encore de base telemetry.db (remplie par cycle.sh sur le BeagleBone).', {className: 'legend'}));
+      $('values').replaceChildren();
+      $('last').textContent = '';
+      return;
+    }
+    $('last').textContent = 'Dernière mesure : ' + when(rows[rows.length - 1][0]);
+    $('charts').replaceChildren(...CHARTS.map(c => chart(c, rows, bucket_s)));
+    const cols = CHARTS.flatMap(c => c.series.map(s => [`${c.title} ${c.series.length > 1 ? s[0] : ''}`, s[1], s[2], c.digits]));
+    $('values').replaceChildren(table(['Date', ...cols.map(c => c[0])],
+      [...rows].reverse().map(r => [when(r[0]), ...cols.map(c => r[c[1]] === null ? '—' : (r[c[1]] * c[2]).toFixed(c[3]))])));
+  } catch (e) { /* signalé par telemetry() */ }
+}
+
+document.querySelectorAll('[data-hours]').forEach(b => b.onclick = () => {
+  hours = +b.dataset.hours;
+  document.querySelectorAll('[data-hours]').forEach(o => o.setAttribute('aria-pressed', o === b));
+  history();
+});
+
+async function photos() {
+  try {
+    const names = await getJson('api/photos');
+    $('photo-card').hidden = !names.length;
+    $('photos').replaceChildren(...names.map(name => {
+      const figure = el('figure'), url = 'photos/' + encodeURIComponent(name);
+      const link = figure.appendChild(el('a', undefined, {href: url, target: '_blank'}));
+      link.append(el('img', undefined, {src: url, alt: 'Photo ' + name, loading: 'lazy'}));
+      figure.append(el('figcaption', name));
+      return figure;
+    }));
+  } catch (e) { /* signalé par telemetry() */ }
+}
+
+async function loop() { await telemetry(); setTimeout(loop, 3000); }
+function slow() { history(); photos(); }
+loop().then(lines);
+slow();
+setInterval(slow, 60000);
+</script>
+</html>

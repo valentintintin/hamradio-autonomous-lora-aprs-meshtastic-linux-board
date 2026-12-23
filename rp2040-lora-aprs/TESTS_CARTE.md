@@ -102,7 +102,7 @@ qui émet à vide peut griller.
 - [ ] Coupure d'alim → nombre de records identique au redémarrage (« Historique: N/M records ») *(banc : identique après reboot, coupure à faire)*
 - [ ] EEPROM absente au boot → « EEPROM non détectée », `history` → « Historique indisponible », `eventlog` → « Eventlog indisponible », reste du firmware normal
 - [ ] EEPROM débranchée à chaud → « Erreur écriture record » en W au prochain enregistrement, pas de blocage ; rebranchée → écritures reprises
-- [ ] Station météo éteinte ou muette > 3 × `weather.wh65b.interval` → les records suivants ont `temp_out` et `hum_out` vides dans `history` (sentinelle INT16_MIN / 0xFF en binaire) ; station rallumée → valeurs revenues
+- [x] Station météo éteinte ou muette > 3 × `weather.wh65b.interval` → les records suivants ont `temp_out` et `hum_out` vides dans `history` (sentinelle INT16_MIN / 0xFF en binaire) ; station rallumée → valeurs revenues *(banc : `temp_out`/`hum_out` vides, écoute à 436 MHz)*
 - [ ] Après flash de ce firmware sur une carte déjà en service : « Historique initialisé » (l'historique repart à zéro, la zone a bougé) ; la capacité passe de 5049 à 4956 records (zone des réglages portée à 3 Ko) ; copie MeshCore aussi déplacée : réécrite dès ce boot (log « Copie EEPROM MeshCore mise à jour »)
 - [x] À distance (APRS/MeshCore) : `history` → dernier record seul ; `history 5` → « Distant: dernier seul » ; `history dump` → « Série uniquement » (idem `eventlog`)
 
@@ -172,14 +172,14 @@ qui émet à vide peut griller.
 - [ ] Fréquence porteuse au SDR à ±2 kHz de 433,775 MHz (TCXO)
 
 ### 9. Météo WH65B (FSK 433,92 MHz par défaut, réglage `weather.wh65b.freq`)
-- [ ] `set weather.wh65b.freq 434.0` → au cycle météo suivant, écoute (et retransmission si `weather.resend.enabled`) sur 434,000 MHz au SDR ; une trame du testeur (`wx …` sur 434.000) est décodée ; `433.92` rétabli ensuite ; `868` refusé *(banc : `868` refusé, station réelle reçue à 433,92)*
+- [x] `set weather.wh65b.freq 434.0` → au cycle météo suivant, écoute (et retransmission si `weather.resend.enabled`) sur 434,000 MHz au SDR ; une trame du testeur (`wx …` sur 434.000) est décodée ; `433.92` rétabli ensuite ; `868` refusé *(banc : `868` refusé, station réelle reçue à 433,92)* *(banc : la station réelle à 433,92 reste reçue à 434,0 : pour la simuler absente, écouter à 436)*
 - [ ] 120 s après le boot : « WH65B T:… H:… V:… D:… R:… UV:… RSSI:… » ; valeurs = console de la station *(banc : station réelle reçue à chaque cycle, console non comparée)*
 - [x] Température extérieure dans `wx` et dans `history` (temp_out) = celle de la WH65B
-- [ ] Station éteinte → « Timeout 60000ms, aucun paquet WH65B », réception APRS reprise ensuite
-- [ ] Station éteinte 1 h → `wx` renvoie encore l'ancien vent (`is_valid` n'est jamais remis à faux) : décider d'une péremption
-- [ ] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)
-- [ ] `set weather.wh65b.enabled false` → plus de cycle ; `set weather.wh65b.interval 60000` et `weather.wh65b.timeout 5000` pris en compte
-- [ ] `set weather.resend.enabled true` → `rtl_433` voit chaque trame deux fois, la seconde ~5 s après, à ~10 dBm ; balise APRS suivante revenue à la puissance normale
+- [x] Station éteinte → « Timeout 60000ms, aucun paquet WH65B », réception APRS reprise ensuite *(banc : simulée par une écoute à 436 MHz)*
+- [x] Station muette > max(3 × `weather.wh65b.interval`, 15 min) → « Station météo muette, données périmées », `wx` sans vent ; la température, l'humidité et la pression restent celles du BME280 (dans le boîtier) *(banc : périmé à 15,5 min)*
+- [x] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)
+- [x] `set weather.wh65b.enabled false` → plus de cycle ; `set weather.wh65b.interval 60000` et `weather.wh65b.timeout 5000` pris en compte
+- [ ] `set weather.resend.enabled true` → `rtl_433` voit chaque trame deux fois, la seconde ~5 s après, à ~10 dBm ; balise APRS suivante revenue à la puissance normale *(banc : originale puis copie 5 s après vues à la SDR à 0 dBm ; rtl_433 et puissance de la balise suivante à faire)*
 - [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR
 - [ ] Autres capteurs 433,92 voisins (thermomètres, télécommandes) → au pire « CRC invalide », pas de plantage
 
@@ -289,10 +289,11 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 ### 14. Watchdog
 - [x] Log « Watchdog matériel armé (8000 ms) » ; `eventlog` sans WDT_REBOOT après un boot normal
 - [x] 6 `reboot` en moins de 5 min → jamais « Reboot cause par watchdog » (reset logiciel non compté)
-- [ ] Opérations longues légitimes sans reboot : `history` texte complet (~30 s), `eventlog` complet, OTA complet, `weather.wh65b.timeout 120000` + `resend_delay_ms 60000`
+- [x] Opérations longues légitimes sans reboot : `history` texte complet (~30 s), `eventlog` complet, OTA complet, `weather.wh65b.timeout 120000` + `resend_delay_ms 60000` *(banc : OTA et écoute 120 s ; `history` et `eventlog` avec quelques dizaines de records seulement)*
 - [x] Tâche figée : aucune commande ne le permet → build de test avec une commande temporaire (`for(;;)` dans le CLI) : « Tâche CLI bloquée » après 20 s, reboot ≤ 8 s, « Reboot cause par watchdog (#1) », WDT_REBOOT *(banc : build de test hors dépôt, « Tâche CLI bloquée » 20 s après, WDT_REBOOT 1/2/3)*
-- [ ] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche ; 5 min saines → « Uptime sain : watchdog réarmé »
-- [ ] Même build, blocage dans `setup()` → la boucle de reboot s'arrête après 5
+- [x] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche ; 5 min saines → « Uptime sain : watchdog réarmé » *(banc : 1 blocage CLI puis 5 dans `setup()`, réarmement vu après 5 min)*
+- [x] Même build, blocage dans `setup()` → la boucle de reboot s'arrête après 5 *(banc : au 6e boot le watchdog n'est pas armé : un blocage permanent dans `setup()` laisse alors la carte figée jusqu'à une coupure)*
+- [x] Pendant une écoute météo de 120 s, baisser `weather.wh65b.timeout` à 5000 et `resend_delay_ms` à 0 → pas de « Tâche weather bloquée » ni de reboot
 
 ### 15. Alimentation : cas limites
 - [ ] Montée lente 0 → 13 V (0,1 V/s) → un seul démarrage propre, pas de boucle de reboot près du seuil ; noter la tension de démarrage

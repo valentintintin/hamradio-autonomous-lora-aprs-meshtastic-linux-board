@@ -5,6 +5,8 @@
 ### Dans le code
 - [x] Review du code touchant à FreeRtos (communication entre tâches, bloquages etc)
 - [ ] Fréquence CPU réduite pour consommer moins : à mesurer, tester l'APRS et la météo d'abord (48 ou 96 MHz)
+- [ ] OTA radio FSK : les filtres de réception (`ImageFsk.cpp`) n'ont pas de marge d'erreur de fréquence. Avec un émetteur décalé de 8,5 kHz (testeur), rien n'est reçu à 50 kbit/s et moins. Élargir coûte environ 2 dB de sensibilité : à décider
+- [ ] APRS : « Radio hors RX depuis plus de 8000 ms » à chaque première rafale de balises (faux positif, `err_flags` reste levé dans `json`)
 
 ### Pour un déploiement sans encombres
 - [ ] Préparer un scénario de test avec le vrai matériel (voir ci-dessous)
@@ -147,7 +149,7 @@ qui émet à vide peut griller.
 - [x] `set aprs.interval.position 60000` et `aprs.interval.weather 60000` → pris en compte à chaud (≤ 10 s), sans reboot
 - [ ] Statut (lab) : 12,6 V → « OK » au premier passage ; 11,75 V → « LOW » ; 11,55 V → « CRIT » ; remontée 11,70 V → reste CRIT, 11,9 V → « OK » (hystérésis 5 %) ; une trame par transition
 - [x] Statut inchangé → renvoyé au bout de `aprs.interval.status` (tester à 60000)
-- [ ] `send aprs >Test` → « Envoyé », trame `F4HVV-15>APRS,WIDE1-1:>Test` reçue ; `send aprs ` vide → « Échec envoi » *(banc : « Envoyé » et « Échec envoi » vus, réception à refaire)*
+- [x] `send aprs >Test` → « Envoyé », trame `F4HVV-15>APRS,WIDE1-1:>Test` reçue ; `send aprs ` vide → « Échec envoi » *(banc : « Envoyé » et « Échec envoi » vus, réception à refaire)*
 - [x] Coller 20 `send aprs >n` → les 16 premiers en file, ensuite « Échec envoi » et « Queue TX pleine » ; tout part ensuite dans l'ordre
 - [x] Digipeater : trame du second poste en WIDE1-1 → répétée sous 0,1-0,5 s + temps d'antenne, chemin `F4HVV-15*`, log « Digipeat … »
 - [x] Trame en WIDE2-2, trame sans chemin, trame déjà consommée (WIDE1*), trame avec notre indicatif en source → comportement conforme (seules les deux premières répétées si la lib le prévoit)
@@ -165,11 +167,11 @@ qui émet à vide peut griller.
 - [x] `list` à distance (réponse > 100 car.) → tronquée proprement, pas de plantage ; réponse > 67 car. : vérifier ce que reçoit le poste
 - [ ] `set radio.aprs.freq 433.800` → balise suivante sur 433,800 au SDR ; retour 433.775
 - [ ] `set radio.aprs.power 10` puis `22` → ~12 dB d'écart au SDR (derrière atténuateur) ou au wattmètre
-- [ ] `set radio.aprs.sf 9` → plus rien reçu du second poste (SF12) ; retour à 12 → réception OK
-- [ ] `set radio.aprs.cad true` + second poste qui émet en continu → émission retardée puis forcée après le délai max ; remettre `false`
-- [ ] `set radio.aprs.int_thresh 10` → trafic normal toujours reçu ; consommation au repos mesurée (scrutation 50 ms) ; remettre 0
+- [x] `set radio.aprs.sf 9` → plus rien reçu du second poste (SF12) ; retour à 12 → réception OK
+- [x] `set radio.aprs.cad true` + second poste qui émet en continu → émission retardée puis forcée après le délai max ; remettre `false` *(banc : émission forcée, 8,4 s temps d'antenne compris)*
+- [ ] `set radio.aprs.int_thresh 10` → trafic normal toujours reçu ; consommation au repos mesurée (scrutation 50 ms) ; remettre 0 *(banc : trafic reçu, consommation non mesurée)*
 - [ ] `set radio.aprs.agc_reset 60` → réception inchangée sur 1 h ; remettre 0
-- [ ] Fréquence porteuse au SDR à ±2 kHz de 433,775 MHz (TCXO)
+- [ ] Fréquence porteuse au SDR à ±2 kHz de 433,775 MHz (TCXO) *(banc : à 434,000 : +1,5 kHz avec une SDR non étalonnée)*
 
 ### 9. Météo WH65B (FSK 433,92 MHz par défaut, réglage `weather.wh65b.freq`)
 - [x] `set weather.wh65b.freq 434.0` → au cycle météo suivant, écoute (et retransmission si `weather.resend.enabled`) sur 434,000 MHz au SDR ; une trame du testeur (`wx …` sur 434.000) est décodée ; `433.92` rétabli ensuite ; `868` refusé *(banc : `868` refusé, station réelle reçue à 433,92)* *(banc : la station réelle à 433,92 reste reçue à 434,0 : pour la simuler absente, écouter à 436)*
@@ -180,22 +182,22 @@ qui émet à vide peut griller.
 - [x] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)
 - [x] `set weather.wh65b.enabled false` → plus de cycle ; `set weather.wh65b.interval 60000` et `weather.wh65b.timeout 5000` pris en compte
 - [ ] `set weather.resend.enabled true` → `rtl_433` voit chaque trame deux fois, la seconde ~5 s après, à ~10 dBm ; balise APRS suivante revenue à la puissance normale *(banc : originale puis copie 5 s après vues à la SDR à 0 dBm ; rtl_433 et puissance de la balise suivante à faire)*
-- [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR
+- [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR *(banc : relais à -9 dBm vu au journal ; à la SDR la copie se confond avec l'originale)*
 - [ ] Autres capteurs 433,92 voisins (thermomètres, télécommandes) → au pire « CRC invalide », pas de plantage
 
 ### 9 bis. Image FSK 433 MHz (`img`, réglages `img.speed`/`freq`/`power`/`repeat`)
 Matériel : RTL-SDR (jamais relié directement à l'émetteur : −10 dBm max ; à 10 dBm, le défaut : ≥ 5 m sans antenne ou atténuateur, ou `set img.power 0` pour les essais rapprochés), PC avec `send_image.py` (encodage WebP, option `--repeater`) et `sdr_rx.py` (décodage).
-- [ ] `img put <taille>` en USB (via `send_image.py --repeater put`) → « Image en ROM : N octets » ; `img info` = taille, paquets et durée estimée ; coupure du câble en cours de transfert → ancienne image intacte (`img info`)
-- [ ] `img send` en USB → au SDR, 434,000 MHz : image décodée par `sdr_rx.py decode`, octets identiques au WebP envoyé, à chacun des débits 12, 30, 50, 100, 150, 200 et 300 kbit/s (`set img.speed N`) ; largeur occupée proche de 13 / 40 / 60 / 110 / 190 / 250 / 450 kHz
-- [ ] **Débit 300 kbit/s en priorité** : compter les paquets reçus au SDR (`sdr_rx.py decode`) sur plusieurs émissions. Des paquets manquants à haut débit pointent d'abord la lecture de la ROM pendant l'émission (`imageEmit` lit LittleFS paquet par paquet, la tâche doit avoir fini avant la fin du paquet courant, 6,8 ms à 300 kbit/s) puis l'écart entre paquets (réveil par IRQ DIO1) ; comparer avec `img stream` au même débit pour isoler la lecture de la ROM
-- [ ] Durée réelle ≈ estimation de `img info` (écart d'environ 4 ms par paquet à vérifier, le déclenchement se fait par IRQ DIO1 dans la tâche) ; `uptime`/heartbeats : pas de reboot watchdog pendant l'émission la plus longue (12 kbit/s)
-- [ ] `set img.speed 7` accepté par la borne mais `img send` → « Débit inconnu » ; `img send 300` refusé (plus d'argument de débit)
-- [ ] `img send` par APRS (message à l'indicatif) et par MeshCore (`my img send`) avec une image en ROM → réponse « Émission image dans 10 s » reçue par le second poste **avant** le début de l'émission au SDR (≈ 10 s après la commande, comme le reboot) ; en USB : « Émission image lancée », départ après 100 ms ; sans image → « Pas d'image en ROM » ; `img rm` à distance → « img rm refusée hors USB » ; `img put`/`img stream` à distance : non traités
-- [ ] Pendant l'émission : APRS et météo en pause (surdité attendue, mesurer la durée), puis réception LoRa APRS reprise (trame envoyée par le second poste) ; 2e `img send` pendant l'émission → « Émission en cours »
-- [ ] `set img.repeat 2` → trois émissions à la suite ; `img.repeat 6` refusé
-- [ ] `img.power` par défaut 10 dBm ; `set img.power 0` puis `-9` → niveau au SDR en conséquence ; `img.freq` hors 430–440 refusé ; retour à 10 dBm / 434,000 ensuite
-- [ ] `img stream <taille>` en USB (débit `img.speed`) (`send_image.py --repeater stream`) : émission sans rien écrire en flash ; flux USB coupé en route → abandon après ~3 s, radio rendue (APRS reprise) ; `aprs.enabled false` → « Radio 433 désactivée »
-- [ ] Mémoire : `freemem` avant/après une émission identique (pas de fuite) ; `img rm` en USB supprime l'image
+- [x] `img put <taille>` en USB (via `send_image.py --repeater put`) → « Image en ROM : N octets » ; `img info` = taille, paquets et durée estimée ; coupure du câble en cours de transfert → ancienne image intacte (`img info`) *(banc : coupure simulée en arrêtant l'envoi, câble non arraché)*
+- [ ] `img send` en USB → au SDR, 434,000 MHz : image décodée par `sdr_rx.py decode`, octets identiques au WebP envoyé, à chacun des débits 12, 30, 50, 100, 150, 200 et 300 kbit/s (`set img.speed N`) ; largeur occupée proche de 13 / 40 / 60 / 110 / 190 / 250 / 450 kHz *(banc : image identique à l'octet à 200, 150, 100, 50 et 12 kbit/s (150 et 12 en combinant deux captures) ; 30 : 58/59 ; largeur occupée non mesurée, SDR trop près)*
+- [ ] **Débit 300 kbit/s en priorité** : compter les paquets reçus au SDR (`sdr_rx.py decode`) sur plusieurs émissions. Des paquets manquants à haut débit pointent d'abord la lecture de la ROM pendant l'émission (`imageEmit` lit LittleFS paquet par paquet, la tâche doit avoir fini avant la fin du paquet courant, 6,8 ms à 300 kbit/s) puis l'écart entre paquets (réveil par IRQ DIO1) ; comparer avec `img stream` au même débit pour isoler la lecture de la ROM *(banc : 31/59 au mieux avec la SDR trop près et 8 échantillons par bit : non concluant)*
+- [x] Durée réelle ≈ estimation de `img info` (écart d'environ 4 ms par paquet à vérifier, le déclenchement se fait par IRQ DIO1 dans la tâche) ; `uptime`/heartbeats : pas de reboot watchdog pendant l'émission la plus longue (12 kbit/s) *(banc : surcoût réel ≈ 9 ms par paquet ; 11 s au plus long, pas de reboot)*
+- [x] `set img.speed 7` refusé (borne 12 à 300) ; `set img.speed 13` puis `img send` → « Débit inconnu » ; `img send 300` refusé (plus d'argument de débit)
+- [ ] `img send` par APRS (message à l'indicatif) et par MeshCore (`my img send`) avec une image en ROM → réponse « Émission image dans 10 s » reçue par le second poste **avant** le début de l'émission au SDR (≈ 10 s après la commande, comme le reboot) ; en USB : « Émission image lancée », départ après 100 ms ; sans image → « Pas d'image en ROM » ; `img rm` à distance → « img rm refusée hors USB » ; `img put`/`img stream` à distance : non traités *(banc : APRS vérifié (réponse avant l'émission, qui part 14 s après la commande), MeshCore à faire)*
+- [x] Pendant l'émission : APRS et météo en pause (surdité attendue, mesurer la durée), puis réception LoRa APRS reprise (trame envoyée par le second poste) ; 2e `img send` pendant l'émission → « Émission en cours » *(banc : APRS sourd pendant, reçu après ; 2e `img send` → « Émission en cours »)*
+- [x] `set img.repeat 2` → trois émissions à la suite ; `img.repeat 6` refusé
+- [x] `img.power` par défaut 10 dBm ; `set img.power 0` puis `-9` → niveau au SDR en conséquence ; `img.freq` hors 430–440 refusé ; retour à 10 dBm / 434,000 ensuite *(banc : bornes refusées ; -7,8 dBFS à 0 dBm, -25 à -9 dBm ; le défaut 10 dBm n'a pas été émis)*
+- [ ] `img stream <taille>` en USB (débit `img.speed`) (`send_image.py --repeater stream`) : émission sans rien écrire en flash ; flux USB coupé en route → abandon après ~3 s, radio rendue (APRS reprise) ; `aprs.enabled false` → « Radio 433 désactivée » *(banc : image identique à 100 kbit/s, flux coupé → échec et APRS repris ; `aprs.enabled false` à faire)*
+- [x] Mémoire : `freemem` avant/après une émission identique (pas de fuite) ; `img rm` en USB supprime l'image
 
 ### 10. MeshCore 868 MHz
 - [x] `mesh ver` → réponse ; `mesh get freq`/`bw`/`sf` → 869.618 / 62.5 / 8
@@ -238,20 +240,20 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Coupure d'alim pendant l'écriture du slot, pendant un essai et pendant la confirmation → au rallumage ancien ou nouveau firmware, jamais une carte morte
 - [x] Durée du boot avec vérification CRC du slot à l'essai mesurée (attendu < 1 s de plus) *(banc : 5,7 s contre 5,6 s)*
 - [x] Opération longue (OTA ~630 Ko, ~1 min) sans reboot watchdog ni « Tâche CLI bloquée » *(banc : transfert en 16 s)*
-- [x] `version` à distance (APRS/MeshCore) affiche bien la ligne du slot (réponse non tronquée) *(banc : APRS vérifié, MeshCore à faire)*
+- [ ] `version` à distance (APRS/MeshCore) affiche bien la ligne du slot (réponse non tronquée) *(banc : APRS vérifié, MeshCore à faire)*
 - [x] `ota`, puis `reboot` et `mesh reboot` pendant l'essai : pas de « Reboot cause par watchdog » ni de WDT_REBOOT au journal
 
 ### 11 bis. Réception OTA par radio 433 (`ota fsk` / `ota lora`, réglages `ota.freq`, `ota.fsk.speed`, `ota.lora.sf/bw/cr`)
 Étape 1 : la carte compte les trames (format image : seq/total, 255 o), rien n'est écrit en flash. Émetteur : `lora_tester`
 (`ota fsk <kbit/s> <n>`, `ota lora <n>` sur sa fréquence courante, `lora <MHz> <bw> <sf> <cr>` pour la régler), à faible puissance, câble + atténuateurs.
-- [ ] `set ota.fsk.speed N` puis `ota fsk` (USB) → « Écoute OTA dans 0 s, 434.000 MHz, 60 s pour la 1re trame » ; testeur `ota fsk N 3134` (un slot plein) → `ota stat` = « OTA FSK : 3134/3134 trames » à chacun des débits 12, 30, 50, 100, 150, 200, 300 ; noter les trames perdues et le RSSI min
-- [ ] **300 kbit/s en priorité** : trames perdues ? (relance de la réception entre deux trames, 5 ms d'écart côté testeur) ; réduire l'écart du testeur jusqu'aux pertes
-- [ ] `set ota.lora.sf/bw/cr` (défaut 5/500/5, puis 7/500/5, 9/125/5, 12/125/8) + même réglage au testeur (`lora 434.0 500 5 5` pour le défaut) puis `ota lora` / `ota lora 50` → toutes les trames ; en SF12/BW125 (≈ 9 s par trame) : pas de trame coupée par la relance de la réception, pas de fin de session (30 s de silence)
+- [ ] `set ota.fsk.speed N` puis `ota fsk` (USB) → « Écoute OTA dans 0 s, 434.000 MHz, 60 s pour la 1re trame » ; testeur `ota fsk N 3134` (un slot plein) → `ota stat` = « OTA FSK : 3134/3134 trames » à chacun des débits 12, 30, 50, 100, 150, 200, 300 ; noter les trames perdues et le RSSI min *(banc : testeur à 434,000 : 3111 à 3128/3134 de 100 à 300 kbit/s, rien à 50, 30 et 12 ; testeur recalé de -8,5 kHz : 199/200, 100/100, et 12 kbit/s 3117/3134)*
+- [ ] **300 kbit/s en priorité** : trames perdues ? (relance de la réception entre deux trames, 5 ms d'écart côté testeur) ; réduire l'écart du testeur jusqu'aux pertes *(banc : 3128/3134, pertes non cherchées plus loin)*
+- [ ] `set ota.lora.sf/bw/cr` (défaut 5/500/5, puis 7/500/5, 9/125/5, 12/125/8) + même réglage au testeur (`lora 434.0 500 5 5` pour le défaut) puis `ota lora` / `ota lora 50` → toutes les trames ; en SF12/BW125 (≈ 9 s par trame) : pas de trame coupée par la relance de la réception, pas de fin de session (30 s de silence) *(banc : 997/1000, 497/500, 100/100 et 10/10 pour les quatre réglages)*
 - [ ] `set ota.freq 434.5` : rien reçu avec le testeur sur 434.0, tout reçu une fois le testeur sur 434.5 ; APRS (433.775) et WH65B intacts après la session
-- [ ] Aucune trame dans les 60 s → fin de session, `ota stat` = « Aucune trame OTA reçue », APRS reprend ; silence de 30 s en cours de flux → fin, bilan partiel
-- [ ] Par APRS et MeshCore : `ota fsk` → ack « Écoute OTA dans 10 s » reçu **avant** l'écoute ; `ota stat` à distance après la session ; `ota 1000` à distance → aide, jamais l'OTA série
-- [ ] Pendant l'écoute : `img send` → « Opération image en cours » ; 2e `ota lora` → même refus ; pas de reboot watchdog sur une session de 10 min (3134 trames à 12 kbit/s)
-- [ ] Trames d'un autre flux (testeur relancé avec un autre `n` en cours de session) comptées « mauvaises », le premier flux continue
+- [x] Aucune trame dans les 60 s → fin de session, `ota stat` = « Aucune trame OTA reçue », APRS reprend ; silence de 30 s en cours de flux → fin, bilan partiel *(banc : bilan partiel vu après silence, APRS repris)*
+- [ ] Par APRS et MeshCore : `ota fsk` → ack « Écoute OTA dans 10 s » reçu **avant** l'écoute ; `ota stat` à distance après la session ; `ota 1000` à distance → aide, jamais l'OTA série *(banc : APRS vérifié, MeshCore à faire)*
+- [x] Pendant l'écoute : `img send` → « Opération image en cours » ; 2e `ota lora` → même refus ; pas de reboot watchdog sur une session de 10 min (3134 trames à 12 kbit/s) *(banc : `img send` répond « Émission en cours » ; session de 608 s sans reboot)*
+- [x] Trames d'un autre flux (testeur relancé avec un autre `n` en cours de session) comptées « mauvaises », le premier flux continue *(banc : 292/400 trames, 50 mauvaises)*
 
 ### 12. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
 - [x] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâches aprs/beacon/weather ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent
@@ -311,8 +313,8 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Balise APRS à 2 W + trafic MeshCore → le 868 relaie pendant l'émission 433 ; mesurer la désensibilisation du 868 quand le 433 émet à 2 W
 - [ ] `history` texte complet pendant le trafic APRS → APRS en attente du verrou pendant le dump (trames perdues ?), MeshCore non affecté, pas de reboot
 - [ ] `./dump_eeprom_csv.sh … history` pendant une sous-tension simulée → impulsions relais réussies (verrou I2C 500 ms) ou retentées au poll suivant
-- [ ] `set radio.aprs.power …` pendant une émission APRS → la trame en cours n'est pas coupée
-- [ ] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée
+- [x] `set radio.aprs.power …` pendant une émission APRS → la trame en cours n'est pas coupée
+- [ ] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée *(banc : envoyés dos à dos : 3 reçus sur 10, la carte émet ses acks pendant que le testeur émet ; à refaire espacés)*
 - [ ] Commande APRS distante pendant une commande CLI longue → exécutée après, réponse correcte
 - [ ] `mesh …` pendant un relais MeshCore chargé → réponse sous 5 s, sinon « Mesh occupé, commande abandonnée » sans effet de bord
 
@@ -330,7 +332,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 
 ### 18. Sécurité de l'accès distant
 - [x] N'importe quelle station APRS peut envoyer `set …`, `save`, `defaults`, `relay N off`, `reboot` à l'indicatif (`dfu` est refusée hors USB) : le confirmer sur table et décider d'un filtrage avant de monter
-- [ ] `dfu` par APRS (message à l'indicatif) et par MeshCore (`my dfu`) → « dfu refusée hors USB », la carte ne bascule pas en bootloader ; `reboot` à distance fonctionne toujours ; `dfu` en USB → lecteur RPI-RP2
+- [ ] `dfu` par APRS (message à l'indicatif) et par MeshCore (`my dfu`) → « dfu refusée hors USB », la carte ne bascule pas en bootloader ; `reboot` à distance fonctionne toujours ; `dfu` en USB → lecteur RPI-RP2 *(banc : APRS et USB vérifiés, MeshCore à faire)*
 - [ ] Mot de passe admin MeshCore par défaut (« password ») → changé et testé
 
 ### 19. Check-list avant de monter

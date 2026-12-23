@@ -273,6 +273,14 @@ static void test_pause_blocks_rx() {
   TEST_ASSERT_EQUAL(1, cb.n);
 }
 
+// Après une longue pause (météo, image, OTA), la radio n'est pas encore en RX : pas de contrôle de santé immédiat.
+static void test_resume_after_long_pause_delays_health_check() {
+  disp->pause(0);
+  clk.now += 120000;
+  disp->resume();
+  TEST_ASSERT_TRUE(disp->msUntilNextAction(clk.now) >= 1000);
+}
+
 static void test_pause_waits_end_of_current_tx() {
   radio.send_complete = false;
   tx("inflight");
@@ -382,6 +390,7 @@ int main() {
   RUN_TEST(test_agc_reset_periodic_when_enabled);
   RUN_TEST(test_pause_blocks_tx_and_resume_restores);
   RUN_TEST(test_pause_blocks_rx);
+  RUN_TEST(test_resume_after_long_pause_delays_health_check);
   RUN_TEST(test_pause_waits_end_of_current_tx);
   RUN_TEST(test_pause_timeout_forces_end_of_stuck_tx);
   RUN_TEST(test_next_action_idle_is_health_check_only);

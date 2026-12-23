@@ -95,6 +95,7 @@ void AprsDispatcher::resume() {
   _prev_isrecv_mode = _radio->isInRecvMode();
   _radio_nonrx_start = _ms->getMillis();
   _next_floor_calib_time = 0;  // réapplique CAD/seuil tout de suite (begin() remet le CAD à off)
+  _next_health_check_time = futureMillis(2000);  // loop() remet d'abord en RX : sinon « radio muette » après chaque pause
   _paused = false;
   LOG_D(TAG, "Reprise");
   xSemaphoreGiveRecursive(_radio_mutex);

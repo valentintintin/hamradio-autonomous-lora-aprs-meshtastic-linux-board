@@ -57,6 +57,7 @@ Anti-doublon du digipeater (`AprsDedup`) : hash d'identité d'une trame et fenê
 | `test_agc_reset_periodic_when_enabled` | reset AGC périodique selon `aprs_agc_reset_interval_s` | pas de reset à 5 s, un reset de plus à 11 s |
 | `test_pause_blocks_tx_and_resume_restores` | pause : plus aucun TX ; reprise : radio réinitialisée et file vidée | rien d'émis en pause, `begin()` rappelé une fois à `resume`, paquet en attente émis |
 | `test_pause_blocks_rx` | pas de réception pendant la pause | callback non appelé en pause, appelé une fois après `resume` |
+| `test_resume_after_long_pause_delays_health_check` | après une pause longue (météo, image, OTA), le contrôle de santé ne juge pas une radio pas encore remise en réception | prochaine échéance ≥ 1 s |
 | `test_pause_waits_end_of_current_tx` | `pause()` attend la fin du TX en cours | TX compté comme terminé après `pause` |
 | `test_pause_timeout_forces_end_of_stuck_tx` | TX bloqué : `pause()` abandonne après son délai maximal | `pause` retourne vrai, paquet non compté, `onSendFinished` une fois, TX suivant possible après `resume` |
 | `test_next_action_idle_is_health_check_only` | échéance au repos | entre 5 s et 120 s (contrôle de santé seul) |

@@ -1,4 +1,4 @@
-// Travaux image de la tâche aprs (imageUpdate) dans le monde simulé : démarrage différé, séquence des paquets, refus, répétition,
+// Travaux image de la tâche aprs (imageUpdate) dans le monde simulé : démarrage différé, séquence des paquets, refus,
 // réception USB (imagePut) et réception OTA.
 #include <unity.h>
 #include <string.h>
@@ -107,16 +107,14 @@ static void test_packet_sequence_and_content() {
   }
 }
 
-// img.repeat = 1 : deux émissions complètes à la suite pour une seule demande.
-static void test_repeat() {
+// Une demande = une émission ; la suivante est acceptée une fois la précédente terminée.
+static void test_next_request_accepted_after_end() {
   startTask();
-  settings.image.repeat = 1;
   size_t before = sent().size();
-  TEST_ASSERT_TRUE(waitIdle());  // demande acceptée une fois la précédente terminée
-  TEST_ASSERT_TRUE_MESSAGE(waitPackets(before + 8, 5000), "deux émissions attendues");
+  TEST_ASSERT_TRUE(waitIdle());
+  TEST_ASSERT_TRUE(waitPackets(before + 4, 5000));
   delay(300);
-  TEST_ASSERT_EQUAL_size_t(before + 8, sent().size());
-  settings.image.repeat = 0;
+  TEST_ASSERT_EQUAL_size_t(before + 4, sent().size());
 }
 
 // Flux d'entrée (USB simulé) : rend les octets donnés puis plus rien, comme un PC qui s'arrête en route.
@@ -254,7 +252,7 @@ int main() {
   RUN_TEST(test_refusals);
   RUN_TEST(test_start_is_delayed_and_second_request_refused);
   RUN_TEST(test_packet_sequence_and_content);
-  RUN_TEST(test_repeat);
+  RUN_TEST(test_next_request_accepted_after_end);
   RUN_TEST(test_put_bad_size_refused);
   RUN_TEST(test_put_writes_rom);
   RUN_TEST(test_put_interrupted_keeps_old_image);

@@ -170,13 +170,12 @@ const char* imageRequestSend(uint32_t delayMs) {
 
 static void sendRom() {
   const ImageFskProfile* p = imageFskProfile(settings.image.speed_kbps);
-  for (uint8_t r = 0; p && r <= settings.image.repeat; r++) {
-    File f = LittleFS.open(IMG_PATH, "r");
-    if (!f) break;
-    bool ok = imageEmit(f, *p);
-    f.close();
-    if (!ok) break;
+  File f = LittleFS.open(IMG_PATH, "r");
+  if (!p || !f) {
+    return;
   }
+  imageEmit(f, *p);  // journalise sa réussite ou son échec
+  f.close();
 }
 
 void imageUpdate() {

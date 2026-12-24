@@ -296,7 +296,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_relay_auto_with_expander_failure` | `relay N auto` avec expandeur en panne | pas de confirmation `=auto`, aucun événement journalisé |
 | `test_aprs_commands_refused_when_disabled` | `beacon`, `wx`, `send aprs` avec 433 désactivée | réponse `Radio 433 désactivée` pour chacune |
 | `test_dfu_refused_from_radio` | `dfu` reçue par radio ne doit jamais mettre la carte en bootloader | `dfu refusée hors USB`, commande traitée, pas de reboot |
-| `test_img_defaults` | réglages image par défaut | `img.speed` 100, `img.repeat` 0, `img.power` 10 |
+| `test_img_defaults` | réglages image par défaut | `img.speed` 100, `img.power` 10 |
 | `test_img_info_without_rom` | `img info` sans image | `Pas d'image en ROM` |
 | `test_img_info_with_rom` | `img info` avec une image de 100000 o | `ROM 100000 o, 399 paquets, 100 kbit/s : ~9 s` |
 | `test_img_send_refused_without_image_task` | `img send` sans tâche image (radio 433 inactive), à distance et en USB | `Radio 433 désactivée` |
@@ -459,7 +459,7 @@ Travaux image de la tâche aprs (`imageUpdate`) : réception USB (`imagePut`) et
 | `test_refusals` | demandes refusées avec la tâche en marche | `Pas d'image en ROM` sans fichier ; `Débit inconnu` pour 7 kbit/s ; aucun paquet émis |
 | `test_start_is_delayed_and_second_request_refused` | l'ack d'une commande radio doit partir avant la prise de la radio : démarrage après le délai demandé | aucun paquet pendant le délai ; une 2e demande répond `Émission en cours` ; les 4 paquets partent ensuite |
 | `test_packet_sequence_and_content` | séquence et contenu des paquets d'une image de 600 o | 4 paquets de 255 o, `seq` 0, 0, 1, 2 (paquet 0 doublé), `total` 3, données = octets du fichier, dernier bloc complété par des 0 |
-| `test_repeat` | `img.repeat` = 1 | 8 paquets au total : deux émissions complètes pour une demande |
+| `test_next_request_accepted_after_end` | une demande = une émission, puis une nouvelle demande est acceptée | 4 paquets de plus, pas davantage |
 | `test_put_bad_size_refused` | `img put 0` | `Taille invalide`, rien d'écrit |
 | `test_put_writes_rom` | `img put 300` avec les 300 octets | `READY` puis `Image en ROM : 300 octets, 2 paquets` ; `/img.webp` identique aux octets envoyés |
 | `test_put_interrupted_keeps_old_image` | `img put 600` coupé après 100 octets | `Échec après 100 octets` ; l'image précédente (300 o) intacte, pas de `/img.tmp` laissé |

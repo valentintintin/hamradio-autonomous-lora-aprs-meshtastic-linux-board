@@ -228,7 +228,7 @@ qui émet à vide peut griller.
 - [ ] `set weather.resend_delay_ms 0` et `weather.resend_power_dbm -9` → effets visibles au SDR *(banc : relais à -9 dBm vu au journal ; à la SDR la copie se confond avec l'originale)*
 - [ ] Autres capteurs 433,92 voisins (thermomètres, télécommandes) → au pire « CRC invalide », pas de plantage
 
-### 9 bis. Image FSK 433 MHz (`img`, réglages `img.speed`/`freq`/`power`/`repeat`)
+### 9 bis. Image FSK 433 MHz (`img`, réglages `img.speed`/`freq`/`power`)
 
 Matériel : RTL-SDR (jamais relié directement à l'émetteur : −10 dBm max ; à 10 dBm, le défaut : ≥ 5 m sans antenne ou atténuateur, ou `set img.power 0` pour les essais rapprochés), PC avec `send_image.py` (encodage WebP, option `--repeater`) et `sdr_rx.py` (décodage).
 
@@ -239,7 +239,7 @@ Matériel : RTL-SDR (jamais relié directement à l'émetteur : −10 dBm max ; 
 - [x] `set img.speed 7` refusé (borne 12 à 300) ; `set img.speed 13` puis `img send` → « Débit inconnu » ; `img send 300` refusé (plus d'argument de débit)
 - [ ] `img send` par APRS (message à l'indicatif) et par MeshCore (`my img send`) avec une image en ROM → réponse « Émission image dans 10 s » reçue par le second poste **avant** le début de l'émission au SDR (≈ 10 s après la commande, comme le reboot) ; en USB : « Émission image lancée », départ après 100 ms ; sans image → « Pas d'image en ROM » ; `img rm` à distance → « img rm refusée hors USB » ; `img put` à distance : non traité *(banc : APRS vérifié (réponse avant l'émission, qui part 14 s après la commande), MeshCore à faire)*
 - [x] Pendant l'émission : APRS et météo en pause (surdité attendue, mesurer la durée), puis réception LoRa APRS reprise (trame envoyée par le second poste) ; 2e `img send` pendant l'émission → « Émission en cours » *(banc : APRS sourd pendant, reçu après ; 2e `img send` → « Émission en cours »)*
-- [x] `set img.repeat 2` → trois émissions à la suite ; `img.repeat 6` refusé
+- [ ] `img.repeat` supprimé : `set img.repeat 2` → « Inconnue » ; un ancien `/settings.txt` qui le contient se charge, les autres réglages intacts
 - [x] `img.power` par défaut 10 dBm ; `set img.power 0` puis `-9` → niveau au SDR en conséquence ; `img.freq` hors 430–440 refusé ; retour à 10 dBm / 434,000 ensuite *(banc : bornes refusées ; -7,8 dBFS à 0 dBm, -25 à -9 dBm ; le défaut 10 dBm n'a pas été émis)*
 - [ ] `img stream` supprimée : `img` répond sans la citer, `img stream 600` → message d'usage
 - [x] Mémoire : `freemem` avant/après une émission identique (pas de fuite) ; `img rm` en USB supprime l'image

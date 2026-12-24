@@ -750,7 +750,6 @@ static void writeRom(size_t n) {
 
 static void test_img_defaults() {
   TEST_ASSERT_EQUAL_STRING("img.speed = 100\n", run("get img.speed").substr(0, 16).c_str());
-  TEST_ASSERT_TRUE(run("get img.repeat").find("img.repeat = 0") == 0);
   TEST_ASSERT_TRUE(run("get img.power").find("img.power = 10") == 0);
 }
 

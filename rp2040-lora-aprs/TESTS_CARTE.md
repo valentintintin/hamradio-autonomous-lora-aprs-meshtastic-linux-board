@@ -372,6 +372,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [x] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée *(banc : 10/10 répondus, espacés de 5 s ; dos à dos 3/10, half duplex)*
 - [ ] Commande APRS distante pendant une commande CLI longue → exécutée après, réponse correcte
 - [ ] `mesh …` pendant un relais MeshCore chargé → réponse sous 5 s, sinon « Mesh occupé, commande abandonnée » sans effet de bord
+- [ ] Verrou du bus SPI 433 (`variant/Spi433Bus.h`), sans W5500 branché : APRS émission/réception, un cycle météo complet, `img send` et `ota lora` se comportent comme avant, `aprs.noise_floor` inchangé
 
 ### 17. Endurance
 

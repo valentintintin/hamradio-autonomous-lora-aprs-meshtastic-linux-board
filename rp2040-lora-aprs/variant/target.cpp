@@ -4,6 +4,7 @@
 #include <helpers/ArduinoHelpers.h>
 #include "InternalRp2040RTCClock.h"
 #include "Radio433HwReal.h"
+#include "Spi433Bus.h"
 #include "ExternalRtcReal.h"
 #include "hal/i2c/I2CBus.h"
 #include "RadioHealthSx126x.h"
@@ -15,7 +16,8 @@ MyBoard board;
 static RADIO_CLASS mesh_radio_hw = new Module(P_LORA_NSS, P_LORA_DIO_1, P_LORA_RESET, P_LORA_BUSY, SPI1);
 MeshRadioWrapper mesh_radio_driver(mesh_radio_hw, board);
 
-Custom433 radio_433_sx1268 = new Module(P_APRS_NSS, P_APRS_DIO_1, P_APRS_RESET, P_APRS_BUSY, SPI);
+static Spi433RadioHal radio_433_spi;
+Custom433 radio_433_sx1268 = new Module(&radio_433_spi, P_APRS_NSS, P_APRS_DIO_1, P_APRS_RESET, P_APRS_BUSY);
 AprsRadioWrapper aprs_radio_driver(radio_433_sx1268, board);
 
 static Radio433HwReal radio_433_hw_real(radio_433_sx1268);
@@ -60,14 +62,7 @@ void mesh_radio_health_check(bool (*reinit)()) {
 }
 
 bool aprs_radio_init() {
-  SPI.setSCK(P_APRS_SCLK);
-  SPI.setTX(P_APRS_MOSI);
-  SPI.setRX(P_APRS_MISO);
-
-  pinMode(P_APRS_NSS, OUTPUT);
-  digitalWrite(P_APRS_NSS, HIGH);
-
-  SPI.begin(false);
+  spi433Begin();
 
   int16_t state = radio_433_sx1268.begin(
     APRS_FREQ, APRS_BW, APRS_SF, APRS_CR,

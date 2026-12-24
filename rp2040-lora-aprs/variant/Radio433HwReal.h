@@ -17,9 +17,11 @@ public:
   void imageFskEnd() override;
   bool otaLoraBegin(float freqMhz, float bwKhz, uint8_t sf, uint8_t cr) override;
   int otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, float* rssi) override;
+  bool isLoraConfigured() const { return _lora_configured; }  // faux : le dernier switchToLora() a échoué
   void standby() override { _hw.standby(); }
 
 private:
   CustomSX1262& _hw;
+  bool _lora_configured = true;
   bool _rx_armed = false;  // otaReceive : réception lancée, pas encore de paquet
 };

@@ -74,6 +74,7 @@ bool Radio433HwReal::switchToFskWh65bWeather() {
 }
 
 bool Radio433HwReal::switchToLora() {
+  _lora_configured = false;
   _hw.clearPacketReceivedAction();
 
   int16_t state = _hw.begin(
@@ -103,6 +104,7 @@ bool Radio433HwReal::switchToLora() {
   _hw.setPreambleMillis(pm.preambleMillis);
   _hw.setMaxPayloadMillis(pm.payloadMillis);
 
+  _lora_configured = true;
   LOG_D(TAG, "Retour LoRa OK");
   return true;
 }

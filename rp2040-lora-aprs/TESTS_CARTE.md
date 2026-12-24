@@ -335,6 +335,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] NRESET 433 tenu à la masse → 3 réinitialisations en échec (~3 min), « irrécupérable : reboot », RADIO_DEAD_REBOOT ; MeshCore fonctionne entre-temps ; au plus 3 reboots
 - [ ] NRESET relâché après le mode dégradé → la radio revient au contrôle suivant
 - [ ] **Radio 433 morte** (NRST tenu à la masse, puis BUSY tenu à 3,3 V) à la mise sous tension → le boot se termine (1 à 3 min), 868, relais et mesures marchent, pas de reboot watchdog ; 3 reboots d'auto-réparation au plus, puis mode dégradé sans reboot. Idem radio 868 (NRST GP10)
+- [ ] Configuration 433 ratée en route (MISO coupé 1 s juste après `set radio.aprs.sf 11`) → « Retour LoRa FAIL », puis reconfiguration seule en 2 s (échec répété : toutes les 60 s) et trame reçue au bon SF : la radio ne reste pas en RX avec de mauvais réglages
 - [ ] Radio en reset pendant le boot puis relâchée → « Init radio 433 FAIL » ; est-elle récupérée par le contrôle de santé ? (si le pilote ne se croit pas en RX, jamais contrôlée)
 - [ ] Victron débranché à chaud → après max(60 s, 2 × poll) « Erreur lecture chargeur solaire », tension MPPT à 0, relais pilotés par l'INA seul, aucune fausse coupure ; rebranché → reprise
 - [ ] Alim batterie sous le seuil `energy.mppt_pwr_off_mv` → « MPPT: extinction imminente détectée », MPPT_SHUTDOWN (1), statut APRS « ALERTE MPPT: extinction imminente » avant la coupure de la carte ; maintenue → une seule alerte
@@ -373,7 +374,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Radio 433 tenue par la seule tâche aprs (à passer en premier) : réception et émission APRS, digipeat, cycle météo avec et sans relais, `img send`, `ota fsk` et `ota lora` se comportent comme avant
 - [ ] `send aprs x` en rafale (série) pendant une écoute météo, un `img send` et un `ota fsk` → aucune trame FSK perdue ni image coupée ; les messages partent ensuite
 - [ ] `img send` à 300 kbit/s → même nombre de paquets reçus qu'avant ; MeshCore relaie toujours pendant l'image (même priorité que la tâche mesh)
-- [ ] `set radio.aprs.sf` pendant une écoute météo de 120 s → appliqué à la fin de l'écoute, sans reboot (trame reçue au nouveau SF) ; un échec se voit dans les logs (« Retour LoRa FAIL »), plus dans la réponse
+- [ ] `set radio.aprs.sf` pendant une écoute météo de 120 s → appliqué à la fin de l'écoute, sans reboot (trame reçue au nouveau SF) ; un échec se voit dans les logs (« Retour LoRa FAIL ») et dans `eventlog` (RADIO_REINIT), plus dans la réponse
 - [ ] `set radio.aprs.power …` pendant une émission APRS → la trame en cours n'est pas coupée *(à refaire : appliqué par la tâche aprs)*
 - [x] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée *(banc : 10/10 répondus, espacés de 5 s ; dos à dos 3/10, half duplex)*
 - [ ] Commande APRS distante pendant une commande CLI longue → exécutée après, réponse correcte

@@ -50,6 +50,8 @@ void ethMacAddress(uint8_t mac[6]) {
   mac[0] = (mac[0] & 0xFE) | 0x02;
 }
 
+static bool mesh_configured = true;  // faux : la dernière configuration du 868 a échoué
+
 bool mesh_radio_init() {
   SPI1.setSCK(P_LORA_SCLK);
   SPI1.setTX(P_LORA_MOSI);
@@ -60,12 +62,14 @@ bool mesh_radio_init() {
 
   SPI1.begin(false);
 
-  return mesh_radio_hw.std_init(NULL); // NULL = skip l'init SPI interne à std_init, déjà faite ci-dessus
+  mesh_configured = mesh_radio_hw.std_init(NULL); // NULL = skip l'init SPI interne à std_init, déjà faite ci-dessus
+  return mesh_configured;
 }
 
 // SPI1 déjà initialisé au boot : on refait seulement la config puce (std_init = reset matériel via begin()).
 bool mesh_radio_reinit() {
-  if (!mesh_radio_hw.std_init(NULL)) {
+  mesh_configured = mesh_radio_hw.std_init(NULL);
+  if (!mesh_configured) {
     return false;
   }
   mesh_radio_driver.begin();
@@ -73,7 +77,7 @@ bool mesh_radio_reinit() {
 }
 
 void mesh_radio_health_check(bool (*reinit)()) {
-  sx126xHealthCheck(RADIO_ID_MESH, mesh_radio_hw, mesh_radio_driver, reinit);
+  sx126xHealthCheck(RADIO_ID_MESH, mesh_radio_hw, mesh_radio_driver, mesh_configured, reinit);
 }
 
 bool aprs_radio_init() {
@@ -118,7 +122,7 @@ static bool aprs_radio_reinit() {
 }
 
 void aprs_radio_health_check() {
-  sx126xHealthCheck(RADIO_ID_APRS, radio_433_sx1268, aprs_radio_driver, aprs_radio_reinit);
+  sx126xHealthCheck(RADIO_ID_APRS, radio_433_sx1268, aprs_radio_driver, radio_433_hw_real.isLoraConfigured(), aprs_radio_reinit);
 }
 
 mesh::LocalIdentity radio_new_identity() {

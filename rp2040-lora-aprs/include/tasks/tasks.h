@@ -6,8 +6,7 @@
 #define TASK_PRIO_MESH_LOOP     4   // Dispatcher MeshCore — haute prio (perte de paquets sinon)
 #define TASK_PRIO_APRS_LOOP     4   // Dispatcher APRS — haute prio aussi
 #define TASK_PRIO_BEACON        1   // Beacons APRS périodiques
-#define TASK_PRIO_SENSORS       1   // Lecture capteurs (INA3221/MPPT/BME280/Victron) + historique
-#define TASK_PRIO_ENERGY        1   // Supervision énergie (watchdog MPPT, coupure relais sur sous-tension)
+#define TASK_PRIO_SENSORS       1   // Lecture capteurs (INA3221/MPPT/BME280/Victron), relais sur sous-tension, historique
 #define TASK_PRIO_WEATHER       3   // WH65B FSK — prio > beacon, < radio loops
 #define TASK_PRIO_IMAGE         3   // Émission d'image FSK — comme la météo (radio 433)
 #define TASK_PRIO_CLI           1   // Commandes série
@@ -18,7 +17,6 @@
 #define TASK_STACK_APRS         4096
 #define TASK_STACK_BEACON       2048
 #define TASK_STACK_SENSORS      2048
-#define TASK_STACK_ENERGY       2048
 #define TASK_STACK_WEATHER      2048
 #define TASK_STACK_IMAGE        2048
 #define TASK_STACK_CLI          2048
@@ -29,7 +27,6 @@ void taskMeshLoop(void* params);
 void taskAprsLoop(void* params);
 void taskAprsBeacon(void* params);
 void taskSensors(void* params);
-void taskEnergy(void* params);
 void taskWeather(void* params);
 void taskImage(void* params);
 void taskCli(void* params);

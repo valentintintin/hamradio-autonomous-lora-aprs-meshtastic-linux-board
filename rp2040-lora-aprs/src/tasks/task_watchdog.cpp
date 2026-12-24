@@ -58,13 +58,9 @@ bool allTasksAlive() {
   }
   // Seuils fixes : les tâches à intervalle réglable dorment par tranches de 5 s
   // avec heartbeat (sleepWithHeartbeat), donc indépendants de l'intervalle courant.
-  // Pire cas sensors/energy : lectures I2C + attente de verrou bus.
+  // Pire cas sensors : lectures I2C + attente de verrou bus.
   if (isTaskStale(HB_SENSORS, 30000)) {
     LOG_E(TAG, "Tâche sensors bloquée");
-    return false;
-  }
-  if (isTaskStale(HB_ENERGY, 30000)) {
-    LOG_E(TAG, "Tâche energy bloquée");
     return false;
   }
   // Un cycle au pire des bornes des réglages : écoute 120 s + renvoi 60 s + pause() 15 s + 30 s de marge.

@@ -51,7 +51,7 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `test/` | Tests unitaires Unity (un dossier `test_<zone>_<sujet>` par binaire) |
 
 ### Tâches et règles de concurrence
-Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`.
+Tâches : `mesh`, `aprs`, `beacon`, `weather`, `image`, `sensors` (mesures, puis relais et énergie), `cli`, `wdt`.
 - **Radio 433** : partagée par APRS, météo (FSK) et la CLI. Tout accès passe par `AprsDispatcher`
   (`_radio_mutex` récursif ; `pause()`/`resume()` pour un usage long ; `loop()` en try-lock).
 - **SPI0** (radio 433 et W5500) : chaque transaction passe par `spi433Lock()` (`variant/Spi433Bus.h`), distinct du verrou de

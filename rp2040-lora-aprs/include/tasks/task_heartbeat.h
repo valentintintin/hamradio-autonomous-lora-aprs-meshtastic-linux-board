@@ -13,7 +13,6 @@ enum HeartbeatTask {
   HB_APRS,
   HB_BEACON,
   HB_SENSORS,
-  HB_ENERGY,
   HB_WEATHER,
   HB_CLI,
   HB_IMAGE,

@@ -1,4 +1,4 @@
-#include "tasks/tasks.h"
+#include "energy/EnergySupervisor.h"
 #include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
@@ -11,7 +11,6 @@
 #include "hal/chargers/ChargeControllerHal.h"
 #include "hal/relay/RelayHal.h"
 #include "energy/MpptShutdownMonitor.h"
-#include "tasks/task_heartbeat.h"
 
 extern TelemetryData telemetry;
 extern Settings settings;
@@ -87,30 +86,23 @@ static void retryUninitializedHals() {
   }
 }
 
-void taskEnergy(void* params) {
-  (void)params;
-  vTaskDelay(pdMS_TO_TICKS(ENERGY_BOOT_DELAY_MS));
-  LOG_D(TAG, "Task démarrée");
+static unsigned long next_retry = 0;
 
+void energyBegin() {
   applyMpptThresholds();
+  next_retry = millis() + HAL_RETRY_PERIOD_MS;
+}
 
-  unsigned long next_retry = millis() + HAL_RETRY_PERIOD_MS;
-
-  for (;;) {
-    heartbeat(HB_ENERGY);
-
-    if ((long)(millis() - next_retry) >= 0) {
-      next_retry = millis() + HAL_RETRY_PERIOD_MS;
-      retryUninitializedHals();
-    }
-
-    float voltage_mv = 0;
-    getBatteryVoltageMv(voltage_mv);
-
-    relay_hal.update(voltage_mv);
-
-    mppt_shutdown_monitor.update();
-
-    sleepWithHeartbeat(HB_ENERGY, settings.energy.poll_interval_ms);
+void energyUpdate() {
+  if ((long)(millis() - next_retry) >= 0) {
+    next_retry = millis() + HAL_RETRY_PERIOD_MS;
+    retryUninitializedHals();
   }
+
+  float voltage_mv = 0;
+  getBatteryVoltageMv(voltage_mv);
+
+  relay_hal.update(voltage_mv);
+
+  mppt_shutdown_monitor.update();
 }

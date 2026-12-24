@@ -7,6 +7,7 @@
 #include "hal/sensors/Ina3221Hal.h"
 #include "hal/sensors/Bme280Hal.h"
 #include "hal/chargers/ChargeControllerHal.h"
+#include "energy/EnergySupervisor.h"
 #include "tasks/task_heartbeat.h"
 #include <Timer.h>
 
@@ -22,6 +23,8 @@ void taskSensors(void* params) {
   (void)params;
   vTaskDelay(pdMS_TO_TICKS(SENSORS_BOOT_DELAY_MS));
   LOG_D(TAG, "Task démarrée");
+
+  energyBegin();
 
   Timer history_timer(settings.system.telemetry_log_interval_ms);
 
@@ -42,6 +45,11 @@ void taskSensors(void* params) {
 
     telemetry.uptime_s = millis() / 1000;
     telemetry.last_update_ms = millis();
+
+    // Avant l'historique : la coupure sous-tension n'attend pas l'EEPROM.
+    heartbeat(HB_SENSORS);
+    energyUpdate();
+    heartbeat(HB_SENSORS);
 
     history_timer.setInterval(settings.system.telemetry_log_interval_ms, false);
     if (telemetry_history.isInitialized() && history_timer.hasExpired()) {

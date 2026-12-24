@@ -19,7 +19,7 @@ bool RelayHal::begin() {
   _initialized = output_ok && _expander->writeConfigPort(TCA9555_RELAY_PORT, 0x00);
 
   if (!_initialized) {
-    return false;  // expandeur absent : le scratch ne dit rien de l'état réel, retenté plus tard par la tâche énergie
+    return false;  // expandeur absent : le scratch ne dit rien de l'état réel, retenté plus tard par la tâche sensors (energyUpdate)
   }
 
   // Relais bistables : le scratch n'est valide qu'après un reset logiciel/watchdog. Après une

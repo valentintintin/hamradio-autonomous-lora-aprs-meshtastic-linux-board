@@ -49,7 +49,6 @@ void radio_set_tx_power(int8_t power_dbm);
 // Délais avant le premier tour des tâches (laisser les capteurs et la station météo démarrer).
 // Le simulateur et les tests démarrent tout de suite : variant_native/target.h.
 #define WEATHER_BOOT_DELAY_MS (120 * 1000)
-#define ENERGY_BOOT_DELAY_MS  (10 * 1000)
 #define SENSORS_BOOT_DELAY_MS (10 * 1000)
 
 // Commandes CLI propres à la cible (simulateur : `sim ...`). Carte réelle : aucune, renvoie false.

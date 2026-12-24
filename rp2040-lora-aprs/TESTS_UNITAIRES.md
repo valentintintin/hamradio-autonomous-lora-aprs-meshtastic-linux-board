@@ -546,12 +546,13 @@ Briques bas niveau : `ThresholdDebounce` (seuils temporisés), `I2CBus` (verrou,
 | `test_relay_expander_uses_wire1` | le TCA9555 des relais est sur le bus Wire1 de la carte interface | impulsion réussie verrou de Wire tenu ; échec verrou de Wire1 tenu |
 
 ## test_nrg_energy
-Choix de la tension batterie dans `taskEnergy`, observé par la coupure sous-tension d'un relais (vraie tâche lancée dans un thread).
+Choix de la tension batterie dans `energyUpdate`, observé par la coupure sous-tension d'un relais ; enchaînement mesure puis coupure dans la vraie tâche `sensors`.
 | Test | But | Résultat attendu |
 |---|---|---|
 | `test_min_of_both_sources` | la tension retenue est le minimum des sources INA3221 et MPPT | coupure si l'une des deux est à 10 V ; pas de coupure à 13 V / 13 V |
 | `test_uninitialised_source_ignored_not_zero` | une source à 0 (lecture échouée) n'est ni prise pour un minimum ni ne masque l'autre | pas de coupure avec (0, 13 V) ou (13 V, 0) ; coupure avec (0, 10 V) ou (10 V, 0) |
 | `test_no_source_no_action` | sans aucune tension valide, aucune action | relais toujours allumé avec (0, 0) |
+| `test_sensors_task_measures_then_cuts` | la tâche `sensors` seule mesure puis coupe | tension simulée 12,8 V : relais allumé ; 10 V : relais coupé |
 | `test_ina3221_board_address` | l'INA3221 est ouvert à l'adresse câblée sur la carte interface (A0 sur SDA) | `begin()` appelé avec 0x42 |
 
 ## test_nrg_mppt

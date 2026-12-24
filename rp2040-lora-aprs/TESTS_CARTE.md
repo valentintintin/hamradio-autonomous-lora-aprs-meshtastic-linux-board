@@ -165,6 +165,7 @@ qui émet à vide peut griller.
 - [ ] Oscilloscope sur une ligne set/reset : impulsion unique de 150 ms, ligne revenue au repos ensuite
 - [x] `relay 0 on`, `relay 5 on`, `relay 1 toggle`, `relay 1` → message d'usage, aucun relais ne bouge
 - [ ] `relay 1 auto` → « Relais 1=auto », événement RELAY_MANUAL_CLEARED (data1=0), impulsion de confirmation dans l'état courant *(banc : réponse et événement vus, impulsion non observée)*
+- [ ] Tâche `energy` fusionnée dans `sensors` : tension abaissée sous `min_mv` → relais coupé après `debounce_ms`, au plus un `energy.poll_interval` de retard ; 30 min avec `energy.poll_interval 1000` sans « Tâche sensors bloquée »
 - [x] `set energy.relay_manual_timeout_ms 60000`, `relay 1 off` → ~60 s après « override manuel expiré », RELAY_MANUAL_CLEARED data1=1, le relais rend la main à l'automatisme
 - [x] `set energy.relay_manual_timeout_ms 0` (« 0 = jamais » selon Settings.h), `set relay.1.on_duration_ms 60000`, `relay 1 off` → doit rester OFF
 - [ ] Sous-tension : alim 12,5 → 11,7 V → après debounce « Sous-tension (… &lt;= 11750mV …) : coupure relais N » pour les 4 relais, LOW_VOLTAGE_CUTOFF avec la tension *(banc : coupure et LOW_VOLTAGE_CUTOFF vus sur l'entrée INA flottante ≈ 1,4 V, rampe à faire)*

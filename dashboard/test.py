@@ -14,10 +14,12 @@ import time
 import tty
 import urllib.error
 import urllib.request
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLOB = bytes(range(256)) * 64
 received = []
+gets = []
 
 master, slave = pty.openpty()
 tty.setraw(slave)
@@ -46,6 +48,11 @@ def board():
             os.write(master, b"I [x] [LOG     ] avant\r\n" + b"HLET" + struct.pack("<HH", 22, 2) + recs)
         elif line.startswith(b"eventlog dump"):
             os.write(master, b"GLVE" + struct.pack("<HH", 26, 1) + struct.pack("<IHiiiii", 1800000000, 4, 1, 11700, 0, 0, -1))
+        elif line == b"img get":
+            # premier envoi abîmé par un log : le client doit recommencer
+            gets.append(1)
+            body = BLOB if len(gets) > 1 else BLOB[:100] + b"I [x] log\r\n" + BLOB[100:]
+            os.write(master, b"I [x] avant\r\nIMG %d %08x\n" % (len(BLOB), zlib.crc32(BLOB)) + body)
         elif line.startswith(b"img put ") or line.startswith(b"ota "):
             ota = line.startswith(b"ota ")
             size = int(line.split()[-1])
@@ -102,6 +109,11 @@ with tempfile.TemporaryDirectory() as tmp:
         f.write(b"RIFFwebp" * 100)
     cli("put", image)
     assert received.pop() == b"RIFFwebp" * 100
+
+    cli("get", image)
+    with open(image, "rb") as f:
+        assert f.read() == BLOB
+    assert len(gets) == 2
 
     # La base remplie avec la sortie de `history`, comme dans cycle.sh
     db = os.path.join(tmp, "telemetry.db")

@@ -25,6 +25,7 @@ public:
   }
   int read() override { return _fp ? fgetc(_fp) : -1; }
   size_t read(uint8_t* buf, size_t len) { return _fp ? fread(buf, 1, len, _fp) : 0; }
+  bool seek(uint32_t pos) { return _fp && fseek(_fp, (long)pos, SEEK_SET) == 0; }
   int peek() override {
     if (!_fp) {
       return -1;

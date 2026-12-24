@@ -3,6 +3,8 @@
 #include "net/EthServer.h"
 #include <string>
 #include <vector>
+#include <stdlib.h>
+#include <sys/stat.h>
 
 struct FakeEth : IEthHw {
   EthSocketState st[ETH_SOCKETS];
@@ -222,6 +224,29 @@ static void test_large_answer_complete() {
   TEST_ASSERT_EQUAL(10000, (int)(hw.out[1].size() - body));
 }
 
+static void test_http_image() {
+  char dir[] = "/tmp/eth_img_XXXXXX";
+  TEST_ASSERT_NOT_NULL(mkdtemp(dir));
+  setenv("SIM_DATA_DIR", dir, 1);
+  connect(1, "GET /img.webp HTTP/1.1\r\n\r\n");
+  server->poll(10);
+  TEST_ASSERT_TRUE(has(1, "404 Not Found"));
+
+  const std::string fs = std::string(dir) + "/littlefs";
+  mkdir(fs.c_str(), 0700);
+  const std::string image(5000, '\xFF');
+  FILE* f = fopen((fs + "/img.webp").c_str(), "wb");
+  TEST_ASSERT_NOT_NULL(f);
+  fwrite(image.data(), 1, image.size(), f);
+  fclose(f);
+  server->poll(20);
+  hw.out[1].clear();
+  connect(1, "GET /img.webp HTTP/1.1\r\n\r\n");
+  server->poll(30);
+  TEST_ASSERT_TRUE(has(1, "Content-Type: image/webp\r\nContent-Length: 5000\r\n"));
+  TEST_ASSERT_TRUE(hw.out[1].substr(hw.out[1].find("\r\n\r\n") + 4) == image);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_listens_on_all_sockets);
@@ -240,5 +265,6 @@ int main() {
   RUN_TEST(test_lost_client_does_not_wait);
   RUN_TEST(test_close_forced_when_peer_vanished);
   RUN_TEST(test_large_answer_complete);
+  RUN_TEST(test_http_image);
   return UNITY_END();
 }

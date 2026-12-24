@@ -20,6 +20,9 @@ int board_read_line(char *line, size_t size, int timeout_ms); /* 1 : une ligne, 
 /* kind : "ota" ou "img put" */
 int board_upload(const char *kind, const void *data, size_t len, line_fn on_line);
 
+/* Image en ROM (`img get`) dans data. Taille, ou -1 : pas d'image, transfert incomplet ou CRC faux. */
+long board_get_image(void *data, size_t size, line_fn on_line);
+
 /* kind : "history" ou "eventlog". n = 0 : tout. sql : des INSERT au lieu d'un CSV (history seulement). */
 int board_dump(const char *kind, long n, int sql, FILE *out);
 

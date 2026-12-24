@@ -782,6 +782,21 @@ static void test_img_rm_local() {
   TEST_ASSERT_EQUAL_STRING("Rien à supprimer ou émission en cours\n", run("img rm").c_str());
 }
 
+// En-tête (taille, CRC32) puis les octets du fichier ; un message texte par radio ne peut pas les porter.
+static void test_img_get() {
+  FILE* f;
+  writeRom(1);  // crée le dossier
+  f = fopen((std::string(kDir) + "/littlefs/img.webp").c_str(), "wb");
+  fwrite("123456789", 1, 9, f);
+  fclose(f);
+  TEST_ASSERT_EQUAL_STRING("IMG 9 cbf43926\n123456789", run("img get").c_str());
+  TEST_ASSERT_EQUAL_STRING("img get : USB ou réseau seulement\n", run("img get", false).c_str());
+  writeRom(1000);
+  TEST_ASSERT_EQUAL_size_t(1000, run("img get").size() - run("img get").find('\n') - 1);
+  run("img rm");  // « occupé » a bien été rendu
+  TEST_ASSERT_EQUAL_STRING("Pas d'image en ROM\n", run("img get").c_str());
+}
+
 static void test_img_usage() {
   TEST_ASSERT_TRUE(run("img zzz", true).find("put <taille>") != std::string::npos);
   TEST_ASSERT_TRUE(run("img zzz", false).find("put") == std::string::npos);  // put/stream : USB seulement
@@ -875,6 +890,7 @@ int main() {
   RUN_TEST(test_img_send_refused_without_image_task);
   RUN_TEST(test_img_rm_refused_from_radio);
   RUN_TEST(test_img_rm_local);
+  RUN_TEST(test_img_get);
   RUN_TEST(test_img_usage);
   RUN_TEST(test_set_lora_bandwidth_only_supported_values);
   RUN_TEST(test_eth_commands_when_disabled);

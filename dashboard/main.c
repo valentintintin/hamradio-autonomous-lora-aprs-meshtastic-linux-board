@@ -3,6 +3,7 @@
  * dashboard <port> history <N>                   N derniers records, en SQL (clé = timestamp)
  * dashboard <port> csv history|eventlog [N]      dump en CSV
  * dashboard <port> put <fichier>                 `img put` : image mise en ROM de la carte
+ * dashboard <port> get <fichier>                 `img get` : image en ROM de la carte
  * Code retour 0 seulement si tout est arrivé ; toute attente est bornée. */
 #include <cjson/cJSON.h>
 #include <stdio.h>
@@ -43,10 +44,22 @@ static int put(const char *path) {
   return board_upload("img put", data, len, print_line) ? 1 : 0;
 }
 
+static int get(const char *path) {
+  static char data[128 * 1024];
+  long len = -1;
+  /* une ligne de log tombée au milieu fausse le CRC : on recommence */
+  for (int i = 0; i < 3 && len < 0; i++) len = board_get_image(data, sizeof data, print_line);
+  if (len < 0) return 1;
+  FILE *f = fopen(path, "wb");
+  if (!f) return 1;
+  const int ok = fwrite(data, 1, len, f) == (size_t)len;
+  return fclose(f) == 0 && ok ? 0 : 1;
+}
+
 static int usage(void) {
   fprintf(stderr,
           "usage: dashboard serve [-p PORT] [-l IP:PORT] [-w DOSSIER_WEB] [-d telemetry.db] [-m PHOTOS] [-i S]\n"
-          "       dashboard <port> status | history <N> | csv history|eventlog [N] | put <fichier>\n");
+          "       dashboard <port> status | history <N> | csv history|eventlog [N] | put <fichier> | get <fichier>\n");
   return 2;
 }
 
@@ -66,5 +79,6 @@ int main(int argc, char **argv) {
   if (strcmp(command, "csv") == 0 && argc >= 4)
     return board_dump(argv[3], argc > 4 ? atol(argv[4]) : 0, 0, stdout) ? 1 : 0;
   if (strcmp(command, "put") == 0 && argc == 4) return put(argv[3]);
+  if (strcmp(command, "get") == 0 && argc == 4) return get(argv[3]);
   return usage();
 }

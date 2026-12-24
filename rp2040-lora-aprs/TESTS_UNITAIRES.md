@@ -302,6 +302,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_img_send_refused_without_image_task` | `img send` sans tâche image (radio 433 inactive), à distance et en USB | `Radio 433 désactivée` |
 | `test_img_rm_refused_from_radio` | `img rm` reçue par radio ne supprime rien | `img rm refusée hors USB`, fichier toujours présent |
 | `test_img_rm_local` | `img rm` en USB | `Image supprimée` et fichier effacé ; une seconde fois : `Rien à supprimer ou émission en cours` |
+| `test_img_get` | image en ROM rendue telle quelle, avec de quoi vérifier l'envoi | `IMG 9 cbf43926` puis les 9 octets ; 1000 octets entiers ; refusée par radio ; sans image : `Pas d'image en ROM` |
 | `test_img_usage` | aide de `img` | `put`/`stream` affichés en USB seulement ; `img` sans argument affiche l'aide |
 | `test_set_lora_bandwidth_only_supported_values` | une largeur refusée par le SX126x rendrait la radio sourde | `set radio.aprs.bw 100` et `set ota.lora.bw 100` refusés, réglage inchangé, rien demandé à la tâche aprs ; 62.5 accepté et demandé |
 | `test_aprs_send_commands_reply` | réponses de `send aprs`, `beacon`, `wx` | l'une des deux réponses prévues (succès ou échec d'envoi) ; `send` et `send aprs` sans contenu non traités |
@@ -393,6 +394,7 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | `test_lost_client_does_not_wait` | connexion perdue pendant la réponse | aucun délai |
 | `test_close_forced_when_peer_vanished` | fermeture propre sans réponse | fermeture forcée après `ETH_CLOSE_WAIT_MS`, socket réutilisé |
 | `test_large_answer_complete` | réponse de 10 000 octets | reçue en entier |
+| `test_http_image` | `GET /img.webp` | sans image : 404 ; sinon `image/webp`, `Content-Length` et les 5000 octets intacts (0xFF compris) |
 
 ## test_eth_w5500
 Pilote `W5500` contre une fausse puce (registres et en-tête SPI de la documentation). Ne remplace pas l'essai sur carte.

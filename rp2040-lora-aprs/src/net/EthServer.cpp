@@ -1,5 +1,6 @@
 #include "net/EthServer.h"
 #include "net/WebPage.h"
+#include "aprs/Radio433Jobs.h"
 #include "tasks/task_heartbeat.h"
 #include <Arduino.h>
 #include <string.h>
@@ -219,6 +220,11 @@ static void httpError(Print& out, int code) {
   out.println(status);
 }
 
+static void httpImageHeader(Print& out, uint32_t size, uint32_t) {
+  out.printf("HTTP/1.0 200 OK\r\nContent-Type: image/webp\r\nContent-Length: %lu\r\nCache-Control: no-store\r\n"
+             "Connection: close\r\n\r\n", (unsigned long)size);
+}
+
 void EthServer::onHttp(uint8_t s, HttpRequest& request) {
   static char json[] = "json";  // _run modifie son argument
   static char list[] = "list";
@@ -241,6 +247,10 @@ void EthServer::onHttp(uint8_t s, HttpRequest& request) {
   } else if (strcmp(request.path(), "/config") == 0) {
     httpHeader(_out, "200 OK", "text/plain");
     _run(list, _out);
+  } else if (strcmp(request.path(), "/img.webp") == 0) {
+    if (imageRomRead(_out, httpImageHeader)) {
+      httpError(_out, 404);  // pas d'image, ou opération image en cours
+    }
   } else {
     httpError(_out, 404);
   }

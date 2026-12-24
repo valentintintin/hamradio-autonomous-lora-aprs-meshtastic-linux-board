@@ -24,7 +24,7 @@ Pour le BeagleBone, c'est `bbb-linux/` qui compile (paquet Buildroot `dashboard`
 
 ```sh
 ./dashboard serve -p /dev/serial/by-id/usb-...      # http://127.0.0.1:8080
-./dashboard /dev/ttyACM0 status                     # aussi : history N, csv history|eventlog [N], put image.webp
+./dashboard /dev/ttyACM0 status                     # aussi : history N, csv history|eventlog [N], put image.webp, get image.webp
 ```
 
 | Option de `serve` | Défaut | |

@@ -16,6 +16,10 @@ void imageUpdate();
 const char* imageRequestSend(uint32_t delayMs);
 bool imageRomSize(uint32_t& size);  // false : pas d'image en ROM
 bool imageRomRemove();              // false : émission en cours ou rien à supprimer
+// Écrit l'image en ROM sur `out`, octets bruts après l'en-tête écrit par `header`. nullptr si envoyée, sinon la raison
+// (rien n'est alors écrit). Tâche cli seulement.
+typedef void (*ImageHeaderFn)(Print& out, uint32_t size, uint32_t crc);
+const char* imageRomRead(Print& out, ImageHeaderFn header);
 // Réception OTA (`ota fsk` / `ota lora`), réglages ota.*. nullptr si acceptée, sinon la raison.
 const char* otaRequestReceive(bool lora, uint32_t delayMs);
 #define OTA_RX_FIRST_WAIT_MS 60000  // temps laissé pour lancer l'émetteur après l'ack

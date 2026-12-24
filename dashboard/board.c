@@ -241,3 +241,39 @@ int board_dump(const char *kind, long n, int sql, FILE *out) {
   }
   return 0;
 }
+
+/* Comme zlib.crc32() et crc32_ieee() du firmware. */
+static uint32_t crc32_of(const uint8_t *p, size_t n) {
+  uint32_t crc = 0xFFFFFFFFu;
+  while (n--) {
+    crc ^= *p++;
+    for (int i = 0; i < 8; i++) crc = (crc >> 1) ^ (crc & 1 ? 0xEDB88320u : 0);
+  }
+  return ~crc;
+}
+
+long board_get_image(void *data, size_t size, line_fn on_line) {
+  char line[256];
+  unsigned long len;
+  unsigned crc;
+  if (board_command("img get")) return -1;
+  while (board_read_line(line, sizeof line, 5000) == 1) {
+    if (sscanf(line, "IMG %lu %8x", &len, &crc) != 2) {
+      on_line(line); /* un log, ou la raison du refus */
+      continue;
+    }
+    if (len > size) return -1;
+    /* par morceaux : read_exact ne va pas au-delà de son tampon */
+    for (size_t done = 0; done < len;) {
+      const size_t n = len - done < 256 ? len - done : 256;
+      if (read_exact((uint8_t *)data + done, n)) return -1;
+      done += n;
+    }
+    if (crc32_of(data, len) == crc) return (long)len;
+    /* décalé par un log : jeter la fin de l'image, sinon elle serait prise pour des lignes */
+    pending_len = 0;
+    for (int i = 0; i < 100 && fill(200) > 0; i++) pending_len = 0;
+    return -1;
+  }
+  return -1;
+}

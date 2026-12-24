@@ -7,6 +7,7 @@
 #include "core/RadioActivityNotify.h"
 #include "tasks/task_heartbeat.h"
 #include <LittleFS.h>
+#include <crc32.h>
 #include <string.h>
 
 extern AprsDispatcher aprs_dispatcher;
@@ -190,6 +191,37 @@ void imageUpdate() {
   }
   __atomic_store_n(&job, JOB_NONE, __ATOMIC_RELEASE);
   freeBusy();
+}
+
+const char* imageRomRead(Print& out, ImageHeaderFn header) {
+  uint32_t size;
+  if (!imageRomSize(size)) return "Pas d'image en ROM";
+  if (!takeBusy()) return "Opération image en cours";
+  File f = LittleFS.open(IMG_PATH, "r");
+  static uint8_t buf[256];  // sous « busy »
+  uint32_t crc = 0;
+  uint32_t left = size;
+  while (f && left > 0) {
+    heartbeat(HB_CLI);
+    const size_t n = f.read(buf, left < sizeof(buf) ? left : sizeof(buf));
+    if (n == 0) break;
+    crc = crc32_ieee(crc, buf, n);
+    left -= n;
+  }
+  const bool ok = f && left == 0 && f.seek(0);
+  if (ok) {
+    header(out, size, crc);
+    for (left = size; left > 0;) {
+      heartbeat(HB_CLI);
+      const size_t n = f.read(buf, left < sizeof(buf) ? left : sizeof(buf));
+      if (n == 0) break;  // réponse trop courte : le client le voit à la taille annoncée
+      out.write(buf, n);
+      left -= n;
+    }
+  }
+  if (f) f.close();
+  freeBusy();
+  return ok ? nullptr : "Lecture de l'image impossible";
 }
 
 // Taille annoncée par le PC, puis les octets bruts. Écrit dans /img.tmp puis renomme : une coupure en route

@@ -220,7 +220,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
       out.println("Commandes: get <key>, set <key> <value>, clockdate JJ/MM/AA HH:MM:SS,");
       out.println("  list, save, version, uptime, freemem, json, beacon, wx,");
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
-      out.println("  img info/send/rm/put <o> (put, rm : USB),");
+      out.println("  img info/send/get/rm/put <o> (put, rm : USB ; get : USB, réseau),");
       out.println("  ota <n> (firmware binaire série, slot inactif), ota fsk/lora/stat (écoute 433, set ota.*),");
       out.println("  relay <n> on/off/auto, eth on/off/stat, defaults, reboot, dfu, help");
     }
@@ -708,6 +708,11 @@ void CommandHandler::cmdOta(const char* args, Print& out, bool isLocal) {
 }
 
 // Image FSK. Émission possible à distance seulement depuis la ROM ; put (flux binaire) reste sur l'USB (task_cli).
+// Le CRC repère une ligne de log tombée au milieu des octets (USB).
+static void printImageHeader(Print& out, uint32_t size, uint32_t crc) {
+  out.printf("IMG %lu %08lx\n", (unsigned long)size, (unsigned long)crc);
+}
+
 void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
   uint32_t size = 0;
   if (strcmp(args, "info") == 0) {
@@ -732,6 +737,13 @@ void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
     }
     return;
   }
+  if (strcmp(args, "get") == 0) {
+    const char* err = isLocal ? imageRomRead(out, printImageHeader) : "img get : USB ou réseau seulement";
+    if (err) {
+      out.println(err);
+    }
+    return;
+  }
   if (strcmp(args, "rm") == 0) {
     if (!isLocal) {
       out.println("img rm refusée hors USB");
@@ -740,5 +752,5 @@ void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
     }
     return;
   }
-  out.println(isLocal ? "img info | send | rm | put <taille>" : "img info | send");
+  out.println(isLocal ? "img info | send | get | rm | put <taille>" : "img info | send");
 }

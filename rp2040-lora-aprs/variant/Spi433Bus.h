@@ -2,9 +2,10 @@
 
 #include <Arduino.h>
 #include <SPI.h>
-#include <RadioLib.h>
 #include <FreeRTOS.h>
 #include <semphr.h>
+#include "RadioHal.h"
+#include "core/RadioActivityNotify.h"
 
 // Bus SPI0 partagé par la radio 433 et le W5500 (Ethernet), utilisés par des tâches différentes.
 // Ce verrou ne couvre qu'une transaction (quelques ms au plus) ; le mode de la radio n'appartient qu'à la tâche aprs.
@@ -15,9 +16,9 @@ void spi433Lock();
 void spi433Unlock();
 
 // Accès SPI de RadioLib, sous le verrou du bus.
-class Spi433RadioHal : public ArduinoHal {
+class Spi433RadioHal : public FeedingRadioHal {
 public:
-  Spi433RadioHal() : ArduinoHal(SPI, SPI433_SETTINGS) {}
+  Spi433RadioHal() : FeedingRadioHal(SPI, SPI433_SETTINGS, g_aprs_task_handle, HB_APRS) {}
 
   void spiBeginTransaction() override {
     spi433Lock();

@@ -334,6 +334,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Idem radio 868 (NRESET GP10) → message relayé de nouveau après
 - [ ] NRESET 433 tenu à la masse → 3 réinitialisations en échec (~3 min), « irrécupérable : reboot », RADIO_DEAD_REBOOT ; MeshCore fonctionne entre-temps ; au plus 3 reboots
 - [ ] NRESET relâché après le mode dégradé → la radio revient au contrôle suivant
+- [ ] **Radio 433 morte** (NRST tenu à la masse, puis BUSY tenu à 3,3 V) à la mise sous tension → le boot se termine (1 à 3 min), 868, relais et mesures marchent, pas de reboot watchdog ; 3 reboots d'auto-réparation au plus, puis mode dégradé sans reboot. Idem radio 868 (NRST GP10)
 - [ ] Radio en reset pendant le boot puis relâchée → « Init radio 433 FAIL » ; est-elle récupérée par le contrôle de santé ? (si le pilote ne se croit pas en RX, jamais contrôlée)
 - [ ] Victron débranché à chaud → après max(60 s, 2 × poll) « Erreur lecture chargeur solaire », tension MPPT à 0, relais pilotés par l'INA seul, aucune fausse coupure ; rebranché → reprise
 - [ ] Alim batterie sous le seuil `energy.mppt_pwr_off_mv` → « MPPT: extinction imminente détectée », MPPT_SHUTDOWN (1), statut APRS « ALERTE MPPT: extinction imminente » avant la coupure de la carte ; maintenue → une seule alerte

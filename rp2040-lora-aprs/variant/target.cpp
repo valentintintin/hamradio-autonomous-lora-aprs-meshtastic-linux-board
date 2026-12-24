@@ -15,7 +15,8 @@ extern I2CBus i2c_bus;
 
 MyBoard board;
 
-static RADIO_CLASS mesh_radio_hw = new Module(P_LORA_NSS, P_LORA_DIO_1, P_LORA_RESET, P_LORA_BUSY, SPI1);
+static FeedingRadioHal mesh_radio_hal(SPI1, RADIOLIB_DEFAULT_SPI_SETTINGS, g_mesh_task_handle, HB_MESH);
+static RADIO_CLASS mesh_radio_hw = new Module(&mesh_radio_hal, P_LORA_NSS, P_LORA_DIO_1, P_LORA_RESET, P_LORA_BUSY);
 MeshRadioWrapper mesh_radio_driver(mesh_radio_hw, board);
 
 static Spi433RadioHal radio_433_spi;

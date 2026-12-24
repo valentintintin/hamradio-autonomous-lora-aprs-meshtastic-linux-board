@@ -174,14 +174,16 @@ void AprsDispatcher::checkSend() {
   }
   _cad_busy_start = 0;
 
-  AprsQueuedPacket* pkt = getNextOutbound(_ms->getMillis());
-  if (!pkt) {
-    return;
+  {
+    LockGuard lock(_pool_mutex);  // une autre tâche peut être en train de remplir une case (send())
+    AprsQueuedPacket* pkt = getNextOutbound(_ms->getMillis());
+    if (!pkt) {
+      return;
+    }
+    memcpy(_outbound_data, pkt->data, pkt->len);
+    _outbound_len = pkt->len;
+    pkt->used = false;
   }
-
-  memcpy(_outbound_data, pkt->data, pkt->len);
-  _outbound_len = pkt->len;
-  pkt->used = false;
 
   uint32_t max_airtime = _radio->getEstAirtimeFor(_outbound_len) * 3 / 2; // 1.5 pour calcul float
   _outbound_start = _ms->getMillis();

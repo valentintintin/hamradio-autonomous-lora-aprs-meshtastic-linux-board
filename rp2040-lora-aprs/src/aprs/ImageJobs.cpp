@@ -1,9 +1,10 @@
-#include "tasks/tasks.h"
+#include "aprs/Radio433Jobs.h"
 #include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
 #include "aprs/AprsDispatcher.h"
 #include "aprs/ImageFsk.h"
+#include "core/RadioActivityNotify.h"
 #include "tasks/task_heartbeat.h"
 #include <LittleFS.h>
 #include <string.h>
@@ -15,12 +16,23 @@ extern Settings settings;
 #define IMG_PATH "/img.webp"
 #define IMG_TMP_PATH "/img.tmp"
 
-static TaskHandle_t image_task = nullptr;
-static volatile uint32_t pending_delay_ms = 0;
-// Demande en attente ou en cours : réception OTA plutôt qu'émission d'image. Remis à RX_NONE en fin de session.
-enum : uint8_t { RX_NONE, RX_FSK, RX_LORA };
-static volatile uint8_t pending_rx = RX_NONE;
-// Écrits seulement par la tâche image pendant une réception ; lus par otaPrintStat sans verrou
+// Travail demandé par une commande, exécuté par la tâche aprs (imageUpdate). Accès par __atomic_* : écrit en dernier
+// par le demandeur, après job_start_ms. Remis à JOB_NONE à la fin.
+enum ImageJob : uint8_t { JOB_NONE, JOB_SEND, JOB_RX_FSK, JOB_RX_LORA };
+static uint8_t job = JOB_NONE;
+static uint32_t job_start_ms = 0;  // pas avant cette date
+
+static uint8_t currentJob() { return __atomic_load_n(&job, __ATOMIC_ACQUIRE); }
+static bool isReceiveJob(uint8_t j) { return j == JOB_RX_FSK || j == JOB_RX_LORA; }
+
+// Appelée après takeBusy() : un seul demandeur à la fois.
+static void requestJob(ImageJob j, uint32_t delayMs) {
+  job_start_ms = millis() + delayMs;
+  __atomic_store_n(&job, j, __ATOMIC_RELEASE);
+  xTaskNotifyGive(g_aprs_task_handle);
+}
+
+// Écrits seulement par la tâche aprs pendant une réception ; lus par otaPrintStat sans verrou
 // (champs de 16 bits : au pire un affichage décalé d'une trame).
 static FskRxTally rx_tally;
 static bool rx_lora = false;
@@ -45,13 +57,8 @@ static bool fillPacket(File& f, uint8_t* buf, uint16_t seq, uint16_t total, size
 
 static bool imageEmit(File& f, const ImageFskProfile& p) {
   const uint32_t size = (uint32_t)f.size();
-  static uint8_t pkt[2][IMG_PKT_LEN];
+  static uint8_t pkt[2][IMG_PKT_LEN];  // tâche aprs seulement
   const uint16_t total = imageFskPacketCount(size);
-
-  if (!aprs_dispatcher.pause(pdMS_TO_TICKS(2000))) {
-    LOG_W(TAG, "Radio 433 occupée, émission abandonnée");
-    return false;
-  }
 
   size_t left = size;
 
@@ -75,12 +82,12 @@ static bool imageEmit(File& f, const ImageFskProfile& p) {
     }
     sent++;
     ok = next;
-    heartbeat(HB_IMAGE);
+    heartbeat(HB_APRS);
   }
 
   radio_433_hw.imageFskEnd();
   radio_433_hw.switchToLora();
-  aprs_dispatcher.resume();
+  aprs_dispatcher.restartRadio();
   LOG_I(TAG, "Image %lu o, %u/%u paquets à %u kbit/s en %lu ms : %s", (unsigned long)size, sent, (unsigned)(total + 1), p.kbps,
         (unsigned long)(millis() - t0), ok ? "OK" : "ÉCHEC");
   return ok;
@@ -88,7 +95,7 @@ static bool imageEmit(File& f, const ImageFskProfile& p) {
 
 // Écoute OTA (réglages ota.*) : compte les trames jusqu'à les avoir toutes, ou jusqu'au silence.
 static void otaReceiveSession(bool lora) {
-  static uint8_t pkt[IMG_PKT_LEN];  // tâche image seulement
+  static uint8_t pkt[IMG_PKT_LEN];  // tâche aprs seulement
   const OtaSettings& o = settings.ota;
   const ImageFskProfile* p = imageFskProfile(o.fsk_kbps);
   fskRxTallyReset(rx_tally);
@@ -97,16 +104,12 @@ static void otaReceiveSession(bool lora) {
     LOG_W(TAG, "ota.fsk.speed %u inconnu", o.fsk_kbps);
     return;
   }
-  if (!aprs_dispatcher.pause(pdMS_TO_TICKS(2000))) {
-    LOG_W(TAG, "Radio 433 occupée, réception abandonnée");
-    return;
-  }
   bool ok = lora ? radio_433_hw.otaLoraBegin(o.freq_mhz, o.lora_bw_khz, o.lora_sf, o.lora_cr)
                  : radio_433_hw.imageFskBegin(p->kbps, p->devKhz, p->rxBwKhz, o.freq_mhz, settings.image.power_dbm, IMG_PREAMBLE_BITS);
   const uint32_t t0 = millis();
   uint32_t last = t0, wait = OTA_RX_FIRST_WAIT_MS;
   while (ok && millis() - last < wait && !(rx_tally.total && rx_tally.unique == rx_tally.total)) {
-    heartbeat(HB_IMAGE);
+    heartbeat(HB_APRS);
     float rssi = 0.0f;
     const int n = radio_433_hw.otaReceive(1000, pkt, sizeof(pkt), &rssi);
     if (n == 0) continue;
@@ -116,28 +119,27 @@ static void otaReceiveSession(bool lora) {
   }
   radio_433_hw.imageFskEnd();
   radio_433_hw.switchToLora();
-  aprs_dispatcher.resume();
+  aprs_dispatcher.restartRadio();
   LOG_I(TAG, "Réception OTA %s : %u/%u trames, %u mauvaises, en %lu ms", lora ? "LoRa" : "FSK", rx_tally.unique,
         rx_tally.total, rx_tally.bad, (unsigned long)(millis() - t0));
 }
 
 const char* otaRequestReceive(bool lora, uint32_t delayMs) {
-  if (!image_task) return "Radio 433 désactivée";
+  if (!g_aprs_task_handle) return "Radio 433 désactivée";
   if (!lora && !imageFskProfile(settings.ota.fsk_kbps)) return "ota.fsk.speed inconnu (12 30 50 100 150 200 300)";
   if (!takeBusy()) return "Opération image en cours";
-  pending_delay_ms = delayMs;
-  pending_rx = lora ? RX_LORA : RX_FSK;
-  xTaskNotifyGive(image_task);
+  requestJob(lora ? JOB_RX_LORA : JOB_RX_FSK, delayMs);
   return nullptr;
 }
 
 void otaPrintStat(Print& out) {
+  const bool receiving = isReceiveJob(currentJob());
   if (rx_tally.total == 0 && rx_tally.bad == 0) {
-    out.println(pending_rx != RX_NONE ? "Écoute OTA : rien reçu" : "Aucune trame OTA reçue");
+    out.println(receiving ? "Écoute OTA : rien reçu" : "Aucune trame OTA reçue");
     return;
   }
   out.printf("OTA %s : %u/%u trames, %u mauvaises, RSSI min %d dBm%s\n", rx_lora ? "LoRa" : "FSK", rx_tally.unique,
-             rx_tally.total, rx_tally.bad, (int)rx_tally.rssiMin, pending_rx != RX_NONE ? " (en cours)" : "");
+             rx_tally.total, rx_tally.bad, (int)rx_tally.rssiMin, receiving ? " (en cours)" : "");
 }
 
 bool imageRomSize(uint32_t& size) {
@@ -157,42 +159,38 @@ bool imageRomRemove() {
 }
 
 const char* imageRequestSend(uint32_t delayMs) {
-  if (!image_task) return "Radio 433 désactivée";
+  if (!g_aprs_task_handle) return "Radio 433 désactivée";
   if (!imageFskProfile(settings.image.speed_kbps)) return "Débit inconnu (12 30 50 100 150 200 300)";
   uint32_t size;
   if (!imageRomSize(size)) return "Pas d'image en ROM";
   if (!takeBusy()) return "Émission en cours";
-  pending_delay_ms = delayMs;
-  xTaskNotifyGive(image_task);
+  requestJob(JOB_SEND, delayMs);
   return nullptr;
 }
 
-void taskImage(void* params) {
-  (void)params;
-  image_task = xTaskGetCurrentTaskHandle();
-  LOG_D(TAG, "Task démarrée");
-
-  for (;;) {
-    heartbeat(HB_IMAGE);
-    if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(5000))) continue;
-
-    sleepWithHeartbeat(HB_IMAGE, pending_delay_ms);  // laisse partir l'ack de la commande
-    if (pending_rx != RX_NONE) {
-      otaReceiveSession(pending_rx == RX_LORA);
-      pending_rx = RX_NONE;
-      freeBusy();
-      continue;
-    }
-    const ImageFskProfile* p = imageFskProfile(settings.image.speed_kbps);
-    for (uint8_t r = 0; p && r <= settings.image.repeat; r++) {
-      File f = LittleFS.open(IMG_PATH, "r");
-      if (!f) break;
-      bool ok = imageEmit(f, *p);
-      f.close();
-      if (!ok) break;
-    }
-    freeBusy();
+static void sendRom() {
+  const ImageFskProfile* p = imageFskProfile(settings.image.speed_kbps);
+  for (uint8_t r = 0; p && r <= settings.image.repeat; r++) {
+    File f = LittleFS.open(IMG_PATH, "r");
+    if (!f) break;
+    bool ok = imageEmit(f, *p);
+    f.close();
+    if (!ok) break;
   }
+}
+
+void imageUpdate() {
+  const uint8_t j = currentJob();
+  if (j == JOB_NONE || (long)(millis() - job_start_ms) < 0) {
+    return;
+  }
+  if (isReceiveJob(j)) {
+    otaReceiveSession(j == JOB_RX_LORA);
+  } else {
+    sendRom();
+  }
+  __atomic_store_n(&job, JOB_NONE, __ATOMIC_RELEASE);
+  freeBusy();
 }
 
 // Taille annoncée par le PC, puis les octets bruts. Écrit dans /img.tmp puis renomme : une coupure en route

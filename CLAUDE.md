@@ -39,7 +39,7 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `src/main.cpp` | `setup()` : étapes `boot*` (watchdog nourri entre chaque, `BOOT_STEP`) |
 | `src/core/` | Boot, reboot propre, auto-réparation (`SelfHeal`, `RadioHealth`) |
 | `src/tasks/` | Une tâche FreeRTOS par fichier (`task_*.cpp`) |
-| `src/aprs/`, `include/aprs/` | Moteur APRS, dispatcher radio 433 (verrou, pause), dédoublonnage |
+| `src/aprs/`, `include/aprs/` | Moteur APRS, dispatcher et travaux de la radio 433, dédoublonnage |
 | `src/mesh/`, `include/mesh/` | Intégration MeshCore (`MeshcoreRepeater`) |
 | `src/cli/` | `CommandHandler` : CLI série, aussi appelée par APRS et MeshCore |
 | `src/net/`, `include/net/` | Ethernet : telnet (23), HTTP (80), page web ; tout tourne dans la tâche cli |
@@ -51,11 +51,13 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `test/` | Tests unitaires Unity (un dossier `test_<zone>_<sujet>` par binaire) |
 
 ### Tâches et règles de concurrence
-Tâches : `mesh`, `aprs`, `beacon`, `weather`, `image`, `sensors` (mesures, puis relais et énergie), `cli`, `wdt`.
-- **Radio 433** : partagée par APRS, météo (FSK) et la CLI. Tout accès passe par `AprsDispatcher`
-  (`_radio_mutex` récursif ; `pause()`/`resume()` pour un usage long ; `loop()` en try-lock).
-- **SPI0** (radio 433 et W5500) : chaque transaction passe par `spi433Lock()` (`variant/Spi433Bus.h`), distinct du verrou de
-  l'`AprsDispatcher` qui protège le mode de la radio.
+Tâches : `mesh`, `aprs`, `sensors` (mesures, puis relais et énergie), `cli`, `wdt`. Une tâche par radio, et personne
+d'autre n'y touche ; ne pas ajouter de tâche pour un travail périodique : une fonction `xxxUpdate()` appelée à chaque tour.
+- **Radio 433** : tâche `aprs` seulement (APRS, balises, météo FSK, image, OTA radio : `include/aprs/Radio433Jobs.h`).
+  Les autres tâches déposent une demande : `AprsDispatcher::send()`, `requestReconfig()`, `imageRequestSend()`.
+  Une fin de paquet FSK s'attend avec `waitRadio433Irq()`, jamais avec une notification seule (`send()` notifie aussi).
+- **SPI0** (radio 433 et W5500) : chaque transaction passe par `spi433Lock()` (`variant/Spi433Bus.h`), seul verrou à
+  tenir hors de la tâche `aprs` (W5500).
 - **Radio 868 / MeshCore** : la boucle MeshCore n'est **pas** thread-safe. Toute action dessus s'exécute dans la tâche
   mesh (`meshRunCommand()`, `requestChannelReload()`), jamais depuis une autre tâche.
 - **I2C** : tout accès passe par `I2CBus::lock()`, y compris dans les pilotes de lib (RTC encapsulée).
@@ -96,7 +98,7 @@ le reste du firmware, sans tournure savante.
   pilote réel ↔ `native_sim/sim/*Sim.cpp`, en-tête de lib ↔ `native_sim/compat/`.
 
 ### Radios activables
-`aprs.enabled` (radio 433 : tâches aprs, beacon, weather) et `mesh.enabled` (radio 868 : tâche mesh), défaut
+`aprs.enabled` (radio 433 : tâche aprs) et `mesh.enabled` (radio 868 : tâche mesh), défaut
 `true`, effet au reboot. Énergie, relais (coupure sous-tension), capteurs, historiques et watchdog tournent toujours.
 `eth.enabled` (W5500, IP fixe `eth.ip/mask/gw`), défaut `false`, effet au reboot ; `eth on/off` met le PHY en veille.
 Les commandes qui ont besoin d'une radio désactivée répondent qu'elle est désactivée. (Anciennement `system.mode`.)

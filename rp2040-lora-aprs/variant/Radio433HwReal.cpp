@@ -1,6 +1,7 @@
 #include "Radio433HwReal.h"
 #include "config/Settings.h"
 #include "core/Log.h"
+#include "core/RadioActivityNotify.h"
 #include <Arduino.h>
 #include <RadioLib.h>
 #include <FineOffsetWH65B.h>
@@ -18,14 +19,14 @@ extern Settings settings;
 #define WH65B_SYNC_WORD_0 0x2D
 #define WH65B_SYNC_WORD_1 0xD4
 
+// Levé à chaque fin de réception ou d'émission FSK/OTA ; remis à faux avant de lancer la suivante.
 // RadioLib exige un pointeur de fonction C brut pour setPacketReceivedAction()
-static TaskHandle_t fsk_waiting_task = nullptr;
-static void onFskRxDone() {
-  if (fsk_waiting_task) {
-    BaseType_t woken = pdFALSE;
-    vTaskNotifyGiveFromISR(fsk_waiting_task, &woken);
-    portYIELD_FROM_ISR(woken);
-  }
+static volatile bool fsk_irq_fired = false;
+static void onFskIrq() {
+  fsk_irq_fired = true;
+  BaseType_t woken = pdFALSE;
+  vTaskNotifyGiveFromISR(g_aprs_task_handle, &woken);
+  portYIELD_FROM_ISR(woken);
 }
 
 bool Radio433HwReal::switchToFskWh65bWeather() {
@@ -66,7 +67,7 @@ bool Radio433HwReal::switchToFskWh65bWeather() {
 
   _hw.setDio2AsRfSwitch(APRS_DIO2_AS_RF_SWITCH);
   _hw.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
-  _hw.setPacketReceivedAction(onFskRxDone);
+  _hw.setPacketReceivedAction(onFskIrq);
 
   LOG_D(TAG, "FSK configuré, écoute...");
   return true;
@@ -107,18 +108,14 @@ bool Radio433HwReal::switchToLora() {
 }
 
 bool Radio433HwReal::receiveWh65bFrame(uint32_t timeoutMs, uint8_t* outBuf, float* outRssi) {
-  fsk_waiting_task = xTaskGetCurrentTaskHandle();
-
+  fsk_irq_fired = false;
   int16_t state = _hw.startReceive();
   if (state != RADIOLIB_ERR_NONE) {
     LOG_E(TAG, "startReceive FSK: %d", state);
-    fsk_waiting_task = nullptr;
     return false;
   }
 
-  uint32_t got = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(timeoutMs));
-  fsk_waiting_task = nullptr;
-  if (!got) {
+  if (!waitRadio433Irq(fsk_irq_fired, timeoutMs)) {
     return false;
   }
 
@@ -145,16 +142,7 @@ bool Radio433HwReal::relayWh65bFrame(const uint8_t* data, size_t len, int8_t pow
 }
 
 // Image FSK : trame RadioLib par défaut (variable, sync 0x12AD, CRC16 matériel, NRZ), mise en forme gaussienne BT 0,5.
-// Même détournement de DIO1 que l'écoute WH65B : la tâche appelante est réveillée à la fin de chaque paquet.
-static TaskHandle_t fsk_tx_task = nullptr;
-static void onFskTxDone() {
-  if (fsk_tx_task) {
-    BaseType_t woken = pdFALSE;
-    vTaskNotifyGiveFromISR(fsk_tx_task, &woken);
-    portYIELD_FROM_ISR(woken);
-  }
-}
-
+// Même interruption DIO1 que l'écoute WH65B.
 bool Radio433HwReal::imageFskBegin(float kbps, float devKhz, float rxBwKhz, float freqMhz, int8_t powerDbm, uint16_t preambleBits) {
   _hw.clearPacketReceivedAction();
 
@@ -168,14 +156,13 @@ bool Radio433HwReal::imageFskBegin(float kbps, float devKhz, float rxBwKhz, floa
   _hw.setCurrentLimit(APRS_CURRENT_LIMIT);
   _hw.setDio2AsRfSwitch(APRS_DIO2_AS_RF_SWITCH);
   _hw.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
-  fsk_tx_task = xTaskGetCurrentTaskHandle();
-  _hw.setPacketReceivedAction(onFskTxDone);
+  _hw.setPacketReceivedAction(onFskIrq);
   _rx_armed = false;
   return true;
 }
 
 bool Radio433HwReal::imageFskStart(const uint8_t* pkt, size_t len) {
-  ulTaskNotifyTake(pdTRUE, 0);  // notification périmée éventuelle
+  fsk_irq_fired = false;
   int16_t state = _hw.startTransmit(pkt, len);
   if (state != RADIOLIB_ERR_NONE) {
     LOG_E(TAG, "image startTransmit: %d", state);
@@ -185,12 +172,11 @@ bool Radio433HwReal::imageFskStart(const uint8_t* pkt, size_t len) {
 }
 
 bool Radio433HwReal::imageFskWait(uint32_t timeoutMs) {
-  return ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(timeoutMs)) != 0;
+  return waitRadio433Irq(fsk_irq_fired, timeoutMs);
 }
 
 void Radio433HwReal::imageFskEnd() {
   _hw.clearPacketReceivedAction();
-  fsk_tx_task = nullptr;
   _hw.finishTransmit();
 }
 
@@ -207,15 +193,14 @@ bool Radio433HwReal::otaLoraBegin(float freqMhz, float bwKhz, uint8_t sf, uint8_
   _hw.setDio2AsRfSwitch(APRS_DIO2_AS_RF_SWITCH);
   _hw.setRxBoostedGainMode(APRS_RX_BOOSTED_GAIN);
   _hw.setRfSwitchPins(APRS_RXEN, RADIOLIB_NC);
-  fsk_tx_task = xTaskGetCurrentTaskHandle();
-  _hw.setPacketReceivedAction(onFskTxDone);
+  _hw.setPacketReceivedAction(onFskIrq);
   _rx_armed = false;
   return true;
 }
 
 int Radio433HwReal::otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, float* rssi) {
   if (!_rx_armed) {
-    ulTaskNotifyTake(pdTRUE, 0);  // notification périmée éventuelle
+    fsk_irq_fired = false;
     int16_t state = _hw.startReceive();
     if (state != RADIOLIB_ERR_NONE) {
       LOG_E(TAG, "startReceive OTA: %d", state);
@@ -223,7 +208,7 @@ int Radio433HwReal::otaReceive(uint32_t timeoutMs, uint8_t* buf, size_t maxLen, 
     }
     _rx_armed = true;
   }
-  if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(timeoutMs))) return 0;
+  if (!waitRadio433Irq(fsk_irq_fired, timeoutMs)) return 0;
   _rx_armed = false;
   size_t len = _hw.getPacketLength();
   if (len > maxLen) len = maxLen;

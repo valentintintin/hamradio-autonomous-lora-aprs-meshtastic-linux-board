@@ -16,6 +16,13 @@ PLATFORMIO_BUILD_DIR=/tmp/build_x pio test -e native_test   # builds en parallè
 
 Ajouter, modifier ou retirer la ligne d'un test dans le même commit que le test.
 
+## test_aprs_beacon
+Balises (`beaconUpdate`), appelées par la tâche aprs.
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_beacon_does_not_wait_for_engine_lock` | un `history` tient le verrou AprsEngine : la radio ne l'attend pas | retour en moins de 50 ms, rien d'émis ; verrou rendu : la position part une fois |
+| `test_boot_params_follow_five_seconds_later` | série du démarrage espacée | rien de plus 4 s après la position, la suite part après 5 s |
+
 ## test_aprs_dedup
 Anti-doublon du digipeater (`AprsDedup`) : hash d'identité d'une trame et fenêtre de rejet des doublons.
 
@@ -55,18 +62,16 @@ Anti-doublon du digipeater (`AprsDedup`) : hash d'identité d'une trame et fenê
 | `test_rx_without_callback_is_dropped_safely` | sans callback, pas de plantage | 0 paquet compté |
 | `test_radio_stuck_out_of_rx_sets_flag` | radio qui ne revient pas en réception : alerte | pas de flag à 7 s, `ERR_EVENT_STARTRX_TIMEOUT` après 8 s |
 | `test_agc_reset_periodic_when_enabled` | reset AGC périodique selon `aprs_agc_reset_interval_s` | pas de reset à 5 s, un reset de plus à 11 s |
-| `test_pause_blocks_tx_and_resume_restores` | pause : plus aucun TX ; reprise : radio réinitialisée et file vidée | rien d'émis en pause, `begin()` rappelé une fois à `resume`, paquet en attente émis |
-| `test_pause_blocks_rx` | pas de réception pendant la pause | callback non appelé en pause, appelé une fois après `resume` |
-| `test_resume_after_long_pause_delays_health_check` | après une pause longue (météo, image, OTA), le contrôle de santé ne juge pas une radio pas encore remise en réception | prochaine échéance ≥ 1 s |
-| `test_pause_waits_end_of_current_tx` | `pause()` attend la fin du TX en cours | TX compté comme terminé après `pause` |
-| `test_pause_timeout_forces_end_of_stuck_tx` | TX bloqué : `pause()` abandonne après son délai maximal | `pause` retourne vrai, paquet non compté, `onSendFinished` une fois, TX suivant possible après `resume` |
+| `test_is_sending_until_tx_done` | `isSending` protège l'émission en cours des autres usages de la radio (météo, image, réglages) | faux au repos, vrai pendant le TX, faux une fois fini |
+| `test_is_sending_ends_on_stuck_tx` | un TX bloqué ne prive pas la radio de ses autres travaux | faux après 1,5 x l'airtime, paquet non compté |
+| `test_restart_radio_reinits_and_delays_health_check` | après un long usage (météo, image, OTA), le contrôle de santé ne juge pas une radio pas encore remise en réception | `begin()` rappelé une fois, prochaine échéance ≥ 1 s |
+| `test_reconfig_request_taken_once` | `set radio.aprs.*` : demande consommée une seule fois | faux, puis vrai après deux demandes, puis faux |
 | `test_next_action_idle_is_health_check_only` | échéance au repos | entre 5 s et 120 s (contrôle de santé seul) |
 | `test_next_action_with_pending_packet` | paquet prêt : réveil immédiat | échéance 0 |
 | `test_next_action_delayed_packet` | paquet retardé : réveil à son échéance | environ 400 ms (+/- 5) |
 | `test_next_action_picks_earliest_of_several` | plusieurs paquets retardés : le plus proche gagne | environ 250 ms (+/- 5) |
 | `test_next_action_while_tx_in_progress_is_expiry` | pendant un TX : échéance = expiration du TX | entre 1 et 160 ms ; après abandon, plus de 5 s |
 | `test_next_action_waits_for_busy_channel_retry` | canal occupé : prochain essai du CAD | environ 200 ms (+/- 5) |
-| `test_next_action_paused_sleeps_forever` | en pause, la tâche peut dormir indéfiniment | `0xFFFFFFFF` |
 | `test_next_action_interference_threshold_forces_fast_polling` | seuil d'interférence actif : sondage rapide | environ 50 ms |
 | `test_next_action_agc_deadline` | l'échéance tient compte du prochain reset AGC | au plus 10 s |
 
@@ -298,6 +303,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_img_rm_refused_from_radio` | `img rm` reçue par radio ne supprime rien | `img rm refusée hors USB`, fichier toujours présent |
 | `test_img_rm_local` | `img rm` en USB | `Image supprimée` et fichier effacé ; une seconde fois : `Rien à supprimer ou émission en cours` |
 | `test_img_usage` | aide de `img` | `put`/`stream` affichés en USB seulement ; `img` sans argument affiche l'aide |
+| `test_set_lora_bandwidth_only_supported_values` | une largeur refusée par le SX126x rendrait la radio sourde | `set radio.aprs.bw 100` et `set ota.lora.bw 100` refusés, réglage inchangé, rien demandé à la tâche aprs ; 62.5 accepté et demandé |
 | `test_aprs_send_commands_reply` | réponses de `send aprs`, `beacon`, `wx` | l'une des deux réponses prévues (succès ou échec d'envoi) ; `send` et `send aprs` sans contenu non traités |
 | `test_eth_commands_when_disabled` | `eth` sans Ethernet activé | `eth stat` et `eth off` : « désactivé » ; `set eth.enabled` : « Reboot requis » |
 | `test_remote_refuses_usb_only_commands` | commandes reçues par telnet ou HTTP (`cliRunRemote`) | `dfu` et `img rm` refusées même avec des espaces en tête ; commande inconnue signalée ; `json` accepté |
@@ -446,7 +452,7 @@ Bus I2C bloqué : un esclave simulé tient SDA bas (`simHoldSdaLow`, relâché a
 | `test_scan_refused_on_stuck_bus` | relevé des composants avec SDA bas | aucun composant relevé, log `SDA bas avant relevé` |
 
 ## test_misc_image_task
-Tâche image (`taskImage`), réception USB (`imagePut`) et réception OTA dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
+Travaux image de la tâche aprs (`imageUpdate`) : réception USB (`imagePut`) et réception OTA dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -503,13 +509,14 @@ BME280 (`Bme280Hal`) et tâche capteurs, sur le monde simulé.
 | `test_sensor_task_updates_telemetry` | la tâche capteurs recopie la mesure dans la télémétrie et suit ses changements | température/pression intérieures = valeurs simulées, `last_update_ms` non nul puis croissant après changement de température, `uptime_s` cohérent |
 
 ## test_misc_weather_task
-Tâche météo (`taskWeather`) : réception FSK des trames WH65B dans le monde simulé, remplissage de la télémétrie, rejet des trames invalides et relais.
+Cycle météo de la tâche aprs (`weatherUpdate`) : réception FSK des trames WH65B dans le monde simulé, remplissage de la télémétrie, rejet des trames invalides et relais.
 | Test | But | Résultat attendu |
 |---|---|---|
 | `test_valid_frame_fills_telemetry` | une trame valide alimente la météo extérieure | `is_valid` vrai ; direction 90, vent moyen/rafale/pluie/lux/UV convertis (264*0,125*0,51 ; 10*0,51 ; 100*0,254 ; 100 lux ; UV 1) |
 | `test_valid_frame_stores_temperature_and_humidity` | `base.temperature_c` et `base.humidity` sont renseignés (lus par l'APRS, sinon « 32 F / 0 % ») | 20,0 C et 55 % pour la trame précédente |
 | `test_bad_crc_and_out_of_range_rejected` | rejet des trames à CRC faux, température hors limites ou absente ; acceptation de -35 C | station non valide après CRC faux, 75 C, température absente et 70,0 C pile ; trame à -35 C acceptée avec -35,0 C |
 | `test_relay_only_valid_frames_when_enabled` | relais FSK des seules trames valides, et seulement si `resend_enabled` | trame à CRC faux : aucune émission ; trame valide : une émission avec les mêmes 17 octets ; option désactivée : plus d'émission |
+| `test_aprs_packet_waits_end_of_listen` | une seule tâche tient la radio : un paquet APRS demandé pendant l'écoute FSK part après | rien d'émis pendant l'écoute, émis une fois la radio rendue |
 
 ## test_misc_wh65b
 Décodeur de trames de la station météo Fine Offset WH65B (`FineOffsetWH65B::decode`).
@@ -605,7 +612,7 @@ Choix de la tension batterie dans `energyUpdate`, observé par la coupure sous-t
 | `test_warm_reset_keeps_counter_and_enforces_limit` | après un reset watchdog le compteur du scratch est conservé (sinon la limite de 3 ne tiendrait jamais) | compteur à 3 : `selfHealReboot` refusé, compteur reste à 3 |
 
 ## test_nrg_watchdog
-Comptage des reboots watchdog (`watchdogEarlyInit`) et heartbeat par tranches (`sleepWithHeartbeat`).
+Comptage des reboots watchdog (`watchdogEarlyInit`) heartbeat par tranches (`sleepWithHeartbeat`) et attente radio (`waitRadio433Irq`).
 | Test | But | Résultat attendu |
 |---|---|---|
 | `test_wdt_reset_increments_counter` | chaque reset watchdog incrémente le compteur du scratch | 1 puis 2 ; chien non désarmé |
@@ -614,7 +621,9 @@ Comptage des reboots watchdog (`watchdogEarlyInit`) et heartbeat par tranches (`
 | `test_watchdog_stays_armed_after_too_many_reboots` | le chien reste armé même après trop de reboots : un blocage dans `setup()` réessaie sans fin | armement à 8000 ms |
 | `test_blocked_task_retries_once_per_hour_after_too_many` | après trop de reboots, une tâche bloquée redémarre la carte une heure après le boot, pas avant ; sinon tout de suite | 59 min : chien nourri ; 60 min : non ; tâches saines : toujours ; compteur normal : non nourri |
 | `test_voluntary_reboot_is_not_a_crash` | un reboot volontaire sous le watchdog du bootloader (slot à l'essai après un ota) n'est pas un plantage | compteur à 0 ; un vrai reset watchdog ensuite compte 1 |
-| `test_weather_timeout_lowered_mid_listen_is_not_a_hang` | baisser `weather.wh65b.timeout` pendant une écoute longue n'est pas un blocage (seuil fixe de 225 s) | 180 s sans battement : vivante ; 240 s : bloquée |
+| `test_radio_wait_ignores_other_notifications` | `waitRadio433Irq` : `send()` notifie la même tâche, ce n'est pas la fin du paquet FSK | 5 notifications : attend toujours ; drapeau levé : vrai |
+| `test_radio_wait_times_out_despite_notifications` | les notifications ne prolongent ni ne coupent le délai | faux après 300 ms (295 à 450) |
+| `test_radio_long_wait_beats` | une écoute longue bat pour le watchdog (seuil 90 s) | heartbeat rafraîchi à 5,15 s d'une attente de 5,3 s |
 | `test_sleep_zero_returns_without_heartbeat` | une attente nulle ne bat pas | heartbeat inchangé à 0 |
 | `test_short_sleep_beats_at_end` | une attente courte bat à la fin | durée >= 55 ms (pour 60 ms) et heartbeat daté de la fin |
 | `test_long_sleep_beats_every_five_seconds` | un long intervalle rafraîchit le heartbeat toutes les 5 s (sinon le seuil de 30 s ferait redémarrer la carte) | à 5,15 s d'une attente de 5,3 s : heartbeat non nul et vieux de moins de 400 ms |

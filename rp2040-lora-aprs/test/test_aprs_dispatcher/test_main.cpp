@@ -245,67 +245,45 @@ static void test_agc_reset_periodic_when_enabled() {
   TEST_ASSERT_EQUAL(base + 1, radio.agc_resets);
 }
 
-// ---------- Pause / resume ----------
+// ---------- Partage de la radio (météo, image, réglages) ----------
 
-static void test_pause_blocks_tx_and_resume_restores() {
-  TEST_ASSERT_TRUE(disp->pause(0));
-  TEST_ASSERT_TRUE(disp->isPaused());
-  tx("queued");
-  run(); run(500);
-  TEST_ASSERT_EQUAL(0, radio.sent.size());
-  int begins = radio.begin_calls;
-  disp->resume();
-  TEST_ASSERT_FALSE(disp->isPaused());
-  TEST_ASSERT_EQUAL(begins + 1, radio.begin_calls);   // radio ré-initialisée en LoRa
-  run(); run(10);
-  TEST_ASSERT_EQUAL(1, radio.sent.size());            // le paquet en attente part
-}
-
-static void test_pause_blocks_rx() {
-  RxCb cb;
-  disp->setRxCallback(&cb);
-  disp->pause(0);
-  radio.rx_queue.push_back("x");
-  run();
-  TEST_ASSERT_EQUAL(0, cb.n);
-  disp->resume();
-  run();
-  TEST_ASSERT_EQUAL(1, cb.n);
-}
-
-// Après une longue pause (météo, image, OTA), la radio n'est pas encore en RX : pas de contrôle de santé immédiat.
-static void test_resume_after_long_pause_delays_health_check() {
-  disp->pause(0);
-  clk.now += 120000;
-  disp->resume();
-  TEST_ASSERT_TRUE(disp->msUntilNextAction(clk.now) >= 1000);
-}
-
-static void test_pause_waits_end_of_current_tx() {
+// La tâche aprs ne change le mode de la radio que si isSending() est faux.
+static void test_is_sending_until_tx_done() {
+  TEST_ASSERT_FALSE(disp->isSending());
   radio.send_complete = false;
   tx("inflight");
   run();
-  TEST_ASSERT_EQUAL(1, radio.sent.size());
-  radio.send_complete = true;               // le TX finit pendant l'attente de pause()
-  TEST_ASSERT_TRUE(disp->pause(0));
-  TEST_ASSERT_EQUAL(1, disp->getPacketsSent());   // compté comme terminé
-  disp->resume();
+  TEST_ASSERT_TRUE(disp->isSending());
+  radio.send_complete = true;
+  run();
+  TEST_ASSERT_FALSE(disp->isSending());
 }
 
-static void test_pause_timeout_forces_end_of_stuck_tx() {
+// Une émission bloquée ne doit pas priver la radio de ses autres travaux.
+static void test_is_sending_ends_on_stuck_tx() {
   radio.send_complete = false;
   tx("stuck");
   run();
-  clk.step_per_read = 50;                   // l'horloge avance pendant l'attente (10 s)
-  TEST_ASSERT_TRUE(disp->pause(0));
-  clk.step_per_read = 0;
-  TEST_ASSERT_EQUAL(0, disp->getPacketsSent());   // forcé, non compté
-  TEST_ASSERT_EQUAL(1, radio.finished_calls);
-  disp->resume();
-  radio.send_complete = true;
-  tx("after");
-  run(); run(10);
-  TEST_ASSERT_EQUAL(2, radio.sent.size());
+  run(200);  // 1,5 x airtime dépassé
+  TEST_ASSERT_FALSE(disp->isSending());
+  TEST_ASSERT_EQUAL(0, disp->getPacketsSent());
+}
+
+// Après un long usage (météo, image, OTA), la radio n'est pas encore en RX : pas de contrôle de santé immédiat.
+static void test_restart_radio_reinits_and_delays_health_check() {
+  clk.now += 120000;
+  int begins = radio.begin_calls;
+  disp->restartRadio();
+  TEST_ASSERT_EQUAL(begins + 1, radio.begin_calls);
+  TEST_ASSERT_TRUE(disp->msUntilNextAction(clk.now) >= 1000);
+}
+
+static void test_reconfig_request_taken_once() {
+  TEST_ASSERT_FALSE(disp->takeReconfigRequest());
+  disp->requestReconfig();
+  disp->requestReconfig();
+  TEST_ASSERT_TRUE(disp->takeReconfigRequest());
+  TEST_ASSERT_FALSE(disp->takeReconfigRequest());
 }
 
 // ---------- Échéances ----------
@@ -351,12 +329,6 @@ static void test_next_action_waits_for_busy_channel_retry() {
   TEST_ASSERT_UINT32_WITHIN(5, 200, w);
 }
 
-static void test_next_action_paused_sleeps_forever() {
-  disp->pause(0);
-  TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, disp->msUntilNextAction(clk.now));
-  disp->resume();
-}
-
 static void test_next_action_interference_threshold_forces_fast_polling() {
   settings.radio.aprs_interference_threshold = 6;
   TEST_ASSERT_UINT32_WITHIN(1, 50, disp->msUntilNextAction(clk.now));
@@ -388,18 +360,16 @@ int main() {
   RUN_TEST(test_rx_without_callback_is_dropped_safely);
   RUN_TEST(test_radio_stuck_out_of_rx_sets_flag);
   RUN_TEST(test_agc_reset_periodic_when_enabled);
-  RUN_TEST(test_pause_blocks_tx_and_resume_restores);
-  RUN_TEST(test_pause_blocks_rx);
-  RUN_TEST(test_resume_after_long_pause_delays_health_check);
-  RUN_TEST(test_pause_waits_end_of_current_tx);
-  RUN_TEST(test_pause_timeout_forces_end_of_stuck_tx);
+  RUN_TEST(test_is_sending_until_tx_done);
+  RUN_TEST(test_is_sending_ends_on_stuck_tx);
+  RUN_TEST(test_restart_radio_reinits_and_delays_health_check);
+  RUN_TEST(test_reconfig_request_taken_once);
   RUN_TEST(test_next_action_idle_is_health_check_only);
   RUN_TEST(test_next_action_with_pending_packet);
   RUN_TEST(test_next_action_delayed_packet);
   RUN_TEST(test_next_action_picks_earliest_of_several);
   RUN_TEST(test_next_action_while_tx_in_progress_is_expiry);
   RUN_TEST(test_next_action_waits_for_busy_channel_retry);
-  RUN_TEST(test_next_action_paused_sleeps_forever);
   RUN_TEST(test_next_action_interference_threshold_forces_fast_polling);
   RUN_TEST(test_next_action_agc_deadline);
   return UNITY_END();

@@ -40,7 +40,7 @@ bool mesh_radio_init();
 bool aprs_radio_init();
 void mesh_radio_health_check(bool (*reinit)());  // depuis la tâche mesh ; reinit = mesh_radio_reinit() + réglages MeshCore
 bool mesh_radio_reinit();
-void aprs_radio_health_check();  // à appeler sous le verrou radio 433
+void aprs_radio_health_check();  // depuis la tâche aprs
 mesh::LocalIdentity radio_new_identity();
 long radio_get_rng_seed();
 void radio_set_params(float freq, float bw, uint8_t sf, uint8_t cr);
@@ -49,6 +49,7 @@ void radio_set_tx_power(int8_t power_dbm);
 // Délais avant le premier tour des tâches (laisser les capteurs et la station météo démarrer).
 // Le simulateur et les tests démarrent tout de suite : variant_native/target.h.
 #define WEATHER_BOOT_DELAY_MS (120 * 1000)
+#define BEACON_BOOT_DELAY_MS  (90 * 1000)  // anti TX storm
 #define SENSORS_BOOT_DELAY_MS (10 * 1000)
 
 // Commandes CLI propres à la cible (simulateur : `sim ...`). Carte réelle : aucune, renvoie false.

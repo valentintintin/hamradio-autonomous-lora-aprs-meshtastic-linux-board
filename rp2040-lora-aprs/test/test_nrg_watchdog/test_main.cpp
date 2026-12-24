@@ -1,4 +1,4 @@
-// Comptage des reboots watchdog (watchdogEarlyInit) et heartbeat par tranches (sleepWithHeartbeat).
+// Comptage des reboots watchdog (watchdogEarlyInit), heartbeat par tranches (sleepWithHeartbeat) et attente radio (waitRadio433Irq).
 #include <unity.h>
 #include <Arduino.h>
 #include <thread>
@@ -6,7 +6,7 @@
 #include "tasks/tasks.h"
 #include "tasks/task_heartbeat.h"
 #include "core/Reboot.h"
-#include "config/Settings.h"
+#include "core/RadioActivityNotify.h"
 #include "core/ScratchRegisters.h"
 #include <hardware/structs/watchdog.h>
 
@@ -60,16 +60,60 @@ static void test_voluntary_reboot_is_not_a_crash() {
   TEST_ASSERT_EQUAL_UINT32(1, g_wdt_reboot_count);
 }
 
-// Réglages baissés à distance pendant une écoute longue : le cycle en cours suit les anciens, ce n'est pas un blocage.
-static void test_weather_timeout_lowered_mid_listen_is_not_a_hang() {
-  extern Settings settings;
-  settings.weather.wh65b_rx_timeout_ms = 5000;
-  settings.weather.resend_delay_ms = 0;
-  g_heartbeat_ms[HB_WEATHER] = millis() - 180000;
-  TEST_ASSERT_TRUE(allTasksAlive());
-  g_heartbeat_ms[HB_WEATHER] = millis() - 240000;  // vraiment figée
-  TEST_ASSERT_FALSE(allTasksAlive());
-  g_heartbeat_ms[HB_WEATHER] = 0;
+// Fin de paquet FSK attendue par la tâche aprs : send() la notifie aussi, ce qui ne doit pas passer pour la fin du paquet.
+static volatile bool irq_fired = false;
+static volatile int wait_result = -1;
+static volatile unsigned long wait_ms = 0;
+static TaskHandle_t waiter = nullptr;
+static void waiterTask(void* timeout) {
+  waiter = xTaskGetCurrentTaskHandle();
+  const unsigned long t0 = millis();
+  const bool ok = waitRadio433Irq(irq_fired, (uint32_t)(uintptr_t)timeout);
+  wait_ms = millis() - t0;
+  wait_result = ok;
+  vTaskDelete(nullptr);
+}
+
+static void startWaiter(uint32_t timeout_ms) {
+  irq_fired = false;
+  wait_result = -1;
+  waiter = nullptr;
+  xTaskCreate(waiterTask, "wait", 0, (void*)(uintptr_t)timeout_ms, 1, nullptr);
+  while (!waiter) delay(1);
+}
+
+static void test_radio_wait_ignores_other_notifications() {
+  startWaiter(3000);
+  for (int i = 0; i < 5; i++) {
+    xTaskNotifyGive(waiter);
+    delay(20);
+  }
+  TEST_ASSERT_EQUAL(-1, wait_result);  // attend toujours
+  irq_fired = true;
+  xTaskNotifyGive(waiter);
+  delay(100);
+  TEST_ASSERT_EQUAL(1, wait_result);
+}
+
+static void test_radio_wait_times_out_despite_notifications() {
+  startWaiter(300);
+  for (int i = 0; i < 10; i++) {
+    xTaskNotifyGive(waiter);
+    delay(20);
+  }
+  delay(300);
+  TEST_ASSERT_EQUAL(0, wait_result);
+  TEST_ASSERT_TRUE(wait_ms >= 295 && wait_ms < 450);
+}
+
+// Écoute météo jusqu'à 120 s : la tâche doit battre en route (seuil 90 s).
+static void test_radio_long_wait_beats() {
+  startWaiter(5300);
+  g_heartbeat_ms[HB_APRS] = 0;
+  delay(5150);
+  TEST_ASSERT_NOT_EQUAL_UINT32(0, g_heartbeat_ms[HB_APRS]);
+  delay(400);
+  TEST_ASSERT_EQUAL(0, wait_result);
 }
 
 // Désarmé, un blocage dans setup() figeait la carte jusqu'à une coupure d'alim : le chien reste armé.
@@ -125,7 +169,9 @@ int main() {
   RUN_TEST(test_watchdog_stays_armed_after_too_many_reboots);
   RUN_TEST(test_blocked_task_retries_once_per_hour_after_too_many);
   RUN_TEST(test_voluntary_reboot_is_not_a_crash);
-  RUN_TEST(test_weather_timeout_lowered_mid_listen_is_not_a_hang);
+  RUN_TEST(test_radio_wait_ignores_other_notifications);
+  RUN_TEST(test_radio_wait_times_out_despite_notifications);
+  RUN_TEST(test_radio_long_wait_beats);
   RUN_TEST(test_sleep_zero_returns_without_heartbeat);
   RUN_TEST(test_short_sleep_beats_at_end);
   RUN_TEST(test_long_sleep_beats_every_five_seconds);

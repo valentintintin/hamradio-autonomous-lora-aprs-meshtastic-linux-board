@@ -38,9 +38,8 @@ static bool isTaskStale(HeartbeatTask task, uint32_t max_age_ms) {
   return (millis() - last) > max_age_ms;
 }
 
-// HB_MESH/HB_APRS ne se rafraîchissent qu'au réveil radio réel (jusqu'à
-// *_TASK_MAX_WAIT_MS = 60s), donc leur marge doit rester bien au-dessus pour
-// ne pas confondre un silence radio normal avec une tâche bloquée.
+// Les attentes longues de la radio 433 (écoute météo ou OTA, image) battent toutes les 5 s au plus. La marge couvre
+// l'attente du verrou AprsEngine, tenu pendant tout un dump d'historique (~13 s par USB).
 #define HB_RADIO_STALE_MS 90000
 bool allTasksAlive() {
   if (isTaskStale(HB_MESH, HB_RADIO_STALE_MS)) {
@@ -51,11 +50,6 @@ bool allTasksAlive() {
     LOG_E(TAG, "Tâche APRS bloquée");
     return false;
   }
-  // 60 s : un dump d'historique (~13 s) tient le verrou AprsEngine.
-  if (isTaskStale(HB_BEACON, 60000)) {
-    LOG_E(TAG, "Tâche beacon bloquée");
-    return false;
-  }
   // Seuils fixes : les tâches à intervalle réglable dorment par tranches de 5 s
   // avec heartbeat (sleepWithHeartbeat), donc indépendants de l'intervalle courant.
   // Pire cas sensors : lectures I2C + attente de verrou bus.
@@ -63,18 +57,6 @@ bool allTasksAlive() {
     LOG_E(TAG, "Tâche sensors bloquée");
     return false;
   }
-  // Un cycle au pire des bornes des réglages : écoute 120 s + renvoi 60 s + pause() 15 s + 30 s de marge.
-  // Pas la valeur courante : la baisser à distance pendant une écoute longue redémarrait la carte.
-  if (isTaskStale(HB_WEATHER, 225000)) {
-    LOG_E(TAG, "Tâche weather bloquée");
-    return false;
-  }
-  // Émission d'image : un heartbeat par paquet ; pire silence = pause() 2 s + attente de fin de paquet.
-  if (isTaskStale(HB_IMAGE, 30000)) {
-    LOG_E(TAG, "Tâche image bloquée");
-    return false;
-  }
-  // set radio.aprs.* : pause() jusqu'à 2 s + fin d'émission jusqu'à 10 s, en une seule commande.
   if (isTaskStale(HB_CLI, 20000)) {
     LOG_E(TAG, "Tâche CLI bloquée");
     return false;

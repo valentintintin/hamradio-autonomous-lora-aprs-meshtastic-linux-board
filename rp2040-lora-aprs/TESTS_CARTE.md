@@ -308,7 +308,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 
 ### 12. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
 
-- [x] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâches aprs/beacon/weather ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent
+- [x] `aprs.enabled false` : pas d'« Init radio 433 », pas de tâche aprs ; `beacon`, `wx`, `send aprs x` → « Radio 433 désactivée (aprs.enabled=false) » ; MeshCore, capteurs, relais, historique et watchdog continuent
 - [ ] `aprs.enabled false` : `history` continue de s'enrichir, `relay 1 off`/`on` agit, la coupure sous-tension fonctionne toujours (baisser l'alimentation sous `relay.N.min_mv`), l'historique garde ses valeurs batterie/solaire *(banc : historique et relais vivants, coupure sous tension à faire)*
 - [ ] `mesh set repeat off`, `reboot` → après 1 min, `mesh stats-packets` : 0 émis (pas d'advert au boot) ; `repeat on` → advert zéro saut ~16 s après le boot *(banc : `repeat off` vu : 0 émis ; `repeat on` non testé, 868 en écoute seule)*
 - [x] `mesh.enabled false` : pas d'« Init radio 868 », pas de tâche mesh ; APRS, balises, météo OK ; `mesh ver` → « Radio 868 désactivée (mesh.enabled=false) »
@@ -349,7 +349,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [x] Tâche figée : aucune commande ne le permet → build de test avec une commande temporaire (`for(;;)` dans le CLI) : « Tâche CLI bloquée » après 20 s, reboot ≤ 8 s, « Reboot cause par watchdog (#1) », WDT_REBOOT *(banc : build de test hors dépôt, « Tâche CLI bloquée » 20 s après, WDT_REBOOT 1/2/3)*
 - [ ] Même build, 6 blocages de suite → « Trop de reboots watchdog consécutifs », WDT_TOO_MANY_REBOOTS, carte qui reste en marche malgré la tâche bloquée, puis reboot 1 h après le boot, et ainsi de suite ; 5 min saines → « compteur de reboots watchdog remis à zéro », un nouveau blocage redémarre aussitôt
 - [ ] Même build, blocage dans `setup()` → la carte réessaie sans fin (un reboot toutes les 8 s) et démarre dès que la cause disparaît, sans coupure d'alimentation
-- [x] Pendant une écoute météo de 120 s, baisser `weather.wh65b.timeout` à 5000 et `resend_delay_ms` à 0 → pas de « Tâche weather bloquée » ni de reboot
+- [ ] Pendant une écoute météo de 120 s, baisser `weather.wh65b.timeout` à 5000 et `resend_delay_ms` à 0 → pas de « Tâche APRS bloquée » ni de reboot *(à refaire : la météo tourne maintenant dans la tâche aprs, seuil 90 s)*
 
 ### 15. Alimentation : cas limites
 
@@ -369,7 +369,11 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Balise APRS à 2 W + trafic MeshCore → le 868 relaie pendant l'émission 433 ; mesurer la désensibilisation du 868 quand le 433 émet à 2 W
 - [ ] `history` texte complet pendant le trafic APRS → APRS en attente du verrou pendant le dump (trames perdues ?), MeshCore non affecté, pas de reboot
 - [ ] `./dump_eeprom_csv.sh … history` pendant une sous-tension simulée → impulsions relais réussies (verrou I2C 500 ms) ou retentées au poll suivant
-- [x] `set radio.aprs.power …` pendant une émission APRS → la trame en cours n'est pas coupée
+- [ ] Radio 433 tenue par la seule tâche aprs (à passer en premier) : réception et émission APRS, digipeat, cycle météo avec et sans relais, `img send`, `ota fsk` et `ota lora` se comportent comme avant
+- [ ] `send aprs x` en rafale (série) pendant une écoute météo, un `img send` et un `ota fsk` → aucune trame FSK perdue ni image coupée ; les messages partent ensuite
+- [ ] `img send` à 300 kbit/s → même nombre de paquets reçus qu'avant ; MeshCore relaie toujours pendant l'image (même priorité que la tâche mesh)
+- [ ] `set radio.aprs.sf` pendant une écoute météo de 120 s → appliqué à la fin de l'écoute, sans reboot (trame reçue au nouveau SF) ; un échec se voit dans les logs (« Retour LoRa FAIL »), plus dans la réponse
+- [ ] `set radio.aprs.power …` pendant une émission APRS → la trame en cours n'est pas coupée *(à refaire : appliqué par la tâche aprs)*
 - [x] 10 messages-commandes APRS en rafale → tous acquittés et répondus, file TX non saturée *(banc : 10/10 répondus, espacés de 5 s ; dos à dos 3/10, half duplex)*
 - [ ] Commande APRS distante pendant une commande CLI longue → exécutée après, réponse correcte
 - [ ] `mesh …` pendant un relais MeshCore chargé → réponse sous 5 s, sinon « Mesh occupé, commande abandonnée » sans effet de bord

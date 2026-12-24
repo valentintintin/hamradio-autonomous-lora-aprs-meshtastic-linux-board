@@ -269,10 +269,7 @@ void bootCreateTasks() {
   }
 
   if (settings.system.aprs_enabled) {
-    xTaskCreate(taskAprsLoop,   "aprs",    TASK_STACK_APRS,    nullptr, TASK_PRIO_APRS_LOOP, nullptr);
-    xTaskCreate(taskAprsBeacon, "beacon",  TASK_STACK_BEACON,  nullptr, TASK_PRIO_BEACON,    nullptr);
-    xTaskCreate(taskWeather,    "weather", TASK_STACK_WEATHER, nullptr, TASK_PRIO_WEATHER,   nullptr);
-    xTaskCreate(taskImage,      "image",   TASK_STACK_IMAGE,   nullptr, TASK_PRIO_IMAGE,     nullptr);
+    xTaskCreate(taskAprsLoop, "aprs", TASK_STACK_APRS, nullptr, TASK_PRIO_APRS_LOOP, nullptr);
   }
 
   xTaskCreate(taskSensors, "sensors", TASK_STACK_SENSORS, nullptr, TASK_PRIO_SENSORS, nullptr);

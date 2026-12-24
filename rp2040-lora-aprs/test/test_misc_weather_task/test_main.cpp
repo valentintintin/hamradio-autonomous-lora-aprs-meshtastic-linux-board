@@ -1,15 +1,18 @@
 #include <unity.h>
 #include <string.h>
+#include <string>
 #include <stdlib.h>
 #include <unistd.h>
 #include "tasks/tasks.h"
 #include "hal/Telemetry.h"
 #include "config/Settings.h"
 #include "SimWorld.h"
+#include "aprs/AprsDispatcher.h"
 #include <FineOffsetWH65B.h>
 
 extern TelemetryData telemetry;
 extern Settings settings;
+extern AprsDispatcher aprs_dispatcher;
 
 void setUp() {}
 void tearDown() {}
@@ -76,7 +79,7 @@ static bool slowGate() {
     settings.weather.resend_enabled = false;
     settings.weather.resend_delay_ms = 10;
     settings.weather.resend_power_dbm = 5;
-    xTaskCreate(taskWeather, "wx", 0, nullptr, 1, nullptr);
+    xTaskCreate(taskAprsLoop, "aprs", 0, nullptr, 1, nullptr);
     started = true;
   }
   return true;
@@ -158,12 +161,38 @@ static void test_relay_only_valid_frames_when_enabled() {
   TEST_ASSERT_EQUAL(before, fskTxCount());
 }
 
+static bool aprsSent(const char* text) {
+  auto& w = SimWorld::instance();
+  std::lock_guard<std::mutex> l(w.mutex);
+  for (auto& e : w.aprs_log) {
+    if (e.tx && std::string(e.data.begin(), e.data.end()) == text) return true;
+  }
+  return false;
+}
+
+// Une seule tâche tient la radio : un paquet demandé pendant l'écoute FSK part après, jamais au milieu.
+static void test_aprs_packet_waits_end_of_listen() {
+  settings.weather.wh65b_rx_timeout_ms = 1500;
+  auto& w = SimWorld::instance();
+  for (int i = 0; i < 300 && w.fsk_mode; i++) delay(10);   // fin de l'écoute en cours
+  for (int i = 0; i < 300 && !w.fsk_mode; i++) delay(10);  // début de la suivante
+  TEST_ASSERT_TRUE(w.fsk_mode);
+  TEST_ASSERT_TRUE(aprs_dispatcher.send((const uint8_t*)"attente", 7, AprsPriority::AckMessage));
+  delay(500);
+  TEST_ASSERT_TRUE(w.fsk_mode);
+  TEST_ASSERT_FALSE(aprsSent("attente"));
+  bool sent = false;
+  for (int i = 0; i < 300 && !sent; i++) { delay(10); sent = aprsSent("attente"); }
+  TEST_ASSERT_TRUE(sent);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_valid_frame_fills_telemetry);
   RUN_TEST(test_valid_frame_stores_temperature_and_humidity);
   RUN_TEST(test_bad_crc_and_out_of_range_rejected);
   RUN_TEST(test_relay_only_valid_frames_when_enabled);
+  RUN_TEST(test_aprs_packet_waits_end_of_listen);
   int r = UNITY_END();
   fflush(stdout);
   _exit(r);

@@ -13,7 +13,7 @@
 #define HTTP_IDLE_MS        5000
 #define ETH_CLOSE_WAIT_MS   1000  // fermeture propre, au-delà : forcée
 // Attente cumulée d'un client lent pendant une réponse. La commande peut tenir le verrou APRS pendant ce temps :
-// avec un historique complet (~13 s), rester loin des 60 s de la tâche beacon (task_watchdog.cpp).
+// avec un historique complet (~13 s), rester loin des 90 s de la tâche aprs (task_watchdog.cpp).
 #define ETH_WRITE_WAIT_MS   8000
 
 // Écrit une réponse dans un socket. Après une erreur ou un client trop lent, le reste est jeté.

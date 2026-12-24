@@ -305,7 +305,7 @@ bool cmdRx(const char* args, Print& out) {
     float fskRssi = rssiSet ? rssi : -55.0f;  // -55dBm : défaut historique repris d'Radio433HwSim.cpp
     std::lock_guard<std::mutex> lock(w.mutex);
     w.fsk_rx_queue.push_back({std::move(pkt), fskRssi, snr});
-    out.printf("Trame WH65B (fsk) injectée (%u octets, rssi=%.0fdBm) — consommée au prochain cycle météo (taskWeather)\n", (unsigned)n, fskRssi);
+    out.printf("Trame WH65B (fsk) injectée (%u octets, rssi=%.0fdBm) — consommée au prochain cycle météo\n", (unsigned)n, fskRssi);
   } else {
     out.println("Usage: sim rx mesh|aprs|fsk [rssi <dBm>] [snr <dB>] <hex>");
   }

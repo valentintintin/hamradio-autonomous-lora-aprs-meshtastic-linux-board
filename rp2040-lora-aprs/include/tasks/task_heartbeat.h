@@ -11,11 +11,8 @@
 enum HeartbeatTask {
   HB_MESH = 0,
   HB_APRS,
-  HB_BEACON,
   HB_SENSORS,
-  HB_WEATHER,
   HB_CLI,
-  HB_IMAGE,
   HB_COUNT
 };
 

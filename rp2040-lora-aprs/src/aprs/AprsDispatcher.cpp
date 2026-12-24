@@ -25,13 +25,11 @@ AprsDispatcher::AprsDispatcher(mesh::Radio& radio, mesh::MillisecondClock& ms)
     _cad_busy_start(0), _next_tx_time(0),
     _next_floor_calib_time(0), _next_agc_reset_time(0), _next_health_check_time(0),
     _radio_nonrx_start(0), _prev_isrecv_mode(true), _err_flags(0),
-    _paused(false),
     _total_air_time_tx(0), _total_air_time_rx(0),
     _n_sent(0), _n_recv(0)
 {
   memset(_tx_pool, 0, sizeof(_tx_pool));
   _pool_mutex = xSemaphoreCreateMutex();
-  _radio_mutex = xSemaphoreCreateRecursiveMutex();
 }
 
 void AprsDispatcher::begin() {
@@ -68,57 +66,27 @@ void AprsDispatcher::endSend(bool completed) {
   _outbound_active = false;
 }
 
-bool AprsDispatcher::pause(TickType_t wait) {
-  if (xSemaphoreTakeRecursive(_radio_mutex, wait) != pdTRUE) {
-    return false;
-  }
-  _paused = true;
-  LOG_D(TAG, "Pause demandée");
-
-  unsigned long timeout = _ms->getMillis() + 10000;
-  while (_outbound_active && (long)(_ms->getMillis() - timeout) < 0) {
-    _radio->loop();
-    if (_radio->isSendComplete()) {
-      endSend(true);
-    }
-    delay(1);
-  }
-  if (_outbound_active) {
-    LOG_W(TAG, "Timeout attente fin TX, forcé");
-    endSend(false);
-  }
-  return true;
-}
-
-void AprsDispatcher::resume() {
+void AprsDispatcher::restartRadio() {
   _radio->begin();
   _prev_isrecv_mode = _radio->isInRecvMode();
   _radio_nonrx_start = _ms->getMillis();
   _next_floor_calib_time = 0;  // réapplique CAD/seuil tout de suite (begin() remet le CAD à off)
-  _next_health_check_time = futureMillis(2000);  // loop() remet d'abord en RX : sinon « radio muette » après chaque pause
-  _paused = false;
-  LOG_D(TAG, "Reprise");
-  xSemaphoreGiveRecursive(_radio_mutex);
-  // Réveille la tâche, qui dormait sans limite pendant la pause (handle nul = assert fatal).
+  _next_health_check_time = futureMillis(2000);  // loop() remet d'abord en RX : sinon « radio muette » à chaque fois
+  // La puce est en veille : loop() doit la remettre en RX tout de suite, pas au prochain réveil de la tâche.
   if (g_aprs_task_handle) {
     xTaskNotifyGive(g_aprs_task_handle);
   }
 }
 
-// Ne jamais bloquer dans loop() : une pause longue ferait dépasser le heartbeat watchdog.
-struct RadioTryLock {
-  SemaphoreHandle_t sem;
-  bool ok;
-  explicit RadioTryLock(SemaphoreHandle_t s) : sem(s), ok(xSemaphoreTakeRecursive(s, 0) == pdTRUE) {}
-  ~RadioTryLock() { if (ok) xSemaphoreGiveRecursive(sem); }
-};
+void AprsDispatcher::requestReconfig() {
+  __atomic_store_n(&_reconfig_requested, true, __ATOMIC_RELEASE);
+}
+
+bool AprsDispatcher::takeReconfigRequest() {
+  return __atomic_exchange_n(&_reconfig_requested, false, __ATOMIC_ACQ_REL);
+}
 
 void AprsDispatcher::loop() {
-  RadioTryLock radio_lock(_radio_mutex);
-  if (!radio_lock.ok || _paused) {
-    return;
-  }
-
   if (millisHasNowPassed(_next_floor_calib_time)) {
     _radio->triggerNoiseFloorCalibrate(getInterferenceThreshold());
     _radio->setCADEnabled(getCADEnabled());
@@ -306,10 +274,6 @@ unsigned long AprsDispatcher::futureMillis(int millis_from_now) const {
 // Contrairement à mesh::Dispatcher (qui tourne en polling), la tâche dort entre
 // deux événements : on ne la réveille pour le travail périodique que s'il est activé.
 uint32_t AprsDispatcher::msUntilNextAction(unsigned long now) const {
-  // Pause : loop() sort tout de suite, inutile de tourner à vide (resume() réveille la tâche).
-  if (_paused) {
-    return 0xFFFFFFFFu;
-  }
   uint32_t wait = msUntilNextTxAction(now);
 
   long health = (long)(_next_health_check_time - now);

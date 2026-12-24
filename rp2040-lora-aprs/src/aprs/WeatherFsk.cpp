@@ -1,4 +1,4 @@
-#include "tasks/tasks.h"
+#include "aprs/Radio433Jobs.h"
 #include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
@@ -67,51 +67,47 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
   return true;
 }
 
-void taskWeather(void* params) {
-  (void)params;
-  vTaskDelay(pdMS_TO_TICKS(WEATHER_BOOT_DELAY_MS));
-  LOG_D(TAG, "Task démarrée");
-
-  for (;;) {
-    heartbeat(HB_WEATHER);
-
-    if (settings.weather.wh65b_enabled) {
-      LOG_T(TAG, "Début cycle FSK");
-
-      if (!aprs_dispatcher.pause(pdMS_TO_TICKS(1000))) {
-        LOG_W(TAG, "Radio 433 occupée, cycle météo sauté");
+static void weatherCycle() {
+  LOG_T(TAG, "Début cycle FSK");
+  if (radio_433_hw.switchToFskWh65bWeather()) {
+    uint8_t raw[WH65B_PAYLOAD_LEN];
+    if (listenAndDecode(raw) && settings.weather.resend_enabled) {
+      // Relais RF protocole brut (pas une conversion APRS) : le délai
+      // laisse le temps à la station d'origine de finir son propre TX.
+      sleepWithHeartbeat(HB_APRS, settings.weather.resend_delay_ms);
+      if (radio_433_hw.relayWh65bFrame(raw, WH65B_PAYLOAD_LEN, settings.weather.resend_power_dbm)) {
+        LOG_D(TAG, "Trame WH65B relayée (%d dBm)", settings.weather.resend_power_dbm);
       } else {
-      bool ok = radio_433_hw.switchToFskWh65bWeather();
-      if (ok) {
-        uint8_t raw[WH65B_PAYLOAD_LEN];
-        if (listenAndDecode(raw) && settings.weather.resend_enabled) {
-          // Relais RF protocole brut (pas une conversion APRS) : le délai
-          // laisse le temps à la station d'origine de finir son propre TX.
-          vTaskDelay(pdMS_TO_TICKS(settings.weather.resend_delay_ms));
-          if (radio_433_hw.relayWh65bFrame(raw, WH65B_PAYLOAD_LEN, settings.weather.resend_power_dbm)) {
-            LOG_D(TAG, "Trame WH65B relayée (%d dBm)", settings.weather.resend_power_dbm);
-          } else {
-            LOG_E(TAG, "Relais FSK échoué");
-          }
-        }
+        LOG_E(TAG, "Relais FSK échoué");
       }
-      // Repart des settings radio.aprs.* : restaure automatiquement la
-      // puissance normale après le resend_power_dbm ci-dessus.
-      radio_433_hw.switchToLora();
-      aprs_dispatcher.resume();
-      }
-
-      LOG_T(TAG, "Fin cycle, retour APRS");
     }
-
-    // Péremption : 3 intervalles (min 15 min) sans trame valide.
-    uint32_t max_age = 3 * settings.weather.wh65b_interval_ms;
-    if (max_age < 15 * 60 * 1000UL) max_age = 15 * 60 * 1000UL;
-    if (telemetry.weather_outside.is_valid && millis() - last_valid_ms > max_age) {
-      telemetry.weather_outside.is_valid = false;
-      LOG_W(TAG, "Station météo muette, données périmées");
-    }
-
-    sleepWithHeartbeat(HB_WEATHER, settings.weather.wh65b_interval_ms);
   }
+  // Repart des settings radio.aprs.* : restaure automatiquement la
+  // puissance normale après le resend_power_dbm ci-dessus.
+  radio_433_hw.switchToLora();
+  aprs_dispatcher.restartRadio();
+  LOG_T(TAG, "Fin cycle, retour APRS");
+}
+
+void weatherUpdate() {
+  static bool first = true;
+  static unsigned long last_cycle_ms = 0;
+
+  // Péremption : 3 intervalles (min 15 min) sans trame valide.
+  uint32_t max_age = 3 * settings.weather.wh65b_interval_ms;
+  if (max_age < 15 * 60 * 1000UL) max_age = 15 * 60 * 1000UL;
+  if (telemetry.weather_outside.is_valid && millis() - last_valid_ms > max_age) {
+    telemetry.weather_outside.is_valid = false;
+    LOG_W(TAG, "Station météo muette, données périmées");
+  }
+
+  const uint32_t wait_ms = first ? WEATHER_BOOT_DELAY_MS : settings.weather.wh65b_interval_ms;
+  if (millis() - last_cycle_ms < wait_ms) {
+    return;
+  }
+  first = false;
+  if (settings.weather.wh65b_enabled) {
+    weatherCycle();
+  }
+  last_cycle_ms = millis();  // l'intervalle part de la fin de l'écoute
 }

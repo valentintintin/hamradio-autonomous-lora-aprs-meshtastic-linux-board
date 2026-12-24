@@ -108,7 +108,7 @@ bool aprs_radio_init() {
 }
 
 static bool aprs_radio_reinit() {
-  // Même séquence que la reprise après pause (AprsDispatcher::resume) : begin() = reset matériel.
+  // Même séquence que AprsDispatcher::restartRadio() : begin() = reset matériel.
   if (!radio_433_hw.switchToLora()) {
     return false;
   }

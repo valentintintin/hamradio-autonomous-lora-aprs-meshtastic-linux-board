@@ -1,4 +1,4 @@
-// Tâche image (taskImage) dans le monde simulé : démarrage différé, séquence des paquets, refus, répétition,
+// Travaux image de la tâche aprs (imageUpdate) dans le monde simulé : démarrage différé, séquence des paquets, refus, répétition,
 // réception USB (imagePut) et réception OTA.
 #include <unity.h>
 #include <string.h>
@@ -7,6 +7,7 @@
 #include <mutex>
 #include "tasks/tasks.h"
 #include "aprs/ImageFsk.h"
+#include "aprs/Radio433Jobs.h"
 #include "config/Settings.h"
 #include "SimWorld.h"
 #include "core/StringPrint.h"
@@ -58,7 +59,7 @@ static bool waitIdle() {  // la tâche libère « occupé » après l'émission 
 static void startTask() {
   static bool started = false;
   if (started) return;
-  xTaskCreate(taskImage, "img", 0, nullptr, 1, nullptr);
+  xTaskCreate(taskAprsLoop, "aprs", 0, nullptr, 1, nullptr);
   started = true;
   unsigned long t0 = millis();
   while (millis() - t0 < 3000 && !strcmp(imageRequestSend(0) ?: "", "Radio 433 désactivée")) delay(20);  // attend le démarrage
@@ -248,6 +249,7 @@ int main() {
   if (!mkdtemp(kDir)) return 2;
   setenv("SIM_DATA_DIR", kDir, 1);
   getDefaultSettings(settings);
+  settings.weather.wh65b_enabled = false;  // mêmes trames FSK injectées
   UNITY_BEGIN();
   RUN_TEST(test_refusals);
   RUN_TEST(test_start_is_delayed_and_second_request_refused);

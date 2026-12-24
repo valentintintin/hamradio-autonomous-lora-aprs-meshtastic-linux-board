@@ -1,4 +1,5 @@
 #include <unity.h>
+#include "aprs/AprsDispatcher.h"
 #include "cli/CommandHandler.h"
 #include "cli/CliCommand.h"
 #include "aprs/AprsEngine.h"
@@ -19,6 +20,7 @@
 
 // Globaux définis dans src/main.cpp
 extern Settings settings;
+extern AprsDispatcher aprs_dispatcher;
 extern AprsEngine aprs_engine;
 extern MeshcoreRepeater the_mesh;
 extern TelemetryData telemetry;
@@ -121,6 +123,22 @@ static void test_leading_spaces_are_ignored() {
 static void test_prefix_commands_do_not_match_longer_words() {
   TEST_ASSERT_FALSE(handled("historyfoo"));
   TEST_ASSERT_FALSE(handled("eventlogxyz"));
+}
+
+// Largeur refusée par la puce : la radio resterait sourde. Refusée avant d'être écrite, rien n'est demandé à la tâche aprs.
+static void test_set_lora_bandwidth_only_supported_values() {
+  settings.radio.aprs_bw = 125.0f;
+  aprs_dispatcher.takeReconfigRequest();
+  TEST_ASSERT_NOT_NULL(strstr(run("set radio.aprs.bw 100").c_str(), "Largeur LoRa invalide"));
+  TEST_ASSERT_NOT_NULL(strstr(run("set ota.lora.bw 100").c_str(), "Largeur LoRa invalide"));
+  TEST_ASSERT_EQUAL_FLOAT(125.0f, settings.radio.aprs_bw);
+  TEST_ASSERT_FALSE(aprs_dispatcher.takeReconfigRequest());
+
+  settings.system.aprs_enabled = true;
+  run("set radio.aprs.bw 62.5");
+  TEST_ASSERT_EQUAL_FLOAT(62.5f, settings.radio.aprs_bw);
+  TEST_ASSERT_TRUE(aprs_dispatcher.takeReconfigRequest());
+  settings.radio.aprs_bw = 125.0f;
 }
 
 static void test_input_longer_than_buffer_is_truncated_safely() {
@@ -859,6 +877,7 @@ int main() {
   RUN_TEST(test_img_rm_refused_from_radio);
   RUN_TEST(test_img_rm_local);
   RUN_TEST(test_img_usage);
+  RUN_TEST(test_set_lora_bandwidth_only_supported_values);
   RUN_TEST(test_eth_commands_when_disabled);
   RUN_TEST(test_remote_refuses_usb_only_commands);
   int r = UNITY_END();

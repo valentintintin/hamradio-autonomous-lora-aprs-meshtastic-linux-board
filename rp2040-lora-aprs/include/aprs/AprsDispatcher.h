@@ -44,13 +44,13 @@ public:
 
   void setRxCallback(AprsRxCallback* cb) { _rx_callback = cb; }
 
-  // pause() prend la radio en exclusivité jusqu'à resume() (appelées par paire,
-  // dans la même tâche) : attend la fin d'un TX en cours puis coupe la réception
-  // (laisse la radio à une autre tâche, ex: FSK WH65B) ; resume() relance en LoRa.
-  // Renvoie false (rien changé) si la radio n'a pas été obtenue avant `wait`.
-  bool pause(TickType_t wait = portMAX_DELAY);
-  void resume();
-  bool isPaused() const { return _paused; }
+  // loop(), isSending(), restartRadio() et takeReconfigRequest() : tâche aprs seulement, seule à toucher la radio 433.
+  bool isSending() const { return _outbound_active; }
+  // Après un autre usage de la radio (météo, image, réglages), une fois repassée en LoRa.
+  void restartRadio();
+  // Depuis n'importe quelle tâche : réglages radio.aprs.* changés, appliqués par la tâche aprs hors émission.
+  void requestReconfig();
+  bool takeReconfigRequest();
 
   uint32_t getTotalAirTimeTx() const { return _total_air_time_tx; }
   uint32_t getTotalAirTimeRx() const { return _total_air_time_rx; }
@@ -74,9 +74,6 @@ private:
   // contre deux producteurs choisissant le même slot libre.
   AprsQueuedPacket _tx_pool[APRS_TX_QUEUE_SIZE];
   SemaphoreHandle_t _pool_mutex;
-  // Radio 433 : tenu par loop() le temps d'un passage, et par pause()..resume().
-  // Récursif : pause() peut être appelée depuis la tâche APRS (commande reçue, dans loop()).
-  SemaphoreHandle_t _radio_mutex;
 
   uint8_t _outbound_data[APRS_MAX_PACKET_SIZE];
   uint8_t _outbound_len;
@@ -93,7 +90,7 @@ private:
   bool _prev_isrecv_mode;
   uint16_t _err_flags;
 
-  volatile bool _paused;
+  bool _reconfig_requested = false;  // __atomic_* seulement
 
   unsigned long _total_air_time_tx;
   unsigned long _total_air_time_rx;

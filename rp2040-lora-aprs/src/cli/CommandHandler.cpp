@@ -15,6 +15,7 @@
 #include "aprs/ImageFsk.h"
 #include "net/Eth.h"
 #include "tasks/tasks.h"
+#include "aprs/Radio433Jobs.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
 #include "hal/Telemetry.h"
@@ -243,7 +244,23 @@ void CommandHandler::cmdGet(const char* key, Print& out) {
   }
 }
 
+// Largeurs acceptées par le SX126x. Une autre laisse la radio sourde : RadioLib la refuse avant de régler la fréquence,
+// et la tâche aprs applique le réglage trop tard pour le signaler dans la réponse.
+static bool loraBandwidthSupported(float khz) {
+  static const float supported[] = {7.8f, 10.4f, 15.6f, 20.8f, 31.25f, 41.7f, 62.5f, 125.0f, 250.0f, 500.0f};
+  for (float bw : supported) {
+    if (fabsf(khz - bw) < 0.05f) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
+  if ((strcmp(key, "radio.aprs.bw") == 0 || strcmp(key, "ota.lora.bw") == 0) && !loraBandwidthSupported(atof(value))) {
+    out.println("Largeur LoRa invalide (7.8 10.4 15.6 20.8 31.25 41.7 62.5 125 250 500)");
+    return;
+  }
   if (settings_registry.set(key, value, &out)) {
     char readback[64];
     settings_registry.get(key, readback, sizeof(readback));
@@ -276,17 +293,9 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
       }
     }
 
-    // pause()/resume() : un re-begin() du modem à froid pourrait corrompre un paquet en cours d'émission.
+    // Appliqué par la tâche aprs, seule à toucher la radio, après l'émission en cours.
     if (strncmp(key, "radio.aprs.", 11) == 0 && settings.system.aprs_enabled) {
-      if (aprs_dispatcher.pause(pdMS_TO_TICKS(2000))) {
-        bool ok = radio_433_hw.switchToLora();
-        aprs_dispatcher.resume();
-        if (!ok) {
-          out.printf("Radio: échec reconfig\n");
-        }
-      } else {
-        out.printf("Radio occupée : réglage pris en compte au prochain reboot\n");
-      }
+      aprs_dispatcher.requestReconfig();
     }
 
     // If meshcore channel have changed, we need to recompute the hash

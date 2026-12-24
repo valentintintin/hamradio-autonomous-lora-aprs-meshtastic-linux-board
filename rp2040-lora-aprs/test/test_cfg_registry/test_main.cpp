@@ -471,6 +471,7 @@ static void test_text_worst_case_fits() {
     if (e->type == ST_STRING) { std::string v(e->maxLen - 1, 'x'); reg.set(e->key, v.c_str()); }
     else if (e->type == ST_BOOL) { char b[8]; reg.get(e->key, b, sizeof b); reg.set(e->key, strcmp(b, "true") ? "true" : "false"); }
     else if (e->type == ST_ENUM8) reg.set(e->key, "trace");
+    else if (e->type == ST_IP4) reg.set(e->key, "255.255.255.254");
     else if (e->type == ST_FLOAT) { char v[32]; snprintf(v, sizeof v, "%.6f", e->hasRange ? e->min + (e->max - e->min) / 3.0f : -1.234567f); reg.set(e->key, v); }
     else { char v[32]; snprintf(v, sizeof v, "%.0f", e->hasRange ? e->max : 99.0f); reg.set(e->key, v); }
   }
@@ -478,6 +479,16 @@ static void test_text_worst_case_fits() {
   StringPrint sp(buf, sizeof(buf));
   TEST_ASSERT_TRUE_MESSAGE(reg.writeText(sp), "texte des réglages plus long que SETTINGS_TEXT_MAX");
   TEST_ASSERT_GREATER_THAN(2000, (int)strlen(buf));  // le test remplit bien tout
+}
+
+static void test_ip_setting() {
+  TEST_ASSERT_EQUAL_STRING("192.168.1.20", getStr("eth.ip").c_str());
+  TEST_ASSERT_TRUE(reg.set("eth.ip", "10.0.0.255 "));
+  TEST_ASSERT_EQUAL_STRING("10.0.0.255", getStr("eth.ip").c_str());
+  for (const char* bad : {"", "10.0.0", "10.0.0.256", "10.0.0.1.2", "10.0.0.-1", "10.0.0.1x", "dhcp", "1000.0.0.1"}) {
+    TEST_ASSERT_FALSE_MESSAGE(reg.set("eth.ip", bad), bad);
+    TEST_ASSERT_EQUAL_STRING("10.0.0.255", getStr("eth.ip").c_str());
+  }
 }
 
 // ---------- listAll ----------
@@ -527,6 +538,7 @@ int main() {
   RUN_TEST(test_enum_unknown_stored_value_prints_question_mark);
   RUN_TEST(test_list_all);
   RUN_TEST(test_text_worst_case_fits);
+  RUN_TEST(test_ip_setting);
   RUN_TEST(test_text_defaults_write_nothing);
   RUN_TEST(test_text_roundtrip);
   RUN_TEST(test_apply_line_tolerates_other_versions);

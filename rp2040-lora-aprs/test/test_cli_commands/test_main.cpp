@@ -1,5 +1,6 @@
 #include <unity.h>
 #include "cli/CommandHandler.h"
+#include "cli/CliCommand.h"
 #include "aprs/AprsEngine.h"
 #include "mesh/MeshcoreRepeater.h"
 #include "config/SettingsManager.h"
@@ -783,6 +784,27 @@ static void test_ota_radio_commands() {
   TEST_ASSERT_EQUAL_STRING("ota fsk | lora | stat\n", run("ota zzz", false).c_str());
 }
 
+static void test_eth_commands_when_disabled() {
+  TEST_ASSERT_TRUE(run("eth stat", false).find("désactivé") != std::string::npos);
+  TEST_ASSERT_TRUE(run("eth off", false).find("désactivé") != std::string::npos);
+  TEST_ASSERT_TRUE(run("set eth.enabled true", true).find("Reboot requis") != std::string::npos);
+}
+
+// Ce que l'USB seul peut faire reste refusé par telnet et HTTP, espaces en tête compris.
+static void test_remote_refuses_usb_only_commands() {
+  for (const char* cmd : {"dfu", "  dfu", "dfu ", "img rm"}) {
+    Capture c;
+    cliRunRemote(cmd, c);
+    TEST_ASSERT_TRUE_MESSAGE(c.has("refusée hors USB"), cmd);
+  }
+  Capture c;
+  cliRunRemote("foo", c);
+  TEST_ASSERT_TRUE(c.has("Commande inconnue: foo"));
+  Capture json;
+  cliRunRemote("json", json);
+  TEST_ASSERT_TRUE(json.has("{\"uptime_s\":"));
+}
+
 int main() {
   if (!mkdtemp(kDir)) return 2;
   UNITY_BEGIN();
@@ -837,6 +859,8 @@ int main() {
   RUN_TEST(test_img_rm_refused_from_radio);
   RUN_TEST(test_img_rm_local);
   RUN_TEST(test_img_usage);
+  RUN_TEST(test_eth_commands_when_disabled);
+  RUN_TEST(test_remote_refuses_usb_only_commands);
   int r = UNITY_END();
   std::string cmd = std::string("rm -rf ") + kDir;
   if (system(cmd.c_str()) != 0) return 2;

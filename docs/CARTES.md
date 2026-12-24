@@ -51,12 +51,12 @@ Sources : `SCH_Interface_2026-07-21.pdf` (carte interface « Remote F1ZIC » V1.
 | 1      | GP0  | U0TX      | `Serial1` TX (VE.Direct Victron) |
 | 2      | GP1  | U0RX      | `Serial1` RX (VE.Direct Victron) |
 | 3      | GND  | GND       |                                  |
-| 4      | GP2  | INT\_PIO  | non utilisé                      |
-| 5      | GP3  | INT\_RTC  | non utilisé                      |
+| 4      | GP2  | INT\_PIO  | RST du W5500 (§8)                |
+| 5      | GP3  | INT\_RTC  | INT du W5500 (§8)                |
 | 6      | GP4  | SDA0      | `Wire` SDA                       |
 | 7      | GP5  | SCL0      | `Wire` SCL                       |
 | 8      | GND  | GND       |                                  |
-| 9      | GP8  | U1TX      | non utilisé (UART AnyTone)       |
+| 9      | GP8  | U1TX      | CS du W5500 (§8)                 |
 | 10     | GP9  | U1RX      | non utilisé (UART AnyTone)       |
 | 11, 12 | GND  | GND       |                                  |
 
@@ -286,3 +286,23 @@ H4 broches 8 et 9 : une seule des deux 0 Ω doit être montée par broche, sinon
 | ----------------------------- | --------------- | ------------------------------------------------------------------- |
 | UART0 (`Serial1` du firmware) | GP0 TX / GP1 RX | U0TX/U0RX → H2 broches 2/4 uniquement (pas d'adaptation de niveau). |
 | UART1                         | GP8 TX / GP9 RX | SN74LVC1T45 → UTX/URX 5 V → K12 RJ45 (AnyTone).                     |
+
+
+## 8. Module Ethernet W5500 (ajouté, hors schéma)
+
+Sur le SPI0 de la radio 433. AnyTone, DTMF, audio et I2C1 Ext. ne sont pas utilisés : leurs broches sont reprises.
+
+
+| W5500            | Pico               | Remarque                                                                                                    |
+| ---------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| SCK, MOSI, MISO  | GP18, GP19, GP16   | À souder sur la carte fille : ces nets n'arrivent pas sur l'interface. Fils courts.                         |
+| CS               | GP8                | Pull-up 10 k vers +3V3 : le module reste muet tant que le firmware n'a pas démarré. U13 recopie vers K12.   |
+| INT              | GP3                | Résistance série 1 k : ligne partagée avec l'INT# du RX8025T (inactive, alarmes non utilisées).             |
+| RST              | GP2                | Tiré à 0 ou relâché, jamais à 1. Partagé avec l'INT# du TCA9555 (pull-up R40).                               |
+| 3V3, GND         | +3V3, GND          | De l'ordre de 80 mA à 10 Mbit/s, 130 mA à 100 Mbit/s (à mesurer).                                           |
+
+
+- GP9 n'est pas utilisable : la sortie de U12 le pilote.
+- **Ne pas couper l'alimentation du W5500 seul** (relais) : éteint, il chargerait le bus SPI par ses broches et la radio
+  433 deviendrait sourde. Pour économiser : `eth off` (PHY en veille).
+- Le W5500 ne croise pas les paires tout seul (pas d'auto-MDIX) : passer par un switch.

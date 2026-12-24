@@ -78,7 +78,7 @@ qui émet à vide peut griller.
 - [x] Décimaux : `get radio.aprs.freq` = `433.7750` (pas vide), `set radio.aprs.freq 434.0`, `save`, reboot → toujours `434.0000` et aucun « Ligne ignorée » au boot ; `json` et `get aprs.latitude` affichent des nombres (non testable en natif : sans `-Wl,-u,_printf_float`, `%f` renvoie une chaîne vide sur la carte, les réglages décimaux sauvés étaient perdus au reboot)
 - [ ] Flash effacé (`pio run -t erase` puis flash de `full_image.py`, pas `pio run -t upload` : le slot n'a pas de boot2) et EEPROM vierge : « Aucune config trouvée, défauts chargés », « Génération nouvelle identité », boot complet sans reboot
 - [ ] Flash effacé mais EEPROM avec une config : « Chargée depuis EEPROM (copie vers LittleFS) », `get aprs.callsign` = valeur d'avant
-- [x] Boot normal : « Chargée depuis LittleFS », « CONFIG 89 paramètres, log=info, aprs=on, mesh=on »
+- [x] Boot normal : « Chargée depuis LittleFS », « CONFIG 93 paramètres, log=info, aprs=on, mesh=on »
 - [x] Radio 433 = SX1268 (E22-400M33S) : « Init radio 433 OK » (avant : `Init radio 433 FAIL`, code -2 CHIP_NOT_FOUND car RadioLib attendait un SX1262) ; `scripts/radio_probe` voit les deux radios ; plancher de bruit 433 ≈ -110 à -100 dBm ; puissance émise à `radio.aprs.power` 22 mesurée au wattmètre/SDR sur charge 50 Ω (la table PA RadioLib reste celle du SX1262 : écart éventuel à noter)
 - [x] Log de boot complet : « EEPROM M24M01 OK », « Horloge RP2040 synchronisée… », « Init radio 868 OK », « Init radio 433 OK », « Repeater ID », « INA3221 OK », « MPPT charger OK » (ou repli), « BME280 OK », « Historique EEPROM: N slots », « Log événements EEPROM: N slots », « Création des tasks », « Watchdog matériel armé (8000 ms) », « Prêt. Tapez 'help'. »
 - [x] Durée du boot chronométrée (attendu < 10 s : 2 s d'attente USB + 3 s de détection VE.Direct) ; aucune étape seule > 8 s
@@ -91,7 +91,7 @@ qui émet à vide peut griller.
 - [x] `help` → les 6 lignes d'aide ; `version` → « v0.1.0 / MC … | … | F4HVV » + Up/Heap ; `uptime` → secondes croissantes
 - [x] `freemem` → « Heap: N » (noter la valeur de référence au boot + 5 min) *(banc : ≈ 23 700 octets libres avec les deux radios)*
 - [ ] `json` (USB) → une ligne JSON valide (`python3 -m json.tool`), tensions batterie/solaire cohérentes avec `history`, `outside` à `null` sans station météo ; par radio → « Série uniquement » ; `aprs.tx`/`rx` et `mesh.pkt_rx` augmentent avec le trafic réel, `aprs.noise_floor` et `mesh.noise_floor` : proches des valeurs de `stats-radio` MeshCore (868) et plausibles en 433 (≈ -110 à -100 dBm), 0 seulement juste après le boot ; `mesh.neighbours` : répéteurs voisins réels (nom, SNR, position) comparés à la liste de l'app MeshCore ; `aprs.heard` : indicatifs entendus en vrai avec âges et compteurs horaires cohérents avec `?APRSH` ; `logs.error`/`warn` cohérents avec les lignes vues sur le port série
-- [x] `list` → 89 clés avec valeurs et plages `[min..max]`
+- [x] `list` → 93 clés avec valeurs et plages `[min..max]`
 - [x] Commande inconnue `foo` → log W « Commande inconnue: foo (tapez 'help') » ; ligne vide ignorée ; espaces en tête tolérés (``   uptime``)
 - [x] Ligne > 160 caractères → tronquée, pas de plantage ; fins de ligne CRLF (terminal Windows) acceptées
 - [x] Coller 20 commandes d'un coup (`uptime` ×20) → 20 réponses, pas de reboot watchdog
@@ -392,6 +392,27 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [x] N'importe quelle station APRS peut envoyer `set …`, `save`, `defaults`, `relay N off`, `reboot` à l'indicatif (`dfu` est refusée hors USB) : le confirmer sur table et décider d'un filtrage avant de monter
 - [ ] `dfu` par APRS (message à l'indicatif) et par MeshCore (`my dfu`) → « dfu refusée hors USB », la carte ne bascule pas en bootloader ; `reboot` à distance fonctionne toujours ; `dfu` en USB → lecteur RPI-RP2 *(banc : APRS et USB vérifiés, MeshCore à faire)*
 - [ ] Mot de passe admin MeshCore par défaut (« password ») → changé et testé
+
+### 18 bis. Ethernet W5500 (`eth.enabled`, `eth.ip/mask/gw`, câblage dans `docs/CARTES.md`)
+
+Rien n'a encore été essayé sur une vraie puce. Prévoir un switch ou un routeur : le lien est forcé à 10 Mbit/s et le W5500 ne croise pas les paires tout seul.
+
+- [ ] Avant de brancher le module : `eth.enabled true` + `save` + `reboot` → « W5500 absent ou muet », une seule ligne, radios et CLI normales
+- [ ] Module branché, `eth.enabled false` : la radio 433 marche comme avant
+- [ ] Module branché et activé : « W5500 OK, 192.168.1.20 », `ping`, `eth stat` → lien OK
+- [ ] `telnet` : accueil, `uptime`, `list`, `history 50` ; `dfu` et `img rm` → « Commande refusée hors USB »
+- [ ] `curl http://IP/status | python3 -m json.tool` ; `/config` = `list` ; `curl -d 'uptime' http://IP/` ; page ouverte dans Firefox et Chrome
+- [ ] Bruit : `aprs.noise_floor` et trames APRS faibles, comparés entre `eth off`, PHY allumé sans trafic et `curl` en boucle ; même chose en 868
+- [ ] `curl` en boucle pendant une émission APRS, un cycle météo complet et `img send` : aucune trame perdue de plus, `err_flags` inchangé
+- [ ] `history` complet par telnet : les autres tâches continuent, pas de reboot watchdog
+- [ ] Ligne INT : réponse telnet immédiate ; INT débranché → réponse en 1 s au plus
+- [ ] Câble débranché 5 min pendant une session telnet puis rebranché : reconnexion possible sans reboot
+- [ ] CS ou alimentation du module coupé un instant : « W5500 muet », puis « W5500 OK » en 30 s au plus, sans reboot (alimentation coupée : vérifier aussi si la 433 devient sourde)
+- [ ] `eth off` par telnet, par APRS et par MeshCore : lien coupé ; `eth on` : retour en quelques secondes ; reboot → réseau rallumé
+- [ ] Pendant `eth off`, la puce répond toujours en SPI (pas de « W5500 muet » dans les logs)
+- [ ] Consommation 3,3 V : PHY allumé, avec trafic, `eth off` ; échauffement du régulateur du Pico
+- [ ] `freemem` avec Ethernet (référence sans : ≈ 23 700), puis après 1000 requêtes : stable
+- [ ] Ligne RST (GP2) partagée avec l'INT du TCA9555 : bascule des relais pendant une session telnet → pas de coupure
 
 ### Tableau de bord série (`dashboard/`)
 

@@ -14,6 +14,7 @@ enum SettingType {
   ST_UINT16,
   ST_UINT32,
   ST_BOOL,
+  ST_IP4,       // uint8_t[4], texte « a.b.c.d »
   ST_ENUM8      // uint8_t réglé/affiché par nom plutôt que par valeur numérique
 };
 

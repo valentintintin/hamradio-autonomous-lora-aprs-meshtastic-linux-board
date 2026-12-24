@@ -29,6 +29,7 @@
 #include "config/Settings.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
+#include "net/Eth.h"
 
 extern StdRNG fast_rng;
 extern Settings settings;
@@ -254,6 +255,10 @@ void bootInitMeshAndAprs() {
     aprs_dispatcher.setRxCallback(&aprs_engine);
     aprs_engine.setEventCallback(&aprs_event_handler);
   }
+}
+
+void bootInitEth() {
+  ethBegin();
 }
 
 void bootCreateTasks() {

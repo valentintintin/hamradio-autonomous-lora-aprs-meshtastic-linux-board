@@ -238,6 +238,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_enum_unknown_stored_value_prints_question_mark` | valeur stockée hors table | `get` affiche `?` |
 | `test_list_all` | `listAll` | une ligne par entrée, chaque clé présente, plage `[5..12]` et valeur `F4HVV-15` affichées |
 | `test_text_worst_case_fits` | texte au pire (toutes les chaînes pleines, tous les réglages modifiés) | tient dans `SETTINGS_TEXT_MAX` (zone EEPROM des réglages) ; plus de 2000 octets (le test remplit bien tout) |
+| `test_ip_setting` | réglages d'adresse IP (`eth.*`) | adresse valide acceptée (espaces de fin tolérés) ; incomplète, > 255, négative, trop longue ou texte refusée, valeur conservée |
 | `test_text_defaults_write_nothing` | fichier texte des réglages aux défauts | texte vide (seuls les réglages modifiés sont écrits) |
 | `test_text_roundtrip` | aller-retour texte : chaîne à espaces, chaîne vide, flottant, entier signé, uint32 maximal, énuméré, booléen | 7 lignes ; relu sur une struct neuve, valeurs identiques (flottant exact, pas arrondi à 4 décimales) ; réécrit, texte identique |
 | `test_apply_line_tolerates_other_versions` | lignes écrites par une autre version du firmware | clé inconnue, valeur hors bornes, ligne sans valeur ou vide refusées sans rien modifier ; fin de ligne `\r\n` acceptée |
@@ -298,6 +299,8 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_img_rm_local` | `img rm` en USB | `Image supprimée` et fichier effacé ; une seconde fois : `Rien à supprimer ou émission en cours` |
 | `test_img_usage` | aide de `img` | `put`/`stream` affichés en USB seulement ; `img` sans argument affiche l'aide |
 | `test_aprs_send_commands_reply` | réponses de `send aprs`, `beacon`, `wx` | l'une des deux réponses prévues (succès ou échec d'envoi) ; `send` et `send aprs` sans contenu non traités |
+| `test_eth_commands_when_disabled` | `eth` sans Ethernet activé | `eth stat` et `eth off` : « désactivé » ; `set eth.enabled` : « Reboot requis » |
+| `test_remote_refuses_usb_only_commands` | commandes reçues par telnet ou HTTP (`cliRunRemote`) | `dfu` et `img rm` refusées même avec des espaces en tête ; commande inconnue signalée ; `json` accepté |
 
 ## test_core_log
 Journalisation (`core/Log.h`) : horodatage d'uptime, conversion des niveaux et filtrage.
@@ -348,6 +351,58 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | `test_telemetry_and_event_log_are_independent` | les deux anneaux partagent l'EEPROM sans se corrompre | 20 et 10 records relus intacts ; effacer la télémétrie laisse le journal à 10, y compris après reboot |
 | `test_telemetry_dump_text_and_binary` | exports de la télémétrie | CSV avec colonnes et valeurs attendues, « dernier seul » ; binaire : en-tête (magic télémétrie, taille 22, count 2) + 2 records |
 | `test_telemetry_full_ring_wraps` | rebouclage de l'historique pleine taille (~5400 slots) | capacité + 3 ajouts : le plus ancien est le 4e écrit, le dernier est correct ; identique après reboot |
+
+## test_eth_http
+`HttpRequest` : analyse d'une requête HTTP octet par octet.
+
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_get` | requête simple | méthode et chemin lus, fin exactement après la ligne vide |
+| `test_query_ignored` | paramètres d'adresse | `/status?t=12` donne `/status` |
+| `test_post_body` | corps d'un POST, en-tête en casse quelconque | corps lu en entier |
+| `test_truncated_request_not_done` | requête coupée (en-têtes ou corps) | jamais considérée comme finie |
+| `test_body_limits` | taille du corps | `HTTP_BODY_MAX - 1` accepté ; au-delà ou nombre géant : 413 |
+| `test_bad_requests` | requêtes malformées | 400, ou 411 sans `Content-Length` |
+| `test_long_lines_cut` | en-tête ou chemin de 5000 octets | en-tête coupé sans effet ; chemin trop long : 400 |
+| `test_reset_forgets_previous` | requête suivante sur le même socket | rien ne reste de la précédente (pas de commande rejouée) |
+
+## test_eth_server
+`EthServer` et `EthPrint` (telnet, HTTP) au-dessus d'une puce factice.
+
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_listens_on_all_sockets` | ouverture des ports | socket 0 sur 23, les autres sur 80 |
+| `test_http_routes` | adresses et méthodes | `/status` → `json`, `/config` → `list`, `/` → page, POST → commande ; sinon 404, 405, 411 ; connexion fermée puis remise en écoute |
+| `test_http_split_request` | requête reçue en trois morceaux | une seule commande, une fois complète |
+| `test_http_post_runs_first_line_only` | corps de plusieurs lignes | seule la première est exécutée |
+| `test_http_parallel_connections_do_not_mix` | deux requêtes entrelacées | chacune reçoit sa réponse |
+| `test_http_silent_client_closed` | client HTTP muet | fermé après `HTTP_IDLE_MS`, pas avant |
+| `test_telnet_lines` | lignes découpées, CRLF | accueil, une commande par ligne, connexion gardée |
+| `test_telnet_negotiation_ignored` | octets de négociation telnet | absents de la commande |
+| `test_telnet_long_line_cut` | ligne de 1000 caractères | coupée à `TELNET_LINE_MAX - 1`, commande suivante intacte |
+| `test_telnet_new_client_starts_clean` | client parti au milieu d'une ligne | le suivant ne la complète pas |
+| `test_telnet_idle_closed` | session telnet oubliée | fermée après `TELNET_IDLE_MS` |
+| `test_peer_closed_still_answered` | client qui ferme juste après sa commande (`nc`) | commande exécutée, réponse envoyée |
+| `test_slow_client_bounded` | client qui ne lit plus | attente totale ≈ `ETH_WRITE_WAIT_MS`, puis fermeture |
+| `test_lost_client_does_not_wait` | connexion perdue pendant la réponse | aucun délai |
+| `test_close_forced_when_peer_vanished` | fermeture propre sans réponse | fermeture forcée après `ETH_CLOSE_WAIT_MS`, socket réutilisé |
+| `test_large_answer_complete` | réponse de 10 000 octets | reçue en entier |
+
+## test_eth_w5500
+Pilote `W5500` contre une fausse puce (registres et en-tête SPI de la documentation). Ne remplace pas l'essai sur carte.
+
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_begin_configures_chip` | adresses, tampons, interruptions | registres corrects, 16 Ko de tampons au total par sens |
+| `test_absent_or_reset_chip_detected` | puce absente, ou réinitialisée par une chute de tension | `isAlive` faux ; `begin` faux si absente |
+| `test_phy_modes` | 10 Mbit/s et veille | `PHYCFGR` = 0xC0 puis 0xF0, état du lien lu |
+| `test_listen_and_states` | ouverture et états d'un socket | port, mode TCP et états traduits |
+| `test_stuck_command_does_not_block` | commande jamais acquittée | `listen` faux, pas de boucle infinie |
+| `test_read_in_pieces_and_clears_events` | lecture en plusieurs fois | données dans l'ordre ; événements effacés sauf `SENDOK` |
+| `test_write_groups_until_flush` | regroupement des écritures | un seul envoi à `flush` ; rien d'écrit pendant un envoi |
+| `test_write_full_buffer_then_resumes` | 10 000 octets dans un tampon de 4 Ko | tout est envoyé une fois, dans l'ordre |
+| `test_write_lost_connection` | connexion fermée | `write` et `flush` rendent -1 |
+| `test_new_connection_forgets_pending` | reste d'une réponse abandonnée | jamais envoyé au client suivant |
 
 ## test_mesh_backup
 Copie de secours MeshCore en EEPROM (`MeshcoreBackup`) : identité, prefs et régions sauvegardées et restaurées si LittleFS est perdu, plan mémoire et points de sauvegarde dans `MeshcoreRepeater`.

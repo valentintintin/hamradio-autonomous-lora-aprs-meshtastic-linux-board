@@ -1,17 +1,14 @@
 #include "tasks/tasks.h"
 #include "core/Log.h"
-#include "mesh/MeshcoreRepeater.h"
-#include "cli/CommandHandler.h"
+#include "cli/CliCommand.h"
+#include "net/Eth.h"
 #include "tasks/task_heartbeat.h"
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
 
-#include "target.h"
 #include "core/Reboot.h"
 #include <AbSlot.h>
-
-extern CommandHandler command_handler;
 
 #define TAG "CLI"
 #define CLI_LINE_MAX 160
@@ -24,7 +21,6 @@ void taskCli(void* params) {
   LOG_I(TAG, "Prêt. Tapez 'help'.");
 
   static char line[CLI_LINE_MAX];
-  static char reply_buf[CLI_LINE_MAX];
   size_t line_len = 0;
 
   for (;;) {
@@ -47,18 +43,7 @@ void taskCli(void* params) {
         }
 
         if (*cmd != '\0') {
-          if (strncmp(cmd, "mesh ", 5) == 0) {
-            reply_buf[0] = '\0';
-            MeshCmdResult r = meshRunCommand(cmd + 5, reply_buf, sizeof(reply_buf));
-            if (r == MESH_CMD_INACTIVE) {
-              Serial.printf("  -> Radio 868 désactivée (mesh.enabled=false)\n");
-            } else if (r == MESH_CMD_BUSY) {
-              Serial.printf("  -> Mesh occupé, commande abandonnée\n");
-            } else if (reply_buf[0]) {
-              Serial.printf("  -> %s\n", reply_buf);
-            }
-            LOG_D(TAG, "MeshCore: %s", cmd + 5);
-          } else if (strncmp(cmd, "img put ", 8) == 0) {
+          if (strncmp(cmd, "img put ", 8) == 0) {
             imagePut(cmd + 8, Serial, Serial, beatCli);
           } else if (strncmp(cmd, "img stream ", 11) == 0) {
             imageStream(cmd + 11, Serial, Serial, beatCli);
@@ -67,8 +52,7 @@ void taskCli(void* params) {
             if (AbSlot::otaCommand(cmd + 4, Serial, beatCli)) {
               requestReboot(false, REBOOT_DELAY_LOCAL_MS);
             }
-          } else if (targetCommand(cmd, Serial)) {
-          } else if (!command_handler.execute(cmd, Serial)) {
+          } else if (!cliRun(cmd, Serial)) {
             LOG_W("CLI", "Commande inconnue: %s (tapez 'help')\n", cmd);
           }
         }
@@ -80,6 +64,7 @@ void taskCli(void* params) {
       }
       // au-delà de CLI_LINE_MAX, excédent ignoré jusqu'au prochain '\n'
     }
+    ethPoll();
     vTaskDelay(pdMS_TO_TICKS(20));
   }
 }

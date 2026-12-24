@@ -5,6 +5,8 @@
 #include "InternalRp2040RTCClock.h"
 #include "Radio433HwReal.h"
 #include "Spi433Bus.h"
+#include "W5500PortReal.h"
+#include <pico/unique_id.h>
 #include "ExternalRtcReal.h"
 #include "hal/i2c/I2CBus.h"
 #include "RadioHealthSx126x.h"
@@ -34,6 +36,18 @@ SensorManager sensors;
 
 static ExternalRtcReal external_rtc_real(i2c_bus, Wire);
 IExternalRtc& externalRtc = external_rtc_real;
+
+static W5500PortReal w5500_port;
+static W5500 w5500(w5500_port);
+IEthHw& eth_hw = w5500;
+
+// Adresse administrée localement (bit 1 du premier octet), tirée du numéro unique de la flash.
+void ethMacAddress(uint8_t mac[6]) {
+  pico_unique_board_id_t id;
+  pico_get_unique_board_id(&id);
+  memcpy(mac, &id.id[2], 6);
+  mac[0] = (mac[0] & 0xFE) | 0x02;
+}
 
 bool mesh_radio_init() {
   SPI1.setSCK(P_LORA_SCLK);

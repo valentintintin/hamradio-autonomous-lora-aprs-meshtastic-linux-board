@@ -90,6 +90,14 @@ struct SystemSettings {
   bool mesh_enabled;  // radio 868 : répéteur MeshCore
 };
 
+// Ethernet (W5500), IP fixe. Prise d'effet au reboot.
+struct EthSettings {
+  bool enabled;
+  uint8_t ip[4];
+  uint8_t mask[4];
+  uint8_t gateway[4];
+};
+
 #define RELAY_COUNT       4
 
 struct Settings {
@@ -116,6 +124,7 @@ struct Settings {
 
   ImageSettings image;
   OtaSettings ota;
+  EthSettings eth;
 };
 
 inline Settings getDefaultSettings(Settings &s) {
@@ -182,6 +191,14 @@ inline Settings getDefaultSettings(Settings &s) {
   s.ota.lora_sf = 5;  // le plus rapide du SX1262 : SF5, 500 kHz, CR 4/5 (62,5 kbit/s brut, ~35 ms par trame de 255 o)
   s.ota.lora_bw_khz = 500.0f;
   s.ota.lora_cr = 5;
+
+  static const uint8_t ETH_IP[4] = {192, 168, 1, 20};
+  static const uint8_t ETH_MASK[4] = {255, 255, 255, 0};
+  static const uint8_t ETH_GATEWAY[4] = {192, 168, 1, 1};
+  s.eth.enabled = false;
+  memcpy(s.eth.ip, ETH_IP, sizeof(s.eth.ip));
+  memcpy(s.eth.mask, ETH_MASK, sizeof(s.eth.mask));
+  memcpy(s.eth.gateway, ETH_GATEWAY, sizeof(s.eth.gateway));
 
   for (auto& relay : s.relay) {
     relay.min_voltage_mv = 11750;

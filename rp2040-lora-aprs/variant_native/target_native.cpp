@@ -8,6 +8,7 @@
 #include "Radio433HwSim.h"
 #include "ExternalRtcSim.h"
 #include "SimCli.h"
+#include "EthHwSim.h"
 
 MyBoard board;
 
@@ -23,6 +24,14 @@ IExternalRtc& externalRtc = external_rtc_sim;
 static InternalRp2040RTCClock fallback_clock;
 AutoDiscoverRTCClock rtc_clock(fallback_clock);
 SensorManager sensors;
+
+static EthHwSim eth_hw_sim;
+IEthHw& eth_hw = eth_hw_sim;
+
+void ethMacAddress(uint8_t mac[6]) {
+  static const uint8_t SIM_MAC[6] = {0x02, 0, 0, 0, 0, 1};
+  memcpy(mac, SIM_MAC, sizeof(SIM_MAC));
+}
 
 bool mesh_radio_init() {
   rtc_clock.begin(Wire); // Wire natif : endTransmission() échoue toujours -> fallback systématique sur InternalRp2040RTCClock

@@ -13,6 +13,7 @@
 #include "aprs/AprsDispatcher.h"
 #include "aprs/AprsEngine.h"
 #include "aprs/ImageFsk.h"
+#include "net/Eth.h"
 #include "tasks/tasks.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
@@ -159,6 +160,21 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
     return true;
   }
 
+  if (strcmp(cmd, "eth on") == 0 || strcmp(cmd, "eth off") == 0) {
+    if (!settings.eth.enabled) {
+      out.println("Ethernet désactivé (eth.enabled=false)");
+      return true;
+    }
+    const bool on = strcmp(cmd, "eth on") == 0;
+    ethRequestPower(on);
+    out.println(on ? "Ethernet allumé" : "Ethernet en veille (eth on par USB ou radio, ou reboot)");
+    return true;
+  }
+  if (strcmp(cmd, "eth") == 0 || strncmp(cmd, "eth ", 4) == 0) {
+    ethPrintStat(out);
+    return true;
+  }
+
   if (strcmp(cmd, "img") == 0 || strncmp(cmd, "img ", 4) == 0) {
     cmdImg(cmd[3] ? cmd + 4 : cmd + 3, out, isLocal);
     return true;
@@ -205,7 +221,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
       out.println("  img info/send/rm/put <o>/stream <o> (put, stream, rm : USB),");
       out.println("  ota <n> (firmware binaire série, slot inactif), ota fsk/lora/stat (écoute 433, set ota.*),");
-      out.println("  relay <n> on/off/auto, defaults, reboot, dfu, help");
+      out.println("  relay <n> on/off/auto, eth on/off/stat, defaults, reboot, dfu, help");
     }
     return true;
   }
@@ -238,7 +254,7 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
       out.printf("Log: %s\n", logLevelName(g_log_level));
     }
 
-    if (strcmp(key, "aprs.enabled") == 0 || strcmp(key, "mesh.enabled") == 0) {
+    if (strcmp(key, "aprs.enabled") == 0 || strcmp(key, "mesh.enabled") == 0 || strncmp(key, "eth.", 4) == 0) {
       out.println("Reboot requis");
     }
 

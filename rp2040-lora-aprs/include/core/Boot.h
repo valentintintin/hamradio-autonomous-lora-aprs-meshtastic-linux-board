@@ -11,4 +11,5 @@ void bootInitIdentity();
 void bootInitSensors();
 void bootInitRelays();
 void bootInitMeshAndAprs();
+void bootInitEth();
 void bootCreateTasks();

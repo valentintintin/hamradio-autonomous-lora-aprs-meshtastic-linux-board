@@ -28,6 +28,7 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
   carte MPPT MakerPower, BME280.
 - Bus I2C `Wire1` (`i2c_bus1`, broches 26/27, 5 V via BSS138) : TCA9555 0x20 (relais bistables : bit pair = set,
   bit impair = reset), TCA9546A 0x70 (non utilisé).
+- Ethernet W5500 sur le SPI de la radio 433 (GP8 CS, GP3 INT, GP2 RST ; `docs/CARTES.md` §8), pile TCP/IP dans la puce.
 - UART `Serial1` : Victron VE.Direct (parseur maison `include/hal/chargers/VeDirectParser.h`).
 - Brochages et synoptique des cartes : `docs/CARTES.md`.
 
@@ -41,6 +42,7 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `src/aprs/`, `include/aprs/` | Moteur APRS, dispatcher radio 433 (verrou, pause), dédoublonnage |
 | `src/mesh/`, `include/mesh/` | Intégration MeshCore (`MeshcoreRepeater`) |
 | `src/cli/` | `CommandHandler` : CLI série, aussi appelée par APRS et MeshCore |
+| `src/net/`, `include/net/` | Ethernet : telnet (23), HTTP (80), page web ; tout tourne dans la tâche cli |
 | `src/config/`, `include/config/` | `Settings` (struct), `SettingsRegistry` (clés `set`/`get`, bornes) |
 | `include/hal/`, `src/hal/` | Pilotes : EEPROM et historiques circulaires, relais, GPIO, chargeurs, capteurs, I2C |
 | `variant/` | Câblage de la carte réelle (instances, radios, RTC) |
@@ -52,6 +54,8 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 Tâches : `mesh`, `aprs`, `beacon`, `weather`, `sensors`, `energy`, `cli`, `wdt`.
 - **Radio 433** : partagée par APRS, météo (FSK) et la CLI. Tout accès passe par `AprsDispatcher`
   (`_radio_mutex` récursif ; `pause()`/`resume()` pour un usage long ; `loop()` en try-lock).
+- **SPI0** (radio 433 et W5500) : chaque transaction passe par `spi433Lock()` (`variant/Spi433Bus.h`), distinct du verrou de
+  l'`AprsDispatcher` qui protège le mode de la radio.
 - **Radio 868 / MeshCore** : la boucle MeshCore n'est **pas** thread-safe. Toute action dessus s'exécute dans la tâche
   mesh (`meshRunCommand()`, `requestChannelReload()`), jamais depuis une autre tâche.
 - **I2C** : tout accès passe par `I2CBus::lock()`, y compris dans les pilotes de lib (RTC encapsulée).
@@ -94,6 +98,7 @@ le reste du firmware, sans tournure savante.
 ### Radios activables
 `aprs.enabled` (radio 433 : tâches aprs, beacon, weather) et `mesh.enabled` (radio 868 : tâche mesh), défaut
 `true`, effet au reboot. Énergie, relais (coupure sous-tension), capteurs, historiques et watchdog tournent toujours.
+`eth.enabled` (W5500, IP fixe `eth.ip/mask/gw`), défaut `false`, effet au reboot ; `eth on/off` met le PHY en veille.
 Les commandes qui ont besoin d'une radio désactivée répondent qu'elle est désactivée. (Anciennement `system.mode`.)
 
 ### Mémoire EEPROM (M24M01, 128 Ko)
@@ -140,7 +145,8 @@ Plusieurs builds en parallèle : préfixer par `PLATFORMIO_BUILD_DIR=<dossier pr
 ## Choix de l'utilisateur (ne pas remettre en cause)
 
 - Pas de sécurité sur les commandes distantes : toutes les commandes passent par APRS et MeshCore sans mot de passe,
-  sauf `dfu` (refusée hors USB : à distance, la carte resterait dans le bootloader jusqu'à une coupure). Le mot de passe
+  telnet et HTTP aussi, sauf `dfu` (refusée hors USB : à distance, la carte resterait dans le bootloader jusqu'à une
+  coupure). Le mot de passe
   admin MeshCore reste par défaut.
 - Le watchdog de la carte MPPT n'est pas utilisé (réservé à autre chose). Les méthodes restent dans `MpptChargerHal`.
 - Relais : la sous-tension coupe, l'hystérésis ne rallume que ce que la sous-tension a coupé. Un relais éteint

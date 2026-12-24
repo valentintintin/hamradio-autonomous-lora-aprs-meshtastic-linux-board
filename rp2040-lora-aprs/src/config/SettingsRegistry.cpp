@@ -84,6 +84,11 @@ void SettingsRegistry::init(Settings& s) {
   add("ota.lora.bw",   ST_FLOAT,  &s.ota.lora_bw_khz, 7.8f, 500.0f);
   add("ota.lora.cr",   ST_UINT8,  &s.ota.lora_cr,     5.0f, 8.0f);
 
+  add("eth.enabled", ST_BOOL, &s.eth.enabled);
+  add("eth.ip",      ST_IP4,  s.eth.ip);
+  add("eth.mask",    ST_IP4,  s.eth.mask);
+  add("eth.gw",      ST_IP4,  s.eth.gateway);
+
   add("relay.1.min_mv",      ST_UINT16, &s.relay[0].min_voltage_mv,     11000.0f, 13000.0f);
   add("relay.1.restore_mv",  ST_UINT16, &s.relay[0].restore_voltage_mv, 11000.0f, 13000.0f);
   add("relay.1.debounce_ms", ST_UINT32, &s.relay[0].debounce_ms,        0.0f, 600000.0f);
@@ -191,6 +196,11 @@ bool SettingsRegistry::get(const char* key, char* out, size_t outLen) const {
       strncpy(out, *(bool*)e->ptr ? "true" : "false", outLen - 1);
       out[outLen - 1] = '\0';
       break;
+    case ST_IP4: {
+      const uint8_t* ip = (const uint8_t*)e->ptr;
+      snprintf(out, outLen, "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+      break;
+    }
     case ST_ENUM8: {
       uint8_t v = *(uint8_t*)e->ptr;
       const char* name = "?";
@@ -244,6 +254,22 @@ static bool parseFloat(const char* s, float& out, Print* p) {
       p->printf("Nombre invalide '%s'\n", s);
     }
     return false;
+  }
+  return true;
+}
+
+static bool parseIp4(const char* s, uint8_t ip[4], Print* p) {
+  unsigned v[4];
+  int end = 0;
+  if (sscanf(s, "%3u.%3u.%3u.%3u%n", &v[0], &v[1], &v[2], &v[3], &end) != 4 || !endsClean(s + end) ||
+      v[0] > 255 || v[1] > 255 || v[2] > 255 || v[3] > 255) {
+    if (p) {
+      p->printf("Adresse invalide '%s' (a.b.c.d)\n", s);
+    }
+    return false;
+  }
+  for (uint8_t i = 0; i < 4; i++) {
+    ip[i] = (uint8_t)v[i];
   }
   return true;
 }
@@ -333,6 +359,8 @@ bool SettingsRegistry::set(const char* key, const char* value, Print* out) {
       *(bool*)e->ptr = bv;
       break;
     }
+    case ST_IP4:
+      return parseIp4(value, (uint8_t*)e->ptr, out);
     case ST_ENUM8: {
       for (uint8_t i = 0; i < e->enumTableCount; i++) {
         if (strcmp(e->enumTable[i].name, value) == 0) {
@@ -370,6 +398,7 @@ static size_t valueSize(const SettingEntry* e) {
   switch (e->type) {
     case ST_STRING: return e->maxLen;
     case ST_FLOAT:
+    case ST_IP4:
     case ST_UINT32: return 4;
     case ST_INT16:
     case ST_UINT16: return 2;

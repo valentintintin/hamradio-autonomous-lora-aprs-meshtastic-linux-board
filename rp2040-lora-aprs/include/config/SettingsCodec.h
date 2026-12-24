@@ -7,7 +7,7 @@
 // Même texte dans LittleFS (/settings.txt) et dans la copie EEPROM. Lisible par l'ancien comme par le nouveau
 // firmware (retour auto sur l'ancien slot) : une clé inconnue ou une valeur refusée ne coûte que sa ligne.
 // Ne jamais réutiliser une clé avec un autre sens ou une autre unité : en créer une.
-#define SETTINGS_TEXT_MAX 3000  // pire cas 2578 octets (toutes chaînes pleines, tout modifié : test_text_worst_case_fits)
+#define SETTINGS_TEXT_MAX 3000  // pire cas ~2670 octets (toutes chaînes pleines, tout modifié : test_text_worst_case_fits)
 
 // Longueur du texte écrit dans buf (terminé par NUL), -1 s'il ne tient pas dans cap : jamais tronqué.
 int settingsToText(const Settings& s, char* buf, size_t cap);

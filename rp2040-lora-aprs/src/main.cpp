@@ -101,6 +101,7 @@ void setup() {
   BOOT_STEP(bootInitSensors());
   BOOT_STEP(bootInitRelays());
   BOOT_STEP(bootInitMeshAndAprs());
+  BOOT_STEP(bootInitEth());
   BOOT_STEP(bootCreateTasks());
 
   board.onBootComplete();

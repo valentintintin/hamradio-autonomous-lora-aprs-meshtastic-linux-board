@@ -11,6 +11,7 @@
 #include "aprs/I433RadioHw.h"
 #include "aprs/NotifyingRadioLibWrapper.h"
 #include "hal/rtc/ExternalRtc.h"
+#include "hal/net/IEthHw.h"
 
 extern MeshRadioWrapper mesh_radio_driver;
 extern InternalRp2040RTCClock rtc_clock;
@@ -31,6 +32,9 @@ extern AprsRadioWrapper aprs_radio_driver;
 extern I433RadioHw& radio_433_hw;
 
 extern IExternalRtc& externalRtc;
+
+extern IEthHw& eth_hw;
+void ethMacAddress(uint8_t mac[6]);  // stable et propre à cette carte
 
 bool mesh_radio_init();
 bool aprs_radio_init();

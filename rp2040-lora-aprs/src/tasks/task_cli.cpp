@@ -13,7 +13,7 @@
 #define TAG "CLI"
 #define CLI_LINE_MAX 160
 
-// Appelé pendant les transferts longs (img put/stream, ota) : la tâche reste vivante pour le watchdog.
+// Appelé pendant les transferts longs (img put, ota) : la tâche reste vivante pour le watchdog.
 static void beatCli() { heartbeat(HB_CLI); }
 
 void taskCli(void* params) {
@@ -45,8 +45,6 @@ void taskCli(void* params) {
         if (*cmd != '\0') {
           if (strncmp(cmd, "img put ", 8) == 0) {
             imagePut(cmd + 8, Serial, Serial, beatCli);
-          } else if (strncmp(cmd, "img stream ", 11) == 0) {
-            imageStream(cmd + 11, Serial, Serial, beatCli);
           } else if (strncmp(cmd, "ota ", 4) == 0 && (isdigit((unsigned char)cmd[4]) || strcmp(cmd + 4, "info") == 0)) {
             // Image installée dans l'autre slot, lancée à l'essai au reboot (retour auto sur l'ancien si elle ne tient pas).
             if (AbSlot::otaCommand(cmd + 4, Serial, beatCli)) {

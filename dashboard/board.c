@@ -149,7 +149,6 @@ int board_upload(const char *kind, const void *data, size_t len, line_fn on_line
   static const char *const protocols[][3] = {
       {"ota", "OK", "OTA OK"},
       {"img put", "READY", "Image en ROM"},
-      {"img stream", "READY", "Image émise"},
   };
   for (size_t i = 0; i < sizeof protocols / sizeof protocols[0]; i++) {
     if (strcmp(kind, protocols[i][0]) != 0) continue;

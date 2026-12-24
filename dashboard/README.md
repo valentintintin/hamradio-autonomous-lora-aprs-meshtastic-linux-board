@@ -58,7 +58,7 @@ location /repeteur/bbb/ {
     auth_basic "repeteur"; auth_basic_user_file /etc/nginx/repeteur.htpasswd;
     client_max_body_size 2m;        # firmware OTA
     proxy_connect_timeout 2s;       # BeagleBone éteint
-    proxy_read_timeout 200s;        # img stream
+    proxy_read_timeout 200s;        # envoi OTA
     proxy_pass http://192.168.1.10:8080/;
 }
 ```
@@ -92,7 +92,7 @@ est **USB/IP**, inclus dans le noyau Linux ; l'image du BeagleBone n'est pas pr�
 | `GET api/photos`, `photos/<nom>` | les 24 dernières images |
 | `GET api/csv?kind=history` ou `eventlog` | dump complet lu sur la carte |
 | `POST api/cmd` | corps = une commande ; `{ok, after}`, la réponse se lit avec `lines?after=` |
-| `POST api/upload?cmd=ota`, `img+put`, `img+stream` | corps = le fichier ; `ok` dit si la carte a accepté |
+| `POST api/upload?cmd=ota`, `img+put` | corps = le fichier ; `ok` dit si la carte a accepté |
 
 Les `POST` exigent l'en-tête `X-Dashboard: 1` :
 `curl -H 'X-Dashboard: 1' --data-binary 'version' http://127.0.0.1:8080/api/cmd`

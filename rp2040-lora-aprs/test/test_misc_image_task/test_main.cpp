@@ -1,5 +1,5 @@
 // Tâche image (taskImage) dans le monde simulé : démarrage différé, séquence des paquets, refus, répétition,
-// réception USB (imagePut) et émission au fil de l'eau (imageStream).
+// réception USB (imagePut) et réception OTA.
 #include <unity.h>
 #include <string.h>
 #include <stdlib.h>
@@ -183,34 +183,6 @@ static void test_put_interrupted_keeps_old_image() {
   TEST_ASSERT_EQUAL_size_t(0, fileSize(std::string(kDir) + "/littlefs/img.tmp"));
 }
 
-// Émission au fil de l'eau : mêmes paquets que depuis la ROM (paquet 0 doublé), rien n'est écrit.
-static void test_stream_emits_packets() {
-  startTask();
-  uint8_t data[ROM_SIZE];
-  for (size_t i = 0; i < ROM_SIZE; i++) data[i] = romByte(i);
-  char out[128];
-  StringPrint sp(out, sizeof(out));
-  BufStream in(data, sizeof(data));
-  const size_t before = sent().size();
-  TEST_ASSERT_TRUE(imageStream("600", in, sp, noBeat));
-  TEST_ASSERT_NOT_NULL(strstr(out, "Image émise"));
-  auto v = sent();
-  TEST_ASSERT_EQUAL_size_t(before + 4, v.size());
-  TEST_ASSERT_EQUAL_UINT8(2, v[before + 3][1]);
-  TEST_ASSERT_EQUAL_UINT8(romByte(2 * IMG_PKT_DATA), v[before + 3][IMG_PKT_HDR]);
-}
-
-// Flux plus court qu'annoncé : émission arrêtée et signalée.
-static void test_stream_short_input_fails() {
-  startTask();
-  uint8_t data[100] = {};
-  char out[128];
-  StringPrint sp(out, sizeof(out));
-  BufStream in(data, sizeof(data));
-  TEST_ASSERT_FALSE(imageStream("600", in, sp, noBeat));
-  TEST_ASSERT_NOT_NULL(strstr(out, "Échec de l'émission"));
-}
-
 static void injectRx(uint16_t seq, uint16_t total, float rssi) {
   uint8_t p[IMG_PKT_LEN];
   const uint8_t data[1] = {1};
@@ -284,8 +256,6 @@ int main() {
   RUN_TEST(test_put_bad_size_refused);
   RUN_TEST(test_put_writes_rom);
   RUN_TEST(test_put_interrupted_keeps_old_image);
-  RUN_TEST(test_stream_emits_packets);
-  RUN_TEST(test_stream_short_input_fails);
   RUN_TEST(test_ota_fsk_receive_counts_frames);
   RUN_TEST(test_ota_lora_and_bad_fsk_speed);
   return UNITY_END();

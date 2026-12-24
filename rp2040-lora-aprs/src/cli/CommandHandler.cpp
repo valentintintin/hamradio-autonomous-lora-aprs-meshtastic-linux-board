@@ -219,7 +219,7 @@ bool CommandHandler::execute(const char* input, Print& out, bool isLocal) {
       out.println("Commandes: get <key>, set <key> <value>, clockdate JJ/MM/AA HH:MM:SS,");
       out.println("  list, save, version, uptime, freemem, json, beacon, wx,");
       out.println("  send aprs <texte>, history [n]/clear/dump [n], eventlog [n]/clear/dump [n],");
-      out.println("  img info/send/rm/put <o>/stream <o> (put, stream, rm : USB),");
+      out.println("  img info/send/rm/put <o> (put, rm : USB),");
       out.println("  ota <n> (firmware binaire série, slot inactif), ota fsk/lora/stat (écoute 433, set ota.*),");
       out.println("  relay <n> on/off/auto, eth on/off/stat, defaults, reboot, dfu, help");
     }
@@ -698,7 +698,7 @@ void CommandHandler::cmdOta(const char* args, Print& out, bool isLocal) {
   }
 }
 
-// Image FSK. Émission possible à distance seulement depuis la ROM ; put/stream (flux binaire) restent sur l'USB (task_cli).
+// Image FSK. Émission possible à distance seulement depuis la ROM ; put (flux binaire) reste sur l'USB (task_cli).
 void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
   uint32_t size = 0;
   if (strcmp(args, "info") == 0) {
@@ -731,5 +731,5 @@ void CommandHandler::cmdImg(const char* args, Print& out, bool isLocal) {
     }
     return;
   }
-  out.println(isLocal ? "img info | send | rm | put <taille> | stream <taille>" : "img info | send");
+  out.println(isLocal ? "img info | send | rm | put <taille>" : "img info | send");
 }

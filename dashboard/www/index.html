@@ -133,7 +133,6 @@ details summary { cursor: pointer; color: var(--dim); margin-top: .6rem; }
     <p id="image-info" class="legend"></p>
     <div class="row">
       <button id="put" disabled>img put (en ROM)</button>
-      <button id="stream" disabled>img stream (direct)</button>
     </div>
   </section>
 
@@ -235,7 +234,7 @@ document.querySelectorAll('[data-csv]').forEach(a => a.onclick = () => a.href = 
 async function upload(kind, file, label) {
   if (!confirm(`${kind} : envoyer ${label} (${file.size} octets) ?`)) return;
   log(`> ${kind} ${file.size} (${label})`);
-  const buttons = [$('put'), $('stream'), $('ota')];
+  const buttons = [$('put'), $('ota')];
   buttons.forEach(b => b.disabled = true);
   const j = await post('api/upload?cmd=' + kind.replace(' ', '+'), file);
   if (j.ok) log(`> ${kind} : réussi`);
@@ -262,7 +261,7 @@ $('ota').onclick = async () => {
 let webp = null;
 async function convert() {
   webp = null;
-  $('put').disabled = $('stream').disabled = true;
+  $('put').disabled = true;
   $('preview').hidden = true;
   const file = $('photo').files[0];
   if (!file) return;
@@ -283,11 +282,10 @@ async function convert() {
   $('preview').src = URL.createObjectURL(webp);
   $('preview').hidden = false;
   $('image-info').textContent = `WebP ${canvas.width}×${canvas.height}, qualité ${Math.round(quality * 100)}, ${(webp.size / 1024).toFixed(1)} Ko`;
-  $('put').disabled = $('stream').disabled = false;
+  $('put').disabled = false;
 }
 $('photo').onchange = $('width').onchange = $('budget').onchange = convert;
 $('put').onclick = () => upload('img put', webp, 'image WebP');
-$('stream').onclick = () => upload('img stream', webp, 'image WebP');
 
 // ---------- Télémétrie ----------
 

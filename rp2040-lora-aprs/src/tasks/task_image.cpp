@@ -26,41 +26,25 @@ static FskRxTally rx_tally;
 static bool rx_lora = false;
 // shortcut: un paquet plus long que ce silence (LoRa SF12 BW < 62,5 kHz) termine la session ; à calculer si besoin.
 #define OTA_RX_IDLE_MS 30000
-// Une seule opération image à la fois (émission, put, stream) : les tampons ci-dessous sont partagés.
+// Une seule opération image à la fois (émission, réception, put).
 static volatile bool busy = false;
 static bool takeBusy() { return !__atomic_exchange_n(&busy, true, __ATOMIC_ACQ_REL); }
 static void freeBusy() { __atomic_store_n(&busy, false, __ATOMIC_RELEASE); }
 
-// Source séquentielle : exactement n octets, ou échec (fin de fichier, trou du flux USB).
-struct ImageSource {
-  virtual bool read(uint8_t* dst, size_t n) = 0;
-};
-struct RomSource : ImageSource {
-  File& f;
-  explicit RomSource(File& file) : f(file) {}
-  bool read(uint8_t* dst, size_t n) override { return f.read(dst, n) == n; }
-};
-struct StreamSource : ImageSource {
-  Stream& s;
-  explicit StreamSource(Stream& in) : s(in) {}
-  bool read(uint8_t* dst, size_t n) override { return s.readBytes(dst, n) == n; }
-};
-
-static void beatImage() { heartbeat(HB_IMAGE); }
-
 // Émet l'image : le paquet 0 part deux fois (le premier d'une émission se perd, le temps que la fréquence se stabilise).
 // Le paquet suivant est préparé pendant l'émission du courant (double tampon).
-// Lit le morceau suivant de la source et construit le paquet `seq`.
-static bool fillPacket(ImageSource& src, uint8_t* buf, uint16_t seq, uint16_t total, size_t& left) {
+// Lit le morceau suivant du fichier et construit le paquet `seq`.
+static bool fillPacket(File& f, uint8_t* buf, uint16_t seq, uint16_t total, size_t& left) {
   uint8_t chunk[IMG_PKT_DATA];
   const size_t n = left < IMG_PKT_DATA ? left : IMG_PKT_DATA;
-  if (!src.read(chunk, n)) return false;
+  if (f.read(chunk, n) != n) return false;
   left -= n;
   imageFskBuildPacket(buf, seq, total, chunk, n);
   return true;
 }
 
-static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p, void (*beat)()) {
+static bool imageEmit(File& f, const ImageFskProfile& p) {
+  const uint32_t size = (uint32_t)f.size();
   static uint8_t pkt[2][IMG_PKT_LEN];
   const uint16_t total = imageFskPacketCount(size);
 
@@ -71,7 +55,7 @@ static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p,
 
   size_t left = size;
 
-  bool ok = radio_433_hw.imageFskBegin(p.kbps, p.devKhz, p.rxBwKhz, settings.image.freq_mhz, settings.image.power_dbm, IMG_PREAMBLE_BITS) && fillPacket(src, pkt[0], 0, total, left);
+  bool ok = radio_433_hw.imageFskBegin(p.kbps, p.devKhz, p.rxBwKhz, settings.image.freq_mhz, settings.image.power_dbm, IMG_PREAMBLE_BITS) && fillPacket(f, pkt[0], 0, total, left);
   const uint32_t waitMs = IMG_PKT_LEN * 8 / p.kbps + 1000;
   const uint32_t t0 = millis();
   uint16_t sent = 0;
@@ -83,7 +67,7 @@ static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p,
     if (k == 0) {
       memcpy(pkt[1], pkt[0], IMG_PKT_LEN);
     } else if (k < total) {
-      next = fillPacket(src, pkt[(k + 1) & 1], k, total, left);
+      next = fillPacket(f, pkt[(k + 1) & 1], k, total, left);
     }
     if (!radio_433_hw.imageFskWait(waitMs)) {
       ok = false;
@@ -91,7 +75,7 @@ static bool imageEmit(ImageSource& src, uint32_t size, const ImageFskProfile& p,
     }
     sent++;
     ok = next;
-    beat();
+    heartbeat(HB_IMAGE);
   }
 
   radio_433_hw.imageFskEnd();
@@ -203,8 +187,7 @@ void taskImage(void* params) {
     for (uint8_t r = 0; p && r <= settings.image.repeat; r++) {
       File f = LittleFS.open(IMG_PATH, "r");
       if (!f) break;
-      RomSource src(f);
-      bool ok = imageEmit(src, (uint32_t)f.size(), *p, beatImage);
+      bool ok = imageEmit(f, *p);
       f.close();
       if (!ok) break;
     }
@@ -248,34 +231,5 @@ bool imagePut(const char* args, Stream& in, Print& out, void (*beat)()) {
   if (!ok) LittleFS.remove(IMG_TMP_PATH);
   freeBusy();
   out.printf(ok ? "Image en ROM : %lu octets, %u paquets\n" : "Échec après %lu octets\n", (unsigned long)(ok ? size : got), (unsigned)imageFskPacketCount(size));
-  return ok;
-}
-
-// Émission au fil de l'eau, rien n'est stocké : la taille est annoncée pour le champ `total`.
-bool imageStream(const char* args, Stream& in, Print& out, void (*beat)()) {
-  const uint32_t size = strtoul(args, nullptr, 10);
-  const ImageFskProfile* p = imageFskProfile(settings.image.speed_kbps);
-  if (!p) {
-    out.println("Débit inconnu (12 30 50 100 150 200 300)");
-    return false;
-  }
-  if (imageFskPacketCount(size) == 0) {
-    out.printf("Taille invalide (1 à %lu octets)\n", (unsigned long)IMG_MAX_BYTES);
-    return false;
-  }
-  if (!image_task) {
-    out.println("Radio 433 désactivée");
-    return false;
-  }
-  if (!takeBusy()) {
-    out.println("Opération image en cours");
-    return false;
-  }
-  in.setTimeout(3000);
-  out.println("READY");
-  StreamSource src(in);
-  bool ok = imageEmit(src, size, *p, beat);
-  freeBusy();
-  out.println(ok ? "Image émise" : "Échec de l'émission");
   return ok;
 }

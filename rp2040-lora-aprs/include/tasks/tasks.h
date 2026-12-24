@@ -42,9 +42,8 @@ bool imageRomRemove();              // false : émission en cours ou rien à sup
 const char* otaRequestReceive(bool lora, uint32_t delayMs);
 #define OTA_RX_FIRST_WAIT_MS 60000  // temps laissé pour lancer l'émetteur après l'ack
 void otaPrintStat(Print& out);  // bilan de la dernière réception (ou de celle en cours)
-// USB seulement : `args` = "<taille>" (put) ou "<taille>" (stream). Écrivent "READY" puis lisent la taille en octets sur `in`.
+// USB seulement : `args` = "<taille>". Écrit "READY" puis lit la taille en octets sur `in`.
 bool imagePut(const char* args, Stream& in, Print& out, void (*beat)());
-bool imageStream(const char* args, Stream& in, Print& out, void (*beat)());
 void taskWatchdog(void* params);
 void watchdogEarlyInit();
 bool allTasksAlive();  // faux : une tâche n'a plus battu depuis son seuil (journalisée)

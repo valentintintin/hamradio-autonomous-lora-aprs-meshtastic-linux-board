@@ -446,7 +446,7 @@ Bus I2C bloqué : un esclave simulé tient SDA bas (`simHoldSdaLow`, relâché a
 | `test_scan_refused_on_stuck_bus` | relevé des composants avec SDA bas | aucun composant relevé, log `SDA bas avant relevé` |
 
 ## test_misc_image_task
-Tâche image (`taskImage`), réception USB (`imagePut`) et émission au fil de l'eau (`imageStream`) dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
+Tâche image (`taskImage`), réception USB (`imagePut`) et réception OTA dans le monde simulé : la radio simulée journalise les paquets émis (`fsk_log`).
 
 | Test | But | Résultat attendu |
 |---|---|---|
@@ -457,8 +457,6 @@ Tâche image (`taskImage`), réception USB (`imagePut`) et émission au fil de l
 | `test_put_bad_size_refused` | `img put 0` | `Taille invalide`, rien d'écrit |
 | `test_put_writes_rom` | `img put 300` avec les 300 octets | `READY` puis `Image en ROM : 300 octets, 2 paquets` ; `/img.webp` identique aux octets envoyés |
 | `test_put_interrupted_keeps_old_image` | `img put 600` coupé après 100 octets | `Échec après 100 octets` ; l'image précédente (300 o) intacte, pas de `/img.tmp` laissé |
-| `test_stream_emits_packets` | `img stream 600` | `Image émise` ; 4 paquets (0 doublé), le dernier porte `seq` 2 et les octets du flux |
-| `test_stream_short_input_fails` | flux plus court que la taille annoncée | `Échec de l'émission` |
 | `test_ota_fsk_receive_counts_frames` | réception OTA FSK (`otaRequestReceive`) avec trames injectées : 0, 0 (doublon), CRC faux, 2, 1 | 2e demande pendant la session : `Opération image en cours` ; `otaPrintStat` : `OTA FSK : 3/3 trames, 1 mauvaises, RSSI min -90 dBm`, session close sans attendre le silence |
 | `test_ota_lora_and_bad_fsk_speed` | même protocole en LoRa ; `ota.fsk.speed` hors table | `OTA LoRa : 1/1 trames, 0 mauvaises, RSSI min -100 dBm` ; débit 7 refusé (`ota.fsk.speed inconnu`) avant de prendre la radio |
 

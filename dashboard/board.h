@@ -17,7 +17,7 @@ int board_send(const void *data, size_t len);
 int board_command(const char *cmd); /* ajoute la fin de ligne */
 int board_read_line(char *line, size_t size, int timeout_ms); /* 1 : une ligne, 0 : rien, -1 : port perdu */
 
-/* kind : "ota", "img put" ou "img stream" */
+/* kind : "ota" ou "img put" */
 int board_upload(const char *kind, const void *data, size_t len, line_fn on_line);
 
 /* kind : "history" ou "eventlog". n = 0 : tout. sql : des INSERT au lieu d'un CSV (history seulement). */

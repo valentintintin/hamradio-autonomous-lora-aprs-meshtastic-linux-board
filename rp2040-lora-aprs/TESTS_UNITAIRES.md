@@ -291,6 +291,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_relay_usage_errors` | arguments `relay` invalides | commande reconnue, message `Usage: relay`, aucun événement journalisé |
 | `test_relay_usage_message_ends_with_newline` | le message d'usage se termine par un saut de ligne | `relay 9 on` répond une chaîne non vide finissant par `\n` |
 | `test_relay_on_off_auto` | forçage manuel ON/OFF puis retour en auto | `Relais 2=OFF (manuel)` / `=ON (manuel)` / `=auto`, état matériel suivi, événements `RELAY_MANUAL_SET` (numéro 1..4, état) et `RELAY_MANUAL_CLEARED` journalisés, `auto` ne bascule pas le relais |
+| `test_relay_auto_keeps_low_voltage_cut` | `relay N auto` sur un relais coupé par sous-tension | relais toujours éteint, marque de sous-tension gardée (rallumage au retour de la tension) ; éteint à la main puis `auto` : pas de marque |
 | `test_relay_manual_timeout_zero_means_no_expiry` | délai manuel 0 = pas d'expiration, sinon expiration | forçage manuel actif dans les deux cas (`isManualOverride`) |
 | `test_relay_bounds_1_and_4` | relais extrêmes 1 et 4 | seuls les relais visés s'éteignent, les autres restent allumés |
 | `test_relay_expander_failure_reports_error_and_logs_nothing` | expandeur TCA9555 absent pendant une commande | réponse contenant « échec », pas de `(manuel)`, état inchangé, aucun événement journalisé |

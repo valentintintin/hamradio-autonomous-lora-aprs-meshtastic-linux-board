@@ -253,7 +253,8 @@ void CommandHandler::cmdRelay(const char* args, Print& out) {
     return;
   }
 
-  if (!relay_hal.setState(idx, relay_hal.getState(idx))) {
+  // Un relais coupé par sous-tension garde sa marque : sans elle, le retour de la tension ne le rallumerait pas.
+  if (!relay_hal.setState(idx, relay_hal.getState(idx), 0, relays[idx].isLowVoltageCut())) {
     out.printf("Relais: échec de l'impulsion (TCA9555 absent ou en erreur)\n");
     return;
   }

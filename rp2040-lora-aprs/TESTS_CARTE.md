@@ -191,6 +191,7 @@ qui émet à vide peut griller.
 - [ ] Coupé par sous-tension, puis `reboot`, puis tension remontée → rallumé (le drapeau « coupé par sous-tension » survit au reboot à chaud)
 - [ ] TCA9555 absent → `relay 1 on` → « Relais: échec de l'impulsion (TCA9555 absent ou en erreur) », aucun événement, pas de log à chaque poll
 - [x] Booléens de télémétrie APRS WiFi/Cam/Pi = états des relais 1/2/3
+- [ ] Relais 1 coupé par sous-tension, `relay 1 auto`, puis tension remontée au-dessus de `restore_mv` → relais 1 rallumé
 
 ### 8. APRS 433 MHz
 

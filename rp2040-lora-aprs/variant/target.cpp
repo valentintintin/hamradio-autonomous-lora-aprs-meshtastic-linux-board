@@ -139,17 +139,6 @@ long radio_get_rng_seed() {
   return seed;
 }
 
-void radio_set_params(float freq, float bw, uint8_t sf, uint8_t cr) {
-  mesh_radio_hw.setFrequency(freq);
-  mesh_radio_hw.setBandwidth(bw);
-  mesh_radio_hw.setSpreadingFactor(sf);
-  mesh_radio_hw.setCodingRate(cr);
-}
-
-void radio_set_tx_power(int8_t power_dbm) {
-  mesh_radio_hw.setOutputPower(power_dbm);
-}
-
 bool targetCommand(const char*, Print&) {
   return false;
 }

@@ -316,6 +316,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Par APRS et MeshCore : `ota fsk` → ack « Écoute OTA dans 10 s » reçu **avant** l'écoute ; `ota stat` à distance après la session ; `ota 1000` à distance → aide, jamais l'OTA série *(banc : APRS vérifié, MeshCore à faire)*
 - [x] Pendant l'écoute : `img send` → « Opération image en cours » ; 2e `ota lora` → même refus ; pas de reboot watchdog sur une session de 10 min (3134 trames à 12 kbit/s) *(banc : `img send` répond « Émission en cours » ; session de 608 s sans reboot)*
 - [x] Trames d'un autre flux (testeur relancé avec un autre `n` en cours de session) comptées « mauvaises », le premier flux continue *(banc : 292/400 trames, 50 mauvaises)*
+- [ ] `ota fsk`, émettre quelques trames valides puis seulement des trames d'un autre flux (total différent) toutes les 5 s → la session se termine 30 s après la dernière trame valide, `ota stat` compte les mauvaises, l'APRS est de nouveau reçu
 
 ### 12. Radios activables (`aprs.enabled`, `mesh.enabled` + `save` + `reboot`)
 

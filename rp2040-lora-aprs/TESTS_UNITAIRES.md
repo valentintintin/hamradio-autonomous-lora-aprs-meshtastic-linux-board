@@ -468,6 +468,7 @@ Travaux image de la tâche aprs (`imageUpdate`) : réception USB (`imagePut`) et
 | `test_put_interrupted_keeps_old_image` | `img put 600` coupé après 100 octets | `Échec après 100 octets` ; l'image précédente (300 o) intacte, pas de `/img.tmp` laissé |
 | `test_ota_fsk_receive_counts_frames` | réception OTA FSK (`otaRequestReceive`) avec trames injectées : 0, 0 (doublon), CRC faux, 2, 1 | 2e demande pendant la session : `Opération image en cours` ; `otaPrintStat` : `OTA FSK : 3/3 trames, 1 mauvaises, RSSI min -90 dBm`, session close sans attendre le silence |
 | `test_ota_lora_and_bad_fsk_speed` | même protocole en LoRa ; `ota.fsk.speed` hors table | `OTA LoRa : 1/1 trames, 0 mauvaises, RSSI min -100 dBm` ; débit 7 refusé (`ota.fsk.speed inconnu`) avant de prendre la radio |
+| `test_ota_bad_frames_do_not_extend_session` | une trame OTA valide puis des trames au CRC faux en continu (silence raccourci à 500 ms) | la session se termine quand même en moins de 4 s : les trames mauvaises sont comptées mais ne prolongent pas l'écoute |
 
 ## test_misc_mesh
 Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh.

@@ -13,6 +13,7 @@
 #include "core/StringPrint.h"
 
 extern Settings settings;
+extern uint32_t ota_rx_idle_ms;
 
 static char kDir[] = "/tmp/image_task_XXXXXX";
 static const size_t ROM_SIZE = 600;  // 3 paquets : 251 + 251 + 98 octets
@@ -243,6 +244,26 @@ static void test_ota_lora_and_bad_fsk_speed() {
   settings.ota.fsk_kbps = 100;
 }
 
+// Trames mauvaises en continu après une trame valide : la session finit quand même, au bout du silence prévu.
+static void test_ota_bad_frames_do_not_extend_session() {
+  startTask();
+  const uint32_t idle = ota_rx_idle_ms;
+  ota_rx_idle_ms = 500;
+  injectRx(0, 3, -70.0f);
+  const char* err = "";
+  for (unsigned long t0 = millis(); err && millis() - t0 < 5000; delay(20)) err = otaRequestReceive(false, 0);
+  TEST_ASSERT_NULL(err);
+  TEST_ASSERT_TRUE_MESSAGE(waitStat("OTA FSK : 1/3 trames, 0 mauvaises, RSSI min -70 dBm (en cours)\n"), otaStat().c_str());
+  bool receiving = true;
+  for (unsigned long t0 = millis(); receiving && millis() - t0 < 4000; delay(50)) {
+    injectCrcError();
+    receiving = otaStat().find("en cours") != std::string::npos;
+  }
+  ota_rx_idle_ms = idle;
+  TEST_ASSERT_FALSE_MESSAGE(receiving, "session prolongée par les trames mauvaises");
+  TEST_ASSERT_NULL(strstr(otaStat().c_str(), " 0 mauvaises"));
+}
+
 int main() {
   if (!mkdtemp(kDir)) return 2;
   setenv("SIM_DATA_DIR", kDir, 1);
@@ -258,5 +279,6 @@ int main() {
   RUN_TEST(test_put_interrupted_keeps_old_image);
   RUN_TEST(test_ota_fsk_receive_counts_frames);
   RUN_TEST(test_ota_lora_and_bad_fsk_speed);
+  RUN_TEST(test_ota_bad_frames_do_not_extend_session);
   return UNITY_END();
 }

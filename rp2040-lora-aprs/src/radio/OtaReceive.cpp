@@ -17,7 +17,7 @@ extern Settings settings;
 static FskRxTally rx_tally;
 static bool rx_lora = false;
 // shortcut: un paquet plus long que ce silence (LoRa SF12 BW < 62,5 kHz) termine la session ; à calculer si besoin.
-#define OTA_RX_IDLE_MS 30000
+uint32_t ota_rx_idle_ms = 30000;  // variable et non #define : raccourcie par le test
 
 // Écoute OTA (réglages ota.*) : compte les trames jusqu'à les avoir toutes, ou jusqu'au silence.
 void otaReceiveSession(bool lora) {
@@ -39,9 +39,11 @@ void otaReceiveSession(bool lora) {
     float rssi = 0.0f;
     const int n = radio_433_hw.otaReceive(1000, pkt, sizeof(pkt), &rssi);
     if (n == 0) continue;
-    fskRxTallyAdd(rx_tally, pkt, n > 0 ? (size_t)n : 0, rssi);
-    last = millis();
-    wait = OTA_RX_IDLE_MS;
+    // Une trame mauvaise ou une erreur radio ne prolonge pas l'écoute : sinon la session pourrait ne jamais finir.
+    if (fskRxTallyAdd(rx_tally, pkt, n > 0 ? (size_t)n : 0, rssi)) {
+      last = millis();
+      wait = ota_rx_idle_ms;
+    }
   }
   radio_433_hw.imageFskEnd();
   radio_433_hw.switchToLora();

@@ -117,9 +117,11 @@ fichier manque dans LittleFS.
 ## Commandes (depuis `rp2040-lora-aprs/`)
 
 ```sh
+./verifier.sh                        # avant un commit : tous les tests, firmware slot 0, simulateur, en parallèle
+./verifier.sh test_cli_commands      # un seul test, pendant le travail
 pio run -e rp2040_lora_dual          # firmware
 pio run -e native                    # simulateur PC
-pio run -e rp2040_lora_dual_slot1    # même firmware pour le slot 1 (cible des `ota` depuis le slot 0)
+pio run -e rp2040_lora_dual_slot1    # même code lié pour le slot 1 : seulement pour une `ota` depuis le slot 0
 pio test -e native_test              # tous les tests unitaires
 pio test -e native_test -f 'test_aprs_*'   # un sous-ensemble
 ```
@@ -137,7 +139,7 @@ Plusieurs builds en parallèle : préfixer par `PLATFORMIO_BUILD_DIR=<dossier pr
   - Un défaut trouvé en route se corrige toujours, sans attendre d'accord : commit à part, et le dire dans la réponse.
   - Un déplacement de code se commite seul, sans changement de comportement.
   - Il fait lui-même les essais au banc : lui préparer la liste (`TESTS_CARTE.md`) avec le résultat attendu.
-- **Avant chaque commit** : les deux builds et `pio test -e native_test` passent.
+- **Avant chaque commit** : `./verifier.sh` passe. Pendant le travail, seulement les tests concernés.
 - **Commits** : un commit par correction, message en français `Zone : résumé court`, puis 2 à 5 lignes (problème,
   scénario concret, correctif). Toujours `git commit -m "..." -- <fichiers>` : l'utilisateur garde parfois des
   fichiers indexés qui ne doivent pas partir dans un commit. Ne pas pousser sans demande.

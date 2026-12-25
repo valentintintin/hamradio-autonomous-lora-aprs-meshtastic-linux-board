@@ -28,7 +28,10 @@ bool RelayHal::begin() {
   const bool warm = reason == RP2040::WDT_RESET || reason == RP2040::SOFT_RESET;
   if (!warm) {
     for (uint8_t i = 0; i < RELAY_COUNT; i++) {
-      setState(i, settings.relay[i].boot_on);
+      if (!setState(i, settings.relay[i].boot_on)) {
+        _initialized = false;  // position réelle inconnue : tout est repris plus tard par la tâche sensors (energyUpdate)
+        return false;
+      }
     }
     return _initialized;
   }

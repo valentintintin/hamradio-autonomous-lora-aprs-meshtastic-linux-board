@@ -45,6 +45,7 @@ public:
   int victron_state = 3;  // 3 = Bulk (VE.Direct "state of operation")
 
   bool tca9555_present = true;
+  uint8_t tca9555_fail_mask = 0;  // bit k = la k-ième prochaine écriture échoue (glitch I2C)
   uint16_t tca9555_output = 0x0000;
   uint16_t tca9555_config = 0xFFFF;  // 1 = entrée (valeur usine), 0 = sortie
 

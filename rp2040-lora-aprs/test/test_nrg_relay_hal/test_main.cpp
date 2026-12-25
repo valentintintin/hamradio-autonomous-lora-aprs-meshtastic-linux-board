@@ -54,6 +54,7 @@ static RelayHal* hal;
 
 void setUp() {
   setPresent(true);
+  SimWorld::instance().tca9555_fail_mask = 0;
   setResetReason(RP2040::PWRON_RESET);
   i2c_bus.begin();
   i2c_bus1.begin();  // bus du TCA9555 (relais)
@@ -166,6 +167,17 @@ static void test_begin_failure_not_initialized() {
   settings.relay[0].boot_on = true;
   SCRATCH = 0;
   setPresent(true);
+  TEST_ASSERT_TRUE(hal->begin());
+  TEST_ASSERT_TRUE(hal->getState(0));
+}
+
+static void test_cold_boot_pulse_failure_is_retried() {
+  delete hal;
+  settings.relay[0].boot_on = true;
+  hal = new RelayHal(relay_expander);
+  SimWorld::instance().tca9555_fail_mask = 1u << 2;  // sortie et direction passent, 1re impulsion ratée
+  TEST_ASSERT_FALSE(hal->begin());
+  TEST_ASSERT_FALSE(hal->isInitialized());  // condition du réessai par energyUpdate()
   TEST_ASSERT_TRUE(hal->begin());
   TEST_ASSERT_TRUE(hal->getState(0));
 }
@@ -309,6 +321,7 @@ int main() {
   RUN_TEST(test_cold_boot_applies_boot_on_ignoring_scratch);
   RUN_TEST(test_warm_reset_restores_from_scratch_without_pulsing);
   RUN_TEST(test_begin_failure_not_initialized);
+  RUN_TEST(test_cold_boot_pulse_failure_is_retried);
   RUN_TEST(test_update_low_voltage_cut_then_restore_pulses_and_flags);
   RUN_TEST(test_update_manual_off_never_restored_and_zero_voltage_ignored);
   RUN_TEST(test_cut_relay_survives_warm_reset_and_still_restores);

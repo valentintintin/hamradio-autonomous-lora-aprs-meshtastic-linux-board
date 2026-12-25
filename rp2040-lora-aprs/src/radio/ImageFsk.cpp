@@ -1,4 +1,4 @@
-#include "aprs/ImageFsk.h"
+#include "radio/ImageFsk.h"
 #include <string.h>
 
 static const ImageFskProfile PROFILES[] = {

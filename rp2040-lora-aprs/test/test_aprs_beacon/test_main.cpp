@@ -2,9 +2,9 @@
 #include <unity.h>
 #include <Arduino.h>
 #include <thread>
-#include "aprs/AprsDispatcher.h"
-#include "aprs/AprsEngine.h"
-#include "aprs/Radio433Jobs.h"
+#include "radio/aprs/AprsDispatcher.h"
+#include "radio/aprs/AprsEngine.h"
+#include "radio/Radio433Jobs.h"
 #include "config/Settings.h"
 #include "SimWorld.h"
 

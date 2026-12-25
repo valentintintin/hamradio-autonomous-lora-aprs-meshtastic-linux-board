@@ -1,7 +1,7 @@
 #include "cli/CommandHandler.h"
 #include "core/Reboot.h"
-#include "aprs/ImageFsk.h"
-#include "aprs/Radio433Jobs.h"
+#include "radio/ImageFsk.h"
+#include "radio/Radio433Jobs.h"
 #include "config/Settings.h"
 #include <cstring>
 

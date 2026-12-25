@@ -2,8 +2,8 @@
 #include "target.h"
 #include "core/Log.h"
 #include "core/RadioActivityNotify.h"
-#include "aprs/AprsDispatcher.h"
-#include "aprs/Radio433Jobs.h"
+#include "radio/aprs/AprsDispatcher.h"
+#include "radio/Radio433Jobs.h"
 #include "tasks/task_heartbeat.h"
 
 extern AprsDispatcher aprs_dispatcher;

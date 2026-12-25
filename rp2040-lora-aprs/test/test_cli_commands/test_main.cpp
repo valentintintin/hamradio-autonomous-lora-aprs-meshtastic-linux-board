@@ -1,8 +1,8 @@
 #include <unity.h>
-#include "aprs/AprsDispatcher.h"
+#include "radio/aprs/AprsDispatcher.h"
 #include "cli/CommandHandler.h"
 #include "cli/CliCommand.h"
-#include "aprs/AprsEngine.h"
+#include "radio/aprs/AprsEngine.h"
 #include "mesh/MeshcoreRepeater.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"

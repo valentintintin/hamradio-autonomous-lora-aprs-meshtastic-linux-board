@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <AbSlot.h>
 
-#include "aprs/AprsEngine.h"
+#include "radio/aprs/AprsEngine.h"
 #include "net/Eth.h"
 #include "tasks/tasks.h"
 #include "hal/Telemetry.h"

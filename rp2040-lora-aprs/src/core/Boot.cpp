@@ -10,9 +10,9 @@
 #include <helpers/IdentityStore.h>
 
 #include "mesh/MeshcoreRepeater.h"
-#include "aprs/AprsDispatcher.h"
-#include "aprs/AprsEngine.h"
-#include "aprs/AprsEventHandler.h"
+#include "radio/aprs/AprsDispatcher.h"
+#include "radio/aprs/AprsEngine.h"
+#include "radio/aprs/AprsEventHandler.h"
 #include "hal/i2c/I2CBus.h"
 #include "hal/sensors/Ina3221Hal.h"
 #include "hal/chargers/MpptChargerHal.h"

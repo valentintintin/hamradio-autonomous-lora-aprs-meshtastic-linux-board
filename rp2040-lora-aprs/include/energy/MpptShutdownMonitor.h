@@ -2,7 +2,7 @@
 
 #include "hal/chargers/MpptChargerHal.h"
 #include "hal/eeprom/EventLogHistory.h"
-#include "aprs/AprsEngine.h"
+#include "radio/aprs/AprsEngine.h"
 
 extern MpptChargerHal mppt;
 extern AprsEngine aprs_engine;

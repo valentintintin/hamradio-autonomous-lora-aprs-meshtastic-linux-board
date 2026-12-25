@@ -1,6 +1,6 @@
 // AprsDedup : hash d'identité d'une trame et fenêtre anti-doublon du digipeater.
 #include <unity.h>
-#include "aprs/AprsDedup.h"
+#include "radio/aprs/AprsDedup.h"
 
 void setUp() {}
 void tearDown() {}

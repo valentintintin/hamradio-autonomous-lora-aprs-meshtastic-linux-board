@@ -1,6 +1,6 @@
 #pragma once
 
-#include "aprs/I433RadioHw.h"
+#include "radio/I433RadioHw.h"
 #include <helpers/radiolib/CustomSX1262Wrapper.h>
 
 class Radio433HwReal : public I433RadioHw {

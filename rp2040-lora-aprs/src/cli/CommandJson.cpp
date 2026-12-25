@@ -2,8 +2,8 @@
 #include "core/Log.h"
 #include "mesh/MeshcoreRepeater.h"
 #include <target.h>
-#include "aprs/AprsDispatcher.h"
-#include "aprs/AprsEngine.h"
+#include "radio/aprs/AprsDispatcher.h"
+#include "radio/aprs/AprsEngine.h"
 #include "tasks/tasks.h"
 #include "hal/Telemetry.h"
 #include "hal/eeprom/TelemetryHistory.h"

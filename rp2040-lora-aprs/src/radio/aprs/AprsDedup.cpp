@@ -1,4 +1,4 @@
-#include "aprs/AprsDedup.h"
+#include "radio/aprs/AprsDedup.h"
 #include <string.h>
 
 AprsDedup::AprsDedup() {

@@ -135,7 +135,7 @@ static void buildOtaPacket(uint8_t* p, uint16_t seq, uint16_t total) {
   for (int i = 4; i < OTA_PKT_LEN; i++) p[i] = (uint8_t)(seq + i);
 }
 
-// Copie de la table de rp2040-lora-aprs/src/aprs/ImageFsk.cpp (débit, déviation, filtre RX).
+// Copie de la table de rp2040-lora-aprs/src/radio/ImageFsk.cpp (débit, déviation, filtre RX).
 struct FskProfile { uint16_t kbps; float dev, rxBw; };
 static const FskProfile FSK_PROFILES[] = {
   {12, 3.0f, 19.5f}, {30, 7.5f, 78.2f}, {50, 12.5f, 78.2f}, {100, 25.0f, 156.2f},

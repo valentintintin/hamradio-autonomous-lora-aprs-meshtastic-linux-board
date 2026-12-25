@@ -7,7 +7,7 @@
 #include "hal/Telemetry.h"
 #include "config/Settings.h"
 #include "SimWorld.h"
-#include "aprs/AprsDispatcher.h"
+#include "radio/aprs/AprsDispatcher.h"
 #include <FineOffsetWH65B.h>
 
 extern TelemetryData telemetry;

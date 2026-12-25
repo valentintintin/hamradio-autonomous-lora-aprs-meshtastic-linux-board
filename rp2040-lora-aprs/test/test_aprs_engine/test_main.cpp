@@ -4,8 +4,8 @@
 #include <unity.h>
 #include <string>
 #include <vector>
-#include "aprs/AprsEngine.h"
-#include "aprs/AprsEventCallback.h"
+#include "radio/aprs/AprsEngine.h"
+#include "radio/aprs/AprsEventCallback.h"
 #include "config/Settings.h"
 #include "SimWorld.h"
 

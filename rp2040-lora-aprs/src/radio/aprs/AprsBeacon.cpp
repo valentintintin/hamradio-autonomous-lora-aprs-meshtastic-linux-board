@@ -1,8 +1,8 @@
-#include "aprs/Radio433Jobs.h"
+#include "radio/Radio433Jobs.h"
 #include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
-#include "aprs/AprsEngine.h"
+#include "radio/aprs/AprsEngine.h"
 #include <Timer.h>
 
 extern AprsEngine aprs_engine;

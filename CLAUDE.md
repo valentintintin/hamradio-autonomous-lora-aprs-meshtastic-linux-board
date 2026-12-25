@@ -39,7 +39,8 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `src/main.cpp` | `setup()` : étapes `boot*` (watchdog nourri entre chaque, `BOOT_STEP`) |
 | `src/core/` | Boot, reboot propre, auto-réparation (`SelfHeal`, `RadioHealth`) |
 | `src/tasks/` | Une tâche FreeRTOS par fichier (`task_*.cpp`) |
-| `src/aprs/`, `include/aprs/` | Moteur APRS, dispatcher et travaux de la radio 433, dédoublonnage |
+| `src/radio/`, `include/radio/` | Travaux de la radio 433 (image, météo FSK, OTA radio) et enveloppe RadioLib des deux radios |
+| `src/radio/aprs/`, `include/radio/aprs/` | Moteur APRS, dispatcher, balises, dédoublonnage |
 | `src/mesh/`, `include/mesh/` | Intégration MeshCore (`MeshcoreRepeater`) |
 | `src/cli/` | `CommandHandler` : CLI série, aussi appelée par APRS et MeshCore ; ses commandes par thème dans `Command*.cpp` |
 | `src/net/`, `include/net/` | Ethernet : telnet (23), HTTP (80), page web ; tout tourne dans la tâche cli |
@@ -53,7 +54,7 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 ### Tâches et règles de concurrence
 Tâches : `mesh`, `aprs`, `sensors` (mesures, puis relais et énergie), `cli`, `wdt`. Une tâche par radio, et personne
 d'autre n'y touche ; ne pas ajouter de tâche pour un travail périodique : une fonction `xxxUpdate()` appelée à chaque tour.
-- **Radio 433** : tâche `aprs` seulement (APRS, balises, météo FSK, image, OTA radio : `include/aprs/Radio433Jobs.h`).
+- **Radio 433** : tâche `aprs` seulement (APRS, balises, météo FSK, image, OTA radio : `include/radio/Radio433Jobs.h`).
   Les autres tâches déposent une demande : `AprsDispatcher::send()`, `requestReconfig()`, `imageRequestSend()`.
   Une fin de paquet FSK s'attend avec `waitRadio433Irq()`, jamais avec une notification seule (`send()` notifie aussi).
 - **SPI0** (radio 433 et W5500) : chaque transaction passe par `spi433Lock()` (`variant/Spi433Bus.h`), seul verrou à

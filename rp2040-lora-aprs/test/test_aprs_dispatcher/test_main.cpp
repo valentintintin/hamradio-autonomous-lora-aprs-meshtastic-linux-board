@@ -3,7 +3,7 @@
 #include <unity.h>
 #include <vector>
 #include <string>
-#include "aprs/AprsDispatcher.h"
+#include "radio/aprs/AprsDispatcher.h"
 #include "config/Settings.h"
 
 extern Settings settings;

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include <math.h>
-#include "aprs/AprsEventHandler.h"
+#include "radio/aprs/AprsEventHandler.h"
 #include "cli/CommandHandler.h"
 #include "hal/chargers/ChargeControllerHal.h"
 #include "config/Settings.h"

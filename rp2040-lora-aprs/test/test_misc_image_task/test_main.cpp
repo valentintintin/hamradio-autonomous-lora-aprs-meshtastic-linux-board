@@ -6,8 +6,8 @@
 #include <string>
 #include <mutex>
 #include "tasks/tasks.h"
-#include "aprs/ImageFsk.h"
-#include "aprs/Radio433Jobs.h"
+#include "radio/ImageFsk.h"
+#include "radio/Radio433Jobs.h"
 #include "config/Settings.h"
 #include "SimWorld.h"
 #include "core/StringPrint.h"

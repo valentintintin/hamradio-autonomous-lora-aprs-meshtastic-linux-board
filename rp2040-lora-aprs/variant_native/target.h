@@ -4,7 +4,7 @@
 #include <helpers/SensorManager.h>
 #include "SimRadio.h"
 #include "MyBoard.h"
-#include "aprs/I433RadioHw.h"
+#include "radio/I433RadioHw.h"
 #include "hal/rtc/ExternalRtc.h"
 #include "hal/net/IEthHw.h"
 

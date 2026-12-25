@@ -8,8 +8,8 @@
 #include <helpers/radiolib/RadioLibWrappers.h>
 #include <helpers/SensorManager.h>
 #include "MyBoard.h"
-#include "aprs/I433RadioHw.h"
-#include "aprs/NotifyingRadioLibWrapper.h"
+#include "radio/I433RadioHw.h"
+#include "radio/NotifyingRadioLibWrapper.h"
 #include "hal/rtc/ExternalRtc.h"
 #include "hal/net/IEthHw.h"
 

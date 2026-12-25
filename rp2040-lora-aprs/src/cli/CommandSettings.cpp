@@ -1,7 +1,7 @@
 #include "cli/CommandHandler.h"
 #include "core/Log.h"
 #include "mesh/MeshcoreRepeater.h"
-#include "aprs/AprsDispatcher.h"
+#include "radio/aprs/AprsDispatcher.h"
 #include "config/SettingsManager.h"
 #include "config/SettingsRegistry.h"
 #include "hal/chargers/MpptChargerHal.h"

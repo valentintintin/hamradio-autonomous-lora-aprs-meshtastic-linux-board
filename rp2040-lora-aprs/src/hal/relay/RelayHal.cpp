@@ -1,5 +1,4 @@
 #include "hal/relay/RelayHal.h"
-#include "hal/gpio/Tca9555GpioHal.h"
 #include "core/ScratchRegisters.h"
 
 extern Settings settings;
@@ -51,8 +50,7 @@ bool RelayHal::setState(uint8_t index, bool on, uint32_t timeout_ms, bool low_vo
 
   uint8_t bit = index * 2 + (on ? 0 : 1); // pair = ligne "set", impair = ligne "reset"
 
-  Tca9555GpioHal pin(*_expander, bit, /*asOutput=*/true);
-  if (!pin.pulse(true, RELAY_PULSE_MS)) {
+  if (!_expander->pulsePin(bit, true, RELAY_PULSE_MS)) {
     return false;  // relais peut-être resté dans l'ancien état : rien n'est modifié, réessai au prochain tour
   }
 

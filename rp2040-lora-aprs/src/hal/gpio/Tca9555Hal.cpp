@@ -3,15 +3,6 @@
 
 #define PULSE_REST_TRIES 3
 
-bool Tca9555Hal::isConnected() {
-  if (!_bus->lock()) {
-    return false;
-  }
-  bool ok = _tca.isConnected();
-  _bus->unlock();
-  return ok;
-}
-
 bool Tca9555Hal::writeOutputPort(uint8_t port, uint8_t value) {
   if (!_bus->lock()) {
     return false;
@@ -27,24 +18,6 @@ bool Tca9555Hal::writeConfigPort(uint8_t port, uint8_t configMask) {
     return false;
   }
   bool ok = _tca.pinMode8(port, configMask);
-  _bus->unlock();
-  return ok;
-}
-
-bool Tca9555Hal::setPinMode(uint8_t pin, bool asOutput) {
-  if (!_bus->lock()) {
-    return false;
-  }
-  bool ok = _tca.pinMode1(pin, asOutput ? OUTPUT : INPUT);
-  _bus->unlock();
-  return ok;
-}
-
-bool Tca9555Hal::writePin(uint8_t pin, bool level) {
-  if (!_bus->lock()) {
-    return false;
-  }
-  bool ok = _tca.write1(pin, level ? HIGH : LOW);
   _bus->unlock();
   return ok;
 }

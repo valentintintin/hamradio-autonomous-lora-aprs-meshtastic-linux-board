@@ -97,15 +97,16 @@ static void test_event_codes_stable_and_named() {
   TEST_ASSERT_EQUAL(10, EVENT_RADIO_DEAD_REBOOT);
   TEST_ASSERT_EQUAL(11, EVENT_I2C_DEAD_REBOOT);
   TEST_ASSERT_EQUAL(12, EVENT_MESHCORE_RESTORED);
+  TEST_ASSERT_EQUAL(13, EVENT_LITTLEFS_FAILED);
   // chaque code connu a un nom propre, distinct
-  for (int a = EVENT_WATCHDOG_REBOOT; a <= EVENT_MESHCORE_RESTORED; a++) {
+  for (int a = EVENT_WATCHDOG_REBOOT; a <= EVENT_LITTLEFS_FAILED; a++) {
     TEST_ASSERT_TRUE_MESSAGE(strcmp(eventCodeName(a), "?") != 0, "code sans nom");
-    for (int b = a + 1; b <= EVENT_MESHCORE_RESTORED; b++) {
+    for (int b = a + 1; b <= EVENT_LITTLEFS_FAILED; b++) {
       TEST_ASSERT_TRUE(strcmp(eventCodeName(a), eventCodeName(b)) != 0);
     }
   }
   TEST_ASSERT_EQUAL_STRING("?", eventCodeName(EVENT_NONE));
-  TEST_ASSERT_EQUAL_STRING("?", eventCodeName(EVENT_MESHCORE_RESTORED + 1));
+  TEST_ASSERT_EQUAL_STRING("?", eventCodeName(EVENT_LITTLEFS_FAILED + 1));
   TEST_ASSERT_EQUAL_STRING("?", eventCodeName(65535));
 }
 

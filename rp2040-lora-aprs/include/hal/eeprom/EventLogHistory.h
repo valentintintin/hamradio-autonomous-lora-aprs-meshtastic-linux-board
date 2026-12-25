@@ -32,6 +32,7 @@ enum EventCode : uint16_t {
   EVENT_RADIO_DEAD_REBOOT,         // data0 = radio : 3 réinitialisations en échec, reboot
   EVENT_I2C_DEAD_REBOOT,           // data0 = secondes sans réponse d'un composant I2C détecté au boot, data1 = bus (0 Wire, 1 Wire1), reboot
   EVENT_MESHCORE_RESTORED,         // data0 = nb de fichiers MeshCore (identité, prefs, régions) recréés depuis l'EEPROM au boot
+  EVENT_LITTLEFS_FAILED,           // LittleFS ni monté ni formaté au boot : rien ne s'enregistre plus en flash
 };
 
 inline const char* eventCodeName(uint16_t code) {
@@ -48,6 +49,7 @@ inline const char* eventCodeName(uint16_t code) {
     case EVENT_RADIO_DEAD_REBOOT:         return "RADIO_DEAD_REBOOT";
     case EVENT_I2C_DEAD_REBOOT:           return "I2C_DEAD_REBOOT";
     case EVENT_MESHCORE_RESTORED:         return "MESHCORE_RESTORED";
+    case EVENT_LITTLEFS_FAILED:           return "LITTLEFS_FAILED";
     default:                              return "?";
   }
 }

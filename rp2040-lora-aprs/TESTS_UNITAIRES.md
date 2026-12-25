@@ -327,7 +327,7 @@ Anneaux circulaires en EEPROM (`EepromRing`, `EventLogHistory`, `TelemetryHistor
 | Test | But | Résultat attendu |
 |---|---|---|
 | `test_layout_constants` | le simulateur recopie ces constantes en dur : elles ne doivent pas dériver | tailles d'en-tête (12), records (22 et 26), adresses 3072 / 5632 / 114688 / 131072 ; télémétrie et journal sans chevauchement |
-| `test_event_codes_stable_and_named` | les codes d'événements déjà écrits ne se renumérotent jamais | codes 0 à 12 aux valeurs fixées ; chaque code connu a un nom distinct ; `EVENT_NONE`, code inconnu et 65535 donnent `?` |
+| `test_event_codes_stable_and_named` | les codes d'événements déjà écrits ne se renumérotent jamais | codes 0 à 13 aux valeurs fixées ; chaque code connu a un nom distinct ; `EVENT_NONE`, code inconnu et 65535 donnent `?` |
 | `test_begin_blank_eeprom_initialises` | premier démarrage sur EEPROM vierge | `begin()` vrai, anneau initialisé, 5 slots, 0 record, lecture impossible |
 | `test_begin_requires_initialised_eeprom` | EEPROM non initialisée | `begin()` faux, anneau non initialisé, `add` refusé |
 | `test_begin_region_too_small` | zone trop petite pour un enregistrement | `begin()` faux |

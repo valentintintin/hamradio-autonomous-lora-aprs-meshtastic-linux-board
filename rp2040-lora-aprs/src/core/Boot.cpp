@@ -60,6 +60,9 @@ static bool g_mesh_radio_ok = false;
 // Fichiers MeshCore recréés depuis l'EEPROM : l'événement est journalisé plus tard, quand le journal est ouvert.
 static int g_mesh_files_restored = 0;
 
+// LittleFS inutilisable (flash abîmée) : journalisé plus tard, pour la même raison.
+static bool g_littlefs_ok = false;
+
 class HwRng : public mesh::RNG {
 public:
   void random(uint8_t* dest, size_t sz) override {
@@ -79,7 +82,10 @@ void bootInitCore() {
   delay(2000); // laisse le temps à l'USB CDC de s'énumérer avant les premiers logs
 
   board.begin();
-  LittleFS.begin();
+  g_littlefs_ok = LittleFS.begin();  // un échec de montage formate déjà puis réessaie
+  if (!g_littlefs_ok) {
+    LOG_E("BOOT", "LittleFS inutilisable : réglages lus dans l'EEPROM seulement");
+  }
 }
 
 // Toujours exécuté avant bootLoadConfig() : celui-ci peut retomber sur l'EEPROM si LittleFS est vide/corrompu.
@@ -209,6 +215,9 @@ void bootInitSensors() {
       LOG_I("I2C", "Log événements EEPROM: %d slots", event_log_history.getMaxRecords());
       if (g_mesh_files_restored > 0) {
         event_log_history.log(EVENT_MESHCORE_RESTORED, g_mesh_files_restored);
+      }
+      if (!g_littlefs_ok) {
+        event_log_history.log(EVENT_LITTLEFS_FAILED);
       }
     }
   }

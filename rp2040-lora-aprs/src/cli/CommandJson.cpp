@@ -124,7 +124,6 @@ static void jsonNeighbours(Print& out) {
   out.print("]");
 }
 
-// Compteurs MeshCore lus depuis la tâche cli : entiers alignés écrits par la tâche mesh, lecture seule, sans effet sur la boucle.
 // Compteurs recopiés par la tâche mesh (publishStats) : jamais d'accès direct à MeshCore depuis cette tâche.
 static void jsonMesh(Print& out) {
   if (!settings.system.mesh_enabled) {

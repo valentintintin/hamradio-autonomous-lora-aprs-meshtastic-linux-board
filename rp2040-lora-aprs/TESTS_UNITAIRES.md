@@ -286,6 +286,7 @@ Image FSK (`ImageFsk`) : table des débits, découpage en paquets de 255 octets,
 | `test_history_remote_restrictions` | restrictions de `history` à distance | dernier seul, sans en-tête ni `---` ; `history 5`/`0` : `Distant: dernier seul` ; `dump` : `Série uniquement` ; réponse dans `CLI_RADIO_REPLY_MAX_LEN` |
 | `test_history_dump_binary_local` | export binaire de l'historique | en-tête (magic télémétrie, count) + 3 enregistrements ; `dump 2` : les 2 derniers (premier = 12200) ; `dump x` : tout |
 | `test_history_clear` | effacement de l'historique, autorisé à distance | `Historique effacé`, compteur à 0, en local comme à distance |
+| `test_history_clear_failure` | effacement avec une EEPROM qui refuse l'écriture | `history clear` et `eventlog clear` répondent `échec de l'effacement`, records toujours là |
 | `test_eventlog_commands` | journal d'événements : dernier, N, distant, dump binaire, effacement | dernier seul avec en-tête en local, sans en-tête à distance ; `eventlog 2` distant refusé (`Distant: dernier seul`), `dump` distant : `Série uniquement` ; dump binaire de 2 records ; `Eventlog effacé`, compteur 0 |
 | `test_relay_usage_errors` | arguments `relay` invalides | commande reconnue, message `Usage: relay`, aucun événement journalisé |
 | `test_relay_usage_message_ends_with_newline` | le message d'usage se termine par un saut de ligne | `relay 9 on` répond une chaîne non vide finissant par `\n` |

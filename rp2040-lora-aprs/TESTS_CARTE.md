@@ -138,6 +138,7 @@ qui émet à vide peut griller.
 - [x] `history clear` → « Historique effacé », compteur à 0, persistant après reboot
 - [x] `./dump_eeprom_csv.sh /dev/ttyACM0 history 5` → CSV de 5 lignes ; dump complet chronométré (~10 s)
 - [x] `eventlog 20` → événements produits pendant les tests (codes lisibles, horodatage UTC correct) ; `eventlog clear` ; `./dump_eeprom_csv.sh … eventlog`
+- [ ] `history 3`, `eventlog 3`, puis `dump` des deux : même sortie qu'avant (les deux commandes partagent maintenant leur code). SDA du bus 3,3 V à la masse puis `history clear` : « Historique : échec de l'effacement » ; bus rétabli, `history 3` montre toujours les records
 - [x] `set system.event_log.enabled false` puis `relay 1 on` → aucun événement ajouté ; remettre `true`
 - [x] Coupure d'alim → nombre de records identique au redémarrage (« Historique: N/M records ») *(banc : identique après reboot et coupure)*
 - [ ] EEPROM absente au boot → « EEPROM non détectée », `history` → « Historique indisponible », `eventlog` → « Eventlog indisponible », reste du firmware normal

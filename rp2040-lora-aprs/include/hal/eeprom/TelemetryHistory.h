@@ -10,8 +10,7 @@
 
 #include "target.h"
 
-// ~5049 records à 22 bytes/record dans les ~110KB disponibles, soit ~17,5 jours
-// d'historique à 5min/record (la copie MeshCore, 2560 octets, en a pris 117 = ~9,75 h).
+// 4956 records de 22 octets dans les ~106 Ko disponibles, soit ~17 jours d'historique à 5 min/record.
 // Plan mémoire EEPROM : cf. hal/eeprom/EventLogHistory.h.
 
 #define TELEMETRY_HISTORY_MAGIC     0x54454C48  // "TELH"

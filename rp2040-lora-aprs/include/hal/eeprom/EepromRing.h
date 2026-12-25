@@ -91,11 +91,20 @@ public:
     }
   }
 
+  // false : en-tête non écrit, les records restent (sinon ils reviendraient au prochain reboot).
   bool clear() {
     LockGuard lock(_mutex);
+    const uint16_t old_index = _write_index;
+    const uint16_t old_count = _count;
     _write_index = 0;
     _count = 0;
-    return saveHeader();
+    if (!saveHeader()) {
+      _write_index = old_index;
+      _count = old_count;
+      LOG_W("EEPROM", "Effacement impossible (%s)", _label);
+      return false;
+    }
+    return true;
   }
 
   uint16_t getCount() const { return _count; }

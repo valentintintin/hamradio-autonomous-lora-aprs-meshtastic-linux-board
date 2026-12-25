@@ -574,6 +574,18 @@ static void test_history_clear() {
   TEST_ASSERT_EQUAL_UINT16(0, telemetry_history.getCount());
 }
 
+// Écriture EEPROM impossible : la réponse le dit et rien n'est perdu.
+static void test_history_clear_failure() {
+  initHistories();
+  addTelemetry(12100);
+  event_log_history.log(EVENT_RADIO_REINIT, 2);
+  TEST_ASSERT_EQUAL(0, system((std::string("rm -rf ") + kDir + "/eeprom").c_str()));
+  TEST_ASSERT_EQUAL_STRING("Historique : échec de l'effacement\n", run("history clear").c_str());
+  TEST_ASSERT_EQUAL_UINT16(1, telemetry_history.getCount());
+  TEST_ASSERT_EQUAL_STRING("Eventlog : échec de l'effacement\n", run("eventlog clear").c_str());
+  TEST_ASSERT_EQUAL_UINT16(1, event_log_history.getCount());
+}
+
 static void test_eventlog_commands() {
   initHistories();
   event_log_history.log(EVENT_RADIO_REINIT, 2);
@@ -873,6 +885,7 @@ int main() {
   RUN_TEST(test_history_remote_restrictions);
   RUN_TEST(test_history_dump_binary_local);
   RUN_TEST(test_history_clear);
+  RUN_TEST(test_history_clear_failure);
   RUN_TEST(test_eventlog_commands);
   RUN_TEST(test_relay_usage_errors);
   RUN_TEST(test_relay_usage_message_ends_with_newline);

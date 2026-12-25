@@ -135,7 +135,6 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_send_message_with_ack_request` | message avec et sans numéro | `{42` présent pour le premier, aucun `{` pour le second |
 | `test_send_message_long_is_truncated_not_dropped` | message de 300 caractères | 1 trame tronquée sous `APRS_MAX_PACKET_SIZE` |
 | `test_send_ack` | envoi d'ACK | `::F4XYZ-3  :ack99` |
-| `test_send_item` | objet APRS vivant puis tué | `)REL1!` puis `)REL1_` |
 | `test_send_weather_uses_callback_no_position` | rapport météo via le callback | 1 trame sans position, avec `t068` et `h55` |
 | `test_send_weather_pressure_only` | rapport avec la seule pression (station muette) | 1 trame, `t...` et `b10060` |
 | `test_send_weather_without_callback` | météo sans aucune mesure | échec, rien émis |

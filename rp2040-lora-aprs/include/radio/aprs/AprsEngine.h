@@ -56,8 +56,6 @@ public:
   bool sendTelemetryParams();
   bool sendMessage(const char* destination, const char* message, const char* ackToAsk = nullptr);
   bool sendAck(const char* destination, const char* ackId);
-  bool sendItem(const char* name, char symbol, char symbolTable, const char* comment,
-                double latitude, double longitude, uint16_t altitude, bool alive = true);
   bool sendRaw(const char* content);
 
   void onAprsPacketReceived(const uint8_t* data, uint8_t len, float rssi, float snr) override;

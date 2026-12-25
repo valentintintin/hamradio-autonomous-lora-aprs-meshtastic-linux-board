@@ -543,15 +543,6 @@ static void test_send_ack() {
   TEST_ASSERT_TRUE(has(tx_frames[0], "::F4XYZ-3  :ack99"));
 }
 
-static void test_send_item() {
-  TEST_ASSERT_TRUE(eng->sendItem("REL1", 'r', '/', "relais", 45.0, 6.0, 1500, true));
-  TEST_ASSERT_TRUE(eng->sendItem("REL1", 'r', '/', "relais", 45.0, 6.0, 1500, false));
-  pump(0);
-  TEST_ASSERT_EQUAL(2, tx_frames.size());
-  TEST_ASSERT_TRUE(has(tx_frames[0], ")REL1!"));
-  TEST_ASSERT_TRUE(has(tx_frames[1], ")REL1_"));   // objet tué
-}
-
 static void test_send_weather_uses_callback_no_position() {
   TEST_ASSERT_TRUE(eng->sendWeather());
   pump(0);
@@ -729,7 +720,6 @@ int main() {
   RUN_TEST(test_send_message_with_ack_request);
   RUN_TEST(test_send_message_long_is_truncated_not_dropped);
   RUN_TEST(test_send_ack);
-  RUN_TEST(test_send_item);
   RUN_TEST(test_send_weather_uses_callback_no_position);
   RUN_TEST(test_send_weather_pressure_only);
   RUN_TEST(test_send_weather_without_callback);

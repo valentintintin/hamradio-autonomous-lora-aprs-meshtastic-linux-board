@@ -233,34 +233,6 @@ bool AprsEngine::sendAck(const char* destination, const char* ackId) {
   return encodeAndSend(written, AprsPriority::AckMessage);
 }
 
-bool AprsEngine::sendItem(const char* name, char symbol, char symbolTable,
-                          const char* comment, double latitude, double longitude,
-                          uint16_t altitude, bool alive) {
-  RecursiveLockGuard lock(_mutex);
-
-  aprs::ObjectItem item;
-  strncpy(item.name, name, sizeof(item.name) - 1);
-  item.active = alive;
-
-  aprs::Position position;
-  position.latitude = latitude;
-  position.longitude = longitude;
-  position.symbol = symbol;
-  position.overlay = symbolTable;
-  position.altitudeFeet = altitude * 3.28084;
-  position.altitudeInComment = true;
-
-  size_t written = 0;
-  aprs::Result r = aprs::encodeObjectItem(settings.aprs.callsign, settings.aprs.destination, settings.aprs.path,
-                                          aprs::PacketType::Item, item, position, comment,
-                                          _text_buf, sizeof(_text_buf), &written);
-  if (r != aprs::Result::Ok) {
-    return false;
-  }
-
-  return encodeAndSend(written, AprsPriority::Beacon);
-}
-
 bool AprsEngine::sendRaw(const char* content) {
   RecursiveLockGuard lock(_mutex);
 

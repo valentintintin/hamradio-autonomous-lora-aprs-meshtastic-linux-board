@@ -270,7 +270,7 @@ Matériel : RTL-SDR (jamais relié directement à l'émetteur : −10 dBm max ; 
 - [ ] `mesh password <nouveau>` → l'ancien mot de passe refusé, le nouveau accepté, conservé après reboot
 - [ ] `mesh set name …`, `mesh set lat …`, `mesh set tx …` → conservés après reboot
 - [ ] `mesh neighbors` → liste le second répéteur après son advert
-- [ ] `set mesh.channel.1.name #test` → « Channel '#test' [*] configured » ; message sur ce canal depuis l'appli → log debug « Received TXT … »
+- [ ] `set mesh.channel.1.name #test` → « Channel '#test' [*] configured » ; message sur ce canal depuis l'appli → relayé comme avant, sans log « Received TXT … » (décodage désactivé)
 - [ ] ``set mesh.channel.1.name `` (valeur vide) → slot libéré ; `set mesh.channel.1.region …` pris en compte
 - [x] `mesh.enabled false` (+ `save` + `reboot`) → `mesh ver` → « Radio 868 désactivée (mesh.enabled=false) », pas d'« Init radio 868 »
 

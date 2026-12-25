@@ -14,148 +14,149 @@
 extern MeshcoreRepeater the_mesh;
 extern Settings settings;
 
-// Expose les membres protégés sans ajouter de donnée (cast du global).
-struct Probe : MeshcoreRepeater {
-  using MeshcoreRepeater::searchChannelsByHash;
-  using MeshcoreRepeater::onGroupDataRecv;
-};
-static Probe& probe() { return static_cast<Probe&>(the_mesh); }
+// Décodage des canaux désactivé (MeshcoreRepeater.cpp) : à décommenter avec lui, comme les autres blocs de ce fichier.
+// // Expose les membres protégés sans ajouter de donnée (cast du global).
+// struct Probe : MeshcoreRepeater {
+//   using MeshcoreRepeater::searchChannelsByHash;
+//   using MeshcoreRepeater::onGroupDataRecv;
+// };
+// static Probe& probe() { return static_cast<Probe&>(the_mesh); }
 
 static void clearChannels() {
   memset(settings.mesh_channels, 0, sizeof(settings.mesh_channels));
 }
-static void setChannel(int i, const char* name, const char* region = "") {
-  strncpy(settings.mesh_channels[i].name, name, sizeof(settings.mesh_channels[i].name) - 1);
-  strncpy(settings.mesh_channels[i].region, region, sizeof(settings.mesh_channels[i].region) - 1);
-}
-
-// Oracle indépendant : secret = sha256(nom)[0..16], hash = sha256(secret)[0].
-static uint8_t hashOf(const char* name) {
-  uint8_t secret[16], h[1];
-  mesh::Utils::sha256(secret, 16, (const uint8_t*)name, strlen(name));
-  mesh::Utils::sha256(h, 1, secret, 16);
-  return h[0];
-}
-
-static int search(uint8_t h, mesh::GroupChannel* out, int max = 8) {
-  return probe().searchChannelsByHash(&h, out, max);
-}
+// static void setChannel(int i, const char* name, const char* region = "") {
+//   strncpy(settings.mesh_channels[i].name, name, sizeof(settings.mesh_channels[i].name) - 1);
+//   strncpy(settings.mesh_channels[i].region, region, sizeof(settings.mesh_channels[i].region) - 1);
+// }
+//
+// // Oracle indépendant : secret = sha256(nom)[0..16], hash = sha256(secret)[0].
+// static uint8_t hashOf(const char* name) {
+//   uint8_t secret[16], h[1];
+//   mesh::Utils::sha256(secret, 16, (const uint8_t*)name, strlen(name));
+//   mesh::Utils::sha256(h, 1, secret, 16);
+//   return h[0];
+// }
+//
+// static int search(uint8_t h, mesh::GroupChannel* out, int max = 8) {
+//   return probe().searchChannelsByHash(&h, out, max);
+// }
 
 void setUp() { clearChannels(); the_mesh.loadChannelsFromSettings(); }
 void tearDown() {}
 
-static void test_channel_hash_lookup() {
-  setChannel(0, "alpha");
-  setChannel(3, "beta");
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  TEST_ASSERT_EQUAL(1, search(hashOf("alpha"), c));
-  TEST_ASSERT_EQUAL_UINT8(hashOf("alpha"), c[0].hash[0]);
-  TEST_ASSERT_EQUAL(1, search(hashOf("beta"), c));
-  // un hash non configuré ne donne rien
-  uint8_t other = 1;
-  while (other == hashOf("alpha") || other == hashOf("beta") || other == 0) other++;
-  TEST_ASSERT_EQUAL(0, search(other, c));
-}
-
-static void test_public_channel_hash() {
-  setChannel(0, "Public");
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  TEST_ASSERT_EQUAL(1, search(0x11, c));  // hash connu du canal public MeshCore
-  // insensible à la casse comme addChannel (strcasecmp)
-  setChannel(0, "pUbLiC");
-  the_mesh.loadChannelsFromSettings();
-  TEST_ASSERT_EQUAL(1, search(0x11, c));
-}
-
-// Slot vide (name "") ne doit jamais matcher, même si hash[0]==0 par hasard.
-static void test_empty_slot_never_matches_hash_zero() {
-  setChannel(0, "alpha");
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  int n = search(0x00, c);
-  if (hashOf("alpha") == 0) TEST_ASSERT_EQUAL(1, n);
-  else TEST_ASSERT_EQUAL(0, n);
-}
-
-static void test_hash_collision_and_max_matches() {
-  // cherche deux noms au même hash[0]
-  char na[16] = "", nb[16] = "";
-  bool found = false;
-  for (int i = 0; i < 400 && !found; i++) {
-    snprintf(na, sizeof(na), "c%d", i);
-    for (int j = i + 1; j < 400 && !found; j++) {
-      snprintf(nb, sizeof(nb), "c%d", j);
-      found = hashOf(na) == hashOf(nb);
-    }
-  }
-  TEST_ASSERT_TRUE(found);
-  setChannel(1, na);
-  setChannel(5, nb);
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  TEST_ASSERT_EQUAL(2, search(hashOf(na), c));
-  TEST_ASSERT_EQUAL(1, search(hashOf(na), c, 1));  // max_matches respecté
-  TEST_ASSERT_EQUAL(0, search(hashOf(na), c, 0));
-}
-
-static void test_reload_is_deferred_and_clears_removed() {
-  setChannel(0, "alpha");
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  TEST_ASSERT_EQUAL(1, search(hashOf("alpha"), c));
-
-  clearChannels();
-  setChannel(0, "gamma");
-  the_mesh.requestChannelReload();
-  // pas appliqué tant que la tâche mesh n'a pas appelé Apply
-  TEST_ASSERT_EQUAL(1, search(hashOf("alpha"), c));
-  the_mesh.requestChannelReloadApply();
-  if (hashOf("alpha") != hashOf("gamma")) TEST_ASSERT_EQUAL(0, search(hashOf("alpha"), c));
-  TEST_ASSERT_EQUAL(1, search(hashOf("gamma"), c));
-
-  // flag consommé : un Apply sans nouvelle demande ne recharge pas
-  clearChannels();
-  setChannel(0, "delta");
-  the_mesh.requestChannelReloadApply();
-  TEST_ASSERT_EQUAL(1, search(hashOf("gamma"), c));
-}
-
-static void test_removed_slot_cleared_on_load() {
-  setChannel(2, "alpha");
-  the_mesh.loadChannelsFromSettings();
-  settings.mesh_channels[2].name[0] = '\0';
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  TEST_ASSERT_EQUAL(0, search(hashOf("alpha"), c));
-}
-
-static void test_channel_name_max_length_accepted() {
-  // 31 caractères = max du buffer de 32
-  char name[32];
-  memset(name, 'x', 31);
-  name[31] = 0;
-  setChannel(0, name);
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  TEST_ASSERT_EQUAL(1, search(hashOf(name), c));
-}
-
-static void test_rx_group_text_does_not_crash() {
-  setChannel(0, "alpha");
-  the_mesh.loadChannelsFromSettings();
-  mesh::GroupChannel c[8];
-  search(hashOf("alpha"), c);
-  uint8_t buf[64] = {0};
-  uint32_t ts = 1234;
-  memcpy(buf, &ts, 4);
-  buf[4] = 0;
-  memcpy(buf + 5, "hello", 5);
-  probe().onGroupDataRecv(nullptr, PAYLOAD_TYPE_GRP_TXT, c[0], buf, 10);
-  probe().onGroupDataRecv(nullptr, PAYLOAD_TYPE_GRP_TXT, c[0], buf, 3);  // trop court
-  TEST_PASS();
-}
+// static void test_channel_hash_lookup() {
+//   setChannel(0, "alpha");
+//   setChannel(3, "beta");
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   TEST_ASSERT_EQUAL(1, search(hashOf("alpha"), c));
+//   TEST_ASSERT_EQUAL_UINT8(hashOf("alpha"), c[0].hash[0]);
+//   TEST_ASSERT_EQUAL(1, search(hashOf("beta"), c));
+//   // un hash non configuré ne donne rien
+//   uint8_t other = 1;
+//   while (other == hashOf("alpha") || other == hashOf("beta") || other == 0) other++;
+//   TEST_ASSERT_EQUAL(0, search(other, c));
+// }
+//
+// static void test_public_channel_hash() {
+//   setChannel(0, "Public");
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   TEST_ASSERT_EQUAL(1, search(0x11, c));  // hash connu du canal public MeshCore
+//   // insensible à la casse comme addChannel (strcasecmp)
+//   setChannel(0, "pUbLiC");
+//   the_mesh.loadChannelsFromSettings();
+//   TEST_ASSERT_EQUAL(1, search(0x11, c));
+// }
+//
+// // Slot vide (name "") ne doit jamais matcher, même si hash[0]==0 par hasard.
+// static void test_empty_slot_never_matches_hash_zero() {
+//   setChannel(0, "alpha");
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   int n = search(0x00, c);
+//   if (hashOf("alpha") == 0) TEST_ASSERT_EQUAL(1, n);
+//   else TEST_ASSERT_EQUAL(0, n);
+// }
+//
+// static void test_hash_collision_and_max_matches() {
+//   // cherche deux noms au même hash[0]
+//   char na[16] = "", nb[16] = "";
+//   bool found = false;
+//   for (int i = 0; i < 400 && !found; i++) {
+//     snprintf(na, sizeof(na), "c%d", i);
+//     for (int j = i + 1; j < 400 && !found; j++) {
+//       snprintf(nb, sizeof(nb), "c%d", j);
+//       found = hashOf(na) == hashOf(nb);
+//     }
+//   }
+//   TEST_ASSERT_TRUE(found);
+//   setChannel(1, na);
+//   setChannel(5, nb);
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   TEST_ASSERT_EQUAL(2, search(hashOf(na), c));
+//   TEST_ASSERT_EQUAL(1, search(hashOf(na), c, 1));  // max_matches respecté
+//   TEST_ASSERT_EQUAL(0, search(hashOf(na), c, 0));
+// }
+//
+// static void test_reload_is_deferred_and_clears_removed() {
+//   setChannel(0, "alpha");
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   TEST_ASSERT_EQUAL(1, search(hashOf("alpha"), c));
+//
+//   clearChannels();
+//   setChannel(0, "gamma");
+//   the_mesh.requestChannelReload();
+//   // pas appliqué tant que la tâche mesh n'a pas appelé Apply
+//   TEST_ASSERT_EQUAL(1, search(hashOf("alpha"), c));
+//   the_mesh.requestChannelReloadApply();
+//   if (hashOf("alpha") != hashOf("gamma")) TEST_ASSERT_EQUAL(0, search(hashOf("alpha"), c));
+//   TEST_ASSERT_EQUAL(1, search(hashOf("gamma"), c));
+//
+//   // flag consommé : un Apply sans nouvelle demande ne recharge pas
+//   clearChannels();
+//   setChannel(0, "delta");
+//   the_mesh.requestChannelReloadApply();
+//   TEST_ASSERT_EQUAL(1, search(hashOf("gamma"), c));
+// }
+//
+// static void test_removed_slot_cleared_on_load() {
+//   setChannel(2, "alpha");
+//   the_mesh.loadChannelsFromSettings();
+//   settings.mesh_channels[2].name[0] = '\0';
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   TEST_ASSERT_EQUAL(0, search(hashOf("alpha"), c));
+// }
+//
+// static void test_channel_name_max_length_accepted() {
+//   // 31 caractères = max du buffer de 32
+//   char name[32];
+//   memset(name, 'x', 31);
+//   name[31] = 0;
+//   setChannel(0, name);
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   TEST_ASSERT_EQUAL(1, search(hashOf(name), c));
+// }
+//
+// static void test_rx_group_text_does_not_crash() {
+//   setChannel(0, "alpha");
+//   the_mesh.loadChannelsFromSettings();
+//   mesh::GroupChannel c[8];
+//   search(hashOf("alpha"), c);
+//   uint8_t buf[64] = {0};
+//   uint32_t ts = 1234;
+//   memcpy(buf, &ts, 4);
+//   buf[4] = 0;
+//   memcpy(buf + 5, "hello", 5);
+//   probe().onGroupDataRecv(nullptr, PAYLOAD_TYPE_GRP_TXT, c[0], buf, 10);
+//   probe().onGroupDataRecv(nullptr, PAYLOAD_TYPE_GRP_TXT, c[0], buf, 3);  // trop court
+//   TEST_PASS();
+// }
 
 static void test_command_my_passthrough() {
   char reply[160] = {0};
@@ -321,14 +322,14 @@ static void test_time_command_refused_leaves_external_rtc() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_channel_hash_lookup);
-  RUN_TEST(test_public_channel_hash);
-  RUN_TEST(test_empty_slot_never_matches_hash_zero);
-  RUN_TEST(test_hash_collision_and_max_matches);
-  RUN_TEST(test_reload_is_deferred_and_clears_removed);
-  RUN_TEST(test_removed_slot_cleared_on_load);
-  RUN_TEST(test_channel_name_max_length_accepted);
-  RUN_TEST(test_rx_group_text_does_not_crash);
+  // RUN_TEST(test_channel_hash_lookup);
+  // RUN_TEST(test_public_channel_hash);
+  // RUN_TEST(test_empty_slot_never_matches_hash_zero);
+  // RUN_TEST(test_hash_collision_and_max_matches);
+  // RUN_TEST(test_reload_is_deferred_and_clears_removed);
+  // RUN_TEST(test_removed_slot_cleared_on_load);
+  // RUN_TEST(test_channel_name_max_length_accepted);
+  // RUN_TEST(test_rx_group_text_does_not_crash);
   RUN_TEST(test_command_my_passthrough);
   RUN_TEST(test_command_my_with_prefix_and_spaces);
   RUN_TEST(test_command_my_reply_is_bounded);

@@ -148,20 +148,22 @@ bool MeshcoreRepeater::formatFileSystem() {
   return ok;
 }
 
-int MeshcoreRepeater::searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) {
-  int n = 0;
-  for (int i = 0; i < MAX_GROUP_CHANNELS && n < max_matches; i++) {
-    // name vide = slot inutilisé, à ignorer même si hash[0]==0 par coïncidence
-    // (PATH_HASH_SIZE == 1, donc 1 chance sur 256 de collision).
-    if (channels[i].channel_details.name[0] == '\0') {
-      continue;
-    }
-    if (channels[i].channel_details.channel.hash[0] == hash[0]) {
-      dest[n++] = channels[i].channel_details.channel;
-    }
-  }
-  return n;
-}
+// Décodage des messages de canaux désactivé : il ne servait qu'à un log de debug, le relais n'en a pas besoin.
+// Pour le réactiver : décommenter searchChannelsByHash et onGroupDataRecv, ici, dans le .h et dans test_misc_mesh.
+// int MeshcoreRepeater::searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) {
+//   int n = 0;
+//   for (int i = 0; i < MAX_GROUP_CHANNELS && n < max_matches; i++) {
+//     // name vide = slot inutilisé, à ignorer même si hash[0]==0 par coïncidence
+//     // (PATH_HASH_SIZE == 1, donc 1 chance sur 256 de collision).
+//     if (channels[i].channel_details.name[0] == '\0') {
+//       continue;
+//     }
+//     if (channels[i].channel_details.channel.hash[0] == hash[0]) {
+//       dest[n++] = channels[i].channel_details.channel;
+//     }
+//   }
+//   return n;
+// }
 
 void MeshcoreRepeater::loadChannelsFromSettings() {
   for (int i = 0; i < MAX_GROUP_CHANNELS; i++) {
@@ -174,30 +176,31 @@ void MeshcoreRepeater::loadChannelsFromSettings() {
   }
 }
 
-void MeshcoreRepeater::onGroupDataRecv(mesh::Packet *packet, uint8_t type,
-                                                 const mesh::GroupChannel &channel, uint8_t *data,
-                                                 size_t len) {
-  const uint8_t txt_type = data[4];
-  if (type == PAYLOAD_TYPE_GRP_TXT && len > 5 && (txt_type >> 2) == 0) {
-    uint32_t timestamp;
-    memcpy(&timestamp, data, 4);
-
-    // len peut dépasser la longueur d'origine (padding zéro) : on retermine
-    // la chaîne nous-mêmes.
-    data[len] = 0;
-    const auto text = (const char *)&data[5];
-
-    const MeshcoreChannelRegion* decoded_channel_region = nullptr;
-    for (const auto &i : channels) {
-      if (i.channel_details.channel.hash[0] == channel.hash[0]) {
-        decoded_channel_region = &i;
-        break;
-      }
-    }
-
-    LOG_D("MESH", "Received TXT '%s' for channel %u (%s)", text, (unsigned)channel.hash[0], decoded_channel_region != nullptr ? decoded_channel_region->channel_details.name : "" "-");
-  }
-}
+// Désactivé, voir searchChannelsByHash.
+// void MeshcoreRepeater::onGroupDataRecv(mesh::Packet *packet, uint8_t type,
+//                                                  const mesh::GroupChannel &channel, uint8_t *data,
+//                                                  size_t len) {
+//   const uint8_t txt_type = data[4];
+//   if (type == PAYLOAD_TYPE_GRP_TXT && len > 5 && (txt_type >> 2) == 0) {
+//     uint32_t timestamp;
+//     memcpy(&timestamp, data, 4);
+//
+//     // len peut dépasser la longueur d'origine (padding zéro) : on retermine
+//     // la chaîne nous-mêmes.
+//     data[len] = 0;
+//     const auto text = (const char *)&data[5];
+//
+//     const MeshcoreChannelRegion* decoded_channel_region = nullptr;
+//     for (const auto &i : channels) {
+//       if (i.channel_details.channel.hash[0] == channel.hash[0]) {
+//         decoded_channel_region = &i;
+//         break;
+//       }
+//     }
+//
+//     LOG_D("MESH", "Received TXT '%s' for channel %u (%s)", text, (unsigned)channel.hash[0], decoded_channel_region != nullptr ? decoded_channel_region->channel_details.name : "" "-");
+//   }
+// }
 
 MeshcoreChannelRegion *MeshcoreRepeater::addChannel(const uint8_t index,
   const char *name, const char *region) {
@@ -269,21 +272,22 @@ MeshcoreChannelRegion *MeshcoreRepeater::addChannel(const uint8_t index,
   return bridge_channel;
 }
 
-bool MeshcoreRepeater::getKeyFromRegion(const char *region_name, TransportKey &scope) {
-  memset(scope.key, 0, sizeof(scope.key));
-  if (strcmp(region_name, "*") == 0) {
-    return false; // use fallback
-  }
-  if (region_name[0] == '$') {
-    return false; // private region unsupported without keystore
-  }
-  char region_tag[32] = {};
-  if (region_name[0] == '#') {
-    StrHelper::strncpy(region_tag, region_name, sizeof(region_tag));
-  } else {
-    region_tag[0] = '#';
-    StrHelper::strncpy(&region_tag[1], region_name, sizeof(region_tag) - 1);
-  }
-  mesh::Utils::sha256(scope.key, sizeof(scope.key), (const uint8_t *)region_tag, strlen(region_tag));
-  return true;
-}
+// Jamais appelée : gardée pour un usage futur des régions de canal (à décommenter aussi dans le .h).
+// bool MeshcoreRepeater::getKeyFromRegion(const char *region_name, TransportKey &scope) {
+//   memset(scope.key, 0, sizeof(scope.key));
+//   if (strcmp(region_name, "*") == 0) {
+//     return false; // use fallback
+//   }
+//   if (region_name[0] == '$') {
+//     return false; // private region unsupported without keystore
+//   }
+//   char region_tag[32] = {};
+//   if (region_name[0] == '#') {
+//     StrHelper::strncpy(region_tag, region_name, sizeof(region_tag));
+//   } else {
+//     region_tag[0] = '#';
+//     StrHelper::strncpy(&region_tag[1], region_name, sizeof(region_tag) - 1);
+//   }
+//   mesh::Utils::sha256(scope.key, sizeof(scope.key), (const uint8_t *)region_tag, strlen(region_tag));
+//   return true;
+// }

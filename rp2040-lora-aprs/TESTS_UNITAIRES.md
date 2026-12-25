@@ -470,17 +470,9 @@ Travaux image de la tâche aprs (`imageUpdate`) : réception USB (`imagePut`) et
 | `test_ota_bad_frames_do_not_extend_session` | une trame OTA valide puis des trames au CRC faux en continu (silence raccourci à 500 ms) | la session se termine quand même en moins de 4 s : les trames mauvaises sont comptées mais ne prolongent pas l'écoute |
 
 ## test_misc_mesh
-Répéteur MeshCore : canaux par hash, commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh.
+Répéteur MeshCore : commandes `my`/`time`/`ver` passées à MeshCore, préférences radio et pont `meshRunCommand` vers la tâche mesh. Les 8 tests des canaux sont en commentaire, comme le décodage des messages de canaux (`MeshcoreRepeater.cpp`).
 | Test | But | Résultat attendu |
 |---|---|---|
-| `test_channel_hash_lookup` | recherche d'un canal par hash[0] (comparé à un oracle sha256 indépendant) | chaque canal configuré est trouvé une fois avec le bon hash ; un hash non configuré ne donne rien |
-| `test_public_channel_hash` | le canal « Public » doit avoir le hash MeshCore connu 0x11, quelle que soit la casse | 1 résultat pour 0x11 avec « Public » comme avec « pUbLiC » |
-| `test_empty_slot_never_matches_hash_zero` | un slot vide ne doit jamais répondre au hash 0 | 0 résultat pour le hash 0 (1 seulement si « alpha » a réellement ce hash) |
-| `test_hash_collision_and_max_matches` | deux canaux de même hash[0] et plafond `max_matches` | 2 résultats ; 1 avec max=1 ; 0 avec max=0 |
-| `test_reload_is_deferred_and_clears_removed` | le rechargement des canaux est différé jusqu'à `requestChannelReloadApply` (tâche mesh) | rien ne change avant l'Apply ; après, l'ancien canal disparaît et le nouveau existe ; un Apply sans nouvelle demande ne recharge pas |
-| `test_removed_slot_cleared_on_load` | un slot dont le nom est vidé est retiré au rechargement | 0 résultat pour l'ancien hash |
-| `test_channel_name_max_length_accepted` | nom de 31 caractères (maximum du tampon de 32) | canal trouvé par son hash |
-| `test_rx_group_text_does_not_crash` | réception d'un texte de groupe valide puis trop court | aucun plantage (`TEST_PASS`) |
 | `test_command_my_passthrough` | la commande `my ...` est transmise à la CLI du firmware | réponse commençant par « Uptime: » |
 | `test_command_my_with_prefix_and_spaces` | préfixe de corrélation `7f\|` et espaces de tête | réponse « 7f\|Uptime: ... » |
 | `test_command_my_reply_is_bounded` | réponse longue (`my list`) bornée à `CLI_RADIO_REPLY_MAX_LEN` | préfixe « ab\| » conservé, longueur <= `CLI_RADIO_REPLY_MAX_LEN` |

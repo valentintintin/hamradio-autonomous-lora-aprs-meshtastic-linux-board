@@ -95,13 +95,14 @@ public:
 protected:
     void onAdvertRecv(mesh::Packet* packet, const mesh::Identity& id, uint32_t timestamp, const uint8_t* app_data,
                       size_t app_data_len);
-    int searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) override;
-    void onGroupDataRecv(mesh::Packet* packet, uint8_t type, const mesh::GroupChannel& channel, uint8_t* data,
-                         size_t len) override;
+    // Décodage des messages de canaux désactivé, voir MeshcoreRepeater.cpp.
+    // int searchChannelsByHash(const uint8_t* hash, mesh::GroupChannel dest[], int max_matches) override;
+    // void onGroupDataRecv(mesh::Packet* packet, uint8_t type, const mesh::GroupChannel& channel, uint8_t* data,
+    //                      size_t len) override;
 
 private:
     MeshcoreChannelRegion* addChannel(uint8_t index, const char* name, const char* region);
-    bool getKeyFromRegion(const char* region_name, TransportKey& scope);
+    // bool getKeyFromRegion(const char* region_name, TransportKey& scope);
 
     MeshcoreChannelRegion channels[MAX_GROUP_CHANNELS] = {};
     volatile bool _reload_channels = false;

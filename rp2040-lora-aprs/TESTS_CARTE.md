@@ -5,7 +5,16 @@
 ### Dans le code
 
 - [x] Review du code touchant à FreeRtos (communication entre tâches, bloquages etc)
-- [ ] Fréquence CPU réduite pour consommer moins : à mesurer, tester l'APRS et la météo d'abord (48 ou 96 MHz)
+- [x] Fréquence CPU réduite pour consommer moins : abandonné, on reste à 133 MHz. Mesuré le 2026-12-25 avec `scripts/cpu_probe` **sur le Waveshare RP2040-LoRa alimenté en USB (5 V), radio en reset, sans FreeRTOS** : pas la carte finale, seuls les écarts de courant sont à retenir (phase de lecture, repos ou calcul, non notée)
+
+  | CPU | Annonce MeshCore (Ed25519) | Empreinte (SHA256) | Courant USB |
+  |---|---|---|---|
+  | 133 MHz | 380 ms | 0,28 ms | 35 mA |
+  | 96 MHz | 527 ms | 0,39 ms | 29 mA |
+  | 48 MHz | 1060 ms | 0,79 ms | 19 mA |
+
+  À 48 MHz, la tâche mesh serait bloquée plus d'une seconde par annonce nouvelle (un paquet reçu entre-temps peut être écrasé), pour environ 0,1 à 0,16 Ah/jour gagnés côté 12 V (estimation). À revoir seulement si le bilan solaire d'hiver l'exige : 96 MHz serait le compromis
+
 - [x] OTA radio FSK : avec un émetteur décalé de 8,5 kHz (testeur), rien n'est reçu à 50 kbit/s et moins. Cause probable, non vérifiée : déviation (`ImageFsk.cpp`) trop petite devant l'écart, le SX126x n'ayant pas de correction de fréquence en FSK (élargir le filtre seul ne suffirait pas). Avec un E22 à TCXO, seul 12 kbit/s resterait juste. Accepté tel quel : 100 kbit/s (défaut) suffit
 - [ ] APRS : « Radio hors RX depuis plus de 8000 ms » à chaque première rafale de balises (faux positif, `err_flags` reste levé dans `json`)
 

@@ -76,25 +76,19 @@ static void test_leading_spaces_are_ignored() {
   TEST_ASSERT_TRUE(has(tx_frames[0], ":Uptime:"));
 }
 
-static void test_unknown_command_gets_unknown_reply() {
-  handler.onAprsMessageReceived("F4XYZ", "frobnicate now");
-  pump(0);
-  TEST_ASSERT_EQUAL(1, tx_frames.size());
-  TEST_ASSERT_TRUE(has(tx_frames[0], ":Unknown: frobnicate now"));
-}
-
-static void test_unknown_reply_echo_truncated_to_30_chars() {
-  std::string longcmd = "zz" + std::string(100, 'a');
-  handler.onAprsMessageReceived("F4XYZ", longcmd.c_str());
-  pump(0);
-  TEST_ASSERT_EQUAL(1, tx_frames.size());
-  TEST_ASSERT_TRUE(has(tx_frames[0], (":Unknown: zz" + std::string(28, 'a')).c_str()));
-  TEST_ASSERT_FALSE(has(tx_frames[0], std::string(29, 'a').c_str()));
+// Sans réponse : deux stations automatiques se répondraient sans fin.
+static void test_unknown_command_gets_no_reply() {
+  const char* const messages[] = {"frobnicate now", "Unknown: frobnicate now", "", "     "};
+  for (const char* m : messages) {
+    handler.onAprsMessageReceived("F4XYZ", m);
+  }
+  pump(300);
+  TEST_ASSERT_EQUAL(0, tx_frames.size());
 }
 
 // Message plus long que le buffer interne (128) : pas de débordement, commande coupée.
 static void test_huge_message_does_not_overflow() {
-  std::string huge = "zz" + std::string(190, 'b');
+  std::string huge = "get " + std::string(190, 'b');
   handler.onAprsMessageReceived("F4XYZ", huge.c_str());
   pump(0);
   TEST_ASSERT_EQUAL(1, tx_frames.size());
@@ -105,19 +99,6 @@ static void test_recognized_command_with_empty_reply_sends_nothing() {
   handler.onAprsMessageReceived("F4XYZ", "help");
   pump(300);
   TEST_ASSERT_EQUAL(0, tx_frames.size());
-}
-
-static void test_empty_message_answers_unknown() {
-  handler.onAprsMessageReceived("F4XYZ", "");
-  pump(0);
-  TEST_ASSERT_EQUAL(1, tx_frames.size());
-  TEST_ASSERT_TRUE(has(tx_frames[0], ":Unknown:"));
-}
-
-static void test_only_spaces_message() {
-  handler.onAprsMessageReceived("F4XYZ", "     ");
-  pump(0);
-  TEST_ASSERT_EQUAL(1, tx_frames.size());
 }
 
 static void test_reply_length_bounded() {
@@ -310,12 +291,9 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_command_reply_sent_back_to_sender);
   RUN_TEST(test_leading_spaces_are_ignored);
-  RUN_TEST(test_unknown_command_gets_unknown_reply);
-  RUN_TEST(test_unknown_reply_echo_truncated_to_30_chars);
+  RUN_TEST(test_unknown_command_gets_no_reply);
   RUN_TEST(test_huge_message_does_not_overflow);
   RUN_TEST(test_recognized_command_with_empty_reply_sends_nothing);
-  RUN_TEST(test_empty_message_answers_unknown);
-  RUN_TEST(test_only_spaces_message);
   RUN_TEST(test_reply_length_bounded);
   RUN_TEST(test_reply_has_no_newline_in_aprs_frame);
   RUN_TEST(test_version_reply_whole_and_on_one_line);

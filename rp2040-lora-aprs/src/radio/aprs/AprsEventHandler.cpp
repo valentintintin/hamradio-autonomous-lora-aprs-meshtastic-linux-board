@@ -28,9 +28,9 @@ void AprsEventHandler::onAprsMessageReceived(const char* from, const char* messa
 
   char reply[CLI_RADIO_REPLY_MAX_LEN];
   reply[0] = '\0';
-  bool recognized = command_handler.execute(cmd, reply, sizeof(reply));
-  if (!recognized) {
-    snprintf(reply, sizeof(reply), "Unknown: %.30s", cmd);
+  if (!command_handler.execute(cmd, reply, sizeof(reply))) {
+    LOG_I(TAG, "Commande inconnue de %s: %s", from, cmd);
+    return;  // pas de réponse : deux stations automatiques se répondraient sans fin
   }
 
   // Un message APRS ne contient pas de saut de ligne (réponses à plusieurs lignes : version, list).

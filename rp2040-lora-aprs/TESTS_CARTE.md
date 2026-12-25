@@ -216,7 +216,7 @@ qui émet à vide peut griller.
 - [x] `?APRSS` → statut ; `?APRSD` → `Directs=…` (stations entendues sans digipeater, 30 min) ; `?APRSH INDICATIF` → `INDICATIF HEARD: n n . …` (8 dernières heures), suivi de la position de la station en objet si elle en a émis une ; rien à dire → silence
 - [x] Message `:F4HVV-15 :version{12` → « ack12 » puis réponse avec la version ; sans `{id` → réponse sans ack
 - [x] Message pour un autre indicatif → pas exécuté, digipeaté s'il a un chemin
-- [x] Commande distante inconnue → réponse « Unknown: … » ; `help` à distance → aucune réponse
+- [ ] Commande distante inconnue avec `{id` → un seul ack, aucune réponse, log « Commande inconnue de … » ; `help` à distance → aucune réponse
 - [x] Commandes distantes : `get aprs.callsign`, `set aprs.comment X` (« … (non sauvé) »), `save`, `relay 2 off`, `uptime`, `freemem`, `beacon`, `wx`, `history`, `eventlog` → réponses reçues
 - [x] `reboot` à distance → réponse reçue AVANT le redémarrage (délai 10 s)
 - [x] `list` à distance (réponse > 100 car.) → tronquée proprement, pas de plantage ; réponse > 67 car. : vérifier ce que reçoit le poste

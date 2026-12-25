@@ -156,12 +156,9 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 |---|---|---|
 | `test_command_reply_sent_back_to_sender` | une commande reçue répond à l'expéditeur | 1 trame `::F4XYZ-7  :Uptime:` |
 | `test_leading_spaces_are_ignored` | espaces avant la commande | commande reconnue, réponse `Uptime` |
-| `test_unknown_command_gets_unknown_reply` | commande inconnue | réponse `Unknown: frobnicate now` |
-| `test_unknown_reply_echo_truncated_to_30_chars` | écho de la commande inconnue borné | 30 caractères d'écho au plus |
+| `test_unknown_command_gets_no_reply` | commande inconnue, réponse « Unknown » d'une autre carte, message vide ou d'espaces : pas de boucle entre stations automatiques | rien émis |
 | `test_huge_message_does_not_overflow` | message plus long que le buffer interne (128) | pas de débordement, 1 réponse |
 | `test_recognized_command_with_empty_reply_sends_nothing` | `help` n'a pas de réponse distante | rien émis |
-| `test_empty_message_answers_unknown` | message vide | réponse `Unknown:` |
-| `test_only_spaces_message` | message d'espaces | 1 réponse |
 | `test_reply_length_bounded` | longueur de la réponse à `get` | 1 trame de moins de 200 octets |
 | `test_reply_has_no_newline_in_aprs_frame` | pas de saut de ligne dans un message APRS | ni `\n` ni `\r` dans la trame |
 | `test_version_reply_whole_and_on_one_line` | `version` par APRS | réponse entière (sous la limite radio), sur une seule ligne |

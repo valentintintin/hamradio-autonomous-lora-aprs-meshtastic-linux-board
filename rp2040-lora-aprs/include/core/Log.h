@@ -57,28 +57,6 @@ inline const char* logUptime(char* buf, size_t len) {
 #define LOG_D(tag, fmt, ...) LOG_MSG(LOG_DEBUG, tag, fmt, ##__VA_ARGS__)
 #define LOG_T(tag, fmt, ...) LOG_MSG(LOG_TRACE, tag, fmt, ##__VA_ARGS__)
 
-inline LogLevel parseLogLevel(const char* s) {
-  if (strcmp(s, "error") == 0 || strcmp(s, "1") == 0) {
-    return LOG_ERROR;
-  }
-  if (strcmp(s, "warn") == 0 || strcmp(s, "2") == 0) {
-    return LOG_WARN;
-  }
-  if (strcmp(s, "info") == 0 || strcmp(s, "3") == 0) {
-    return LOG_INFO;
-  }
-  if (strcmp(s, "debug") == 0 || strcmp(s, "4") == 0) {
-    return LOG_DEBUG;
-  }
-  if (strcmp(s, "trace") == 0 || strcmp(s, "5") == 0) {
-    return LOG_TRACE;
-  }
-  if (strcmp(s, "none") == 0 || strcmp(s, "0") == 0) {
-    return LOG_NONE;
-  }
-  return LOG_INFO;
-}
-
 inline const char* logLevelName(LogLevel lvl) {
   switch (lvl) {
     case LOG_NONE:  return "none";

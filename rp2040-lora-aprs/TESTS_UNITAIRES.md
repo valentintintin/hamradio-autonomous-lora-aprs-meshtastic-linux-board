@@ -318,8 +318,7 @@ Journalisation (`core/Log.h`) : horodatage d'uptime, conversion des niveaux et f
 | `test_uptime_uses_utc_date` | la date est en UTC, années bissextiles comprises | 1700000000 donne `2023-11-14T22:13:20 up `, 951782400 donne `2000-02-29T00:00:00 up ` |
 | `test_uptime_hms_fields_are_numeric` | partie uptime lisible | ` up h:m:s` analysable en trois entiers, minutes et secondes < 60 |
 | `test_uptime_small_buffer_no_overflow` | tampon trop court | pour toute taille de 1 à 39 : chaîne terminée dans le tampon, aucun octet écrit au-delà |
-| `test_parse_log_level` | analyse des niveaux par nom ou chiffre | `none/0`, `error/1`, `warn/2`, `info`, `debug/4`, `trace/5` reconnus ; valeur inconnue, vide ou `6` : repli sur info |
-| `test_level_names_roundtrip` | noms et préfixes de niveau | `parseLogLevel(logLevelName(l)) == l` pour chaque niveau ; niveau inconnu : `?` ; préfixes `E W I D T` |
+| `test_level_names` | noms et préfixes de niveau | `none` à `trace` ; niveau inconnu : `?` ; préfixes `E W I D T` |
 | `test_log_level_filtering_evaluates_nothing` | un niveau au-dessus du seuil n'évalue même pas ses arguments | à WARN, `LOG_I`/`LOG_D` n'évaluent rien ; à NONE, `LOG_E` non plus ; à TRACE, `LOG_T` est évalué |
 
 ## test_eeprom_ring

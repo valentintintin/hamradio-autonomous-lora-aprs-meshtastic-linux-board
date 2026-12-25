@@ -51,28 +51,9 @@ static void test_uptime_small_buffer_no_overflow() {
   }
 }
 
-static void test_parse_log_level() {
-  TEST_ASSERT_EQUAL(LOG_NONE, parseLogLevel("none"));
-  TEST_ASSERT_EQUAL(LOG_NONE, parseLogLevel("0"));
-  TEST_ASSERT_EQUAL(LOG_ERROR, parseLogLevel("error"));
-  TEST_ASSERT_EQUAL(LOG_ERROR, parseLogLevel("1"));
-  TEST_ASSERT_EQUAL(LOG_WARN, parseLogLevel("warn"));
-  TEST_ASSERT_EQUAL(LOG_WARN, parseLogLevel("2"));
-  TEST_ASSERT_EQUAL(LOG_INFO, parseLogLevel("info"));
-  TEST_ASSERT_EQUAL(LOG_DEBUG, parseLogLevel("debug"));
-  TEST_ASSERT_EQUAL(LOG_DEBUG, parseLogLevel("4"));
-  TEST_ASSERT_EQUAL(LOG_TRACE, parseLogLevel("trace"));
-  TEST_ASSERT_EQUAL(LOG_TRACE, parseLogLevel("5"));
-  // valeur inconnue : repli sur info
-  TEST_ASSERT_EQUAL(LOG_INFO, parseLogLevel("garbage"));
-  TEST_ASSERT_EQUAL(LOG_INFO, parseLogLevel(""));
-  TEST_ASSERT_EQUAL(LOG_INFO, parseLogLevel("6"));
-}
-
-static void test_level_names_roundtrip() {
-  for (int l = LOG_NONE; l <= LOG_TRACE; l++) {
-    TEST_ASSERT_EQUAL(l, parseLogLevel(logLevelName((LogLevel)l)));
-  }
+static void test_level_names() {
+  TEST_ASSERT_EQUAL_STRING("none", logLevelName(LOG_NONE));
+  TEST_ASSERT_EQUAL_STRING("trace", logLevelName(LOG_TRACE));
   TEST_ASSERT_EQUAL_STRING("?", logLevelName((LogLevel)42));
   TEST_ASSERT_EQUAL_STRING("E", logLevelPrefix(LOG_ERROR));
   TEST_ASSERT_EQUAL_STRING("W", logLevelPrefix(LOG_WARN));
@@ -102,8 +83,7 @@ int main() {
   RUN_TEST(test_uptime_uses_utc_date);
   RUN_TEST(test_uptime_hms_fields_are_numeric);
   RUN_TEST(test_uptime_small_buffer_no_overflow);
-  RUN_TEST(test_parse_log_level);
-  RUN_TEST(test_level_names_roundtrip);
+  RUN_TEST(test_level_names);
   RUN_TEST(test_log_level_filtering_evaluates_nothing);
   return UNITY_END();
 }

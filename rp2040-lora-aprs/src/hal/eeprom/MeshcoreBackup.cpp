@@ -1,5 +1,6 @@
 #include "hal/eeprom/MeshcoreBackup.h"
 #include "core/Log.h"
+#include <crc32.h>
 #include <helpers/RegionMap.h>
 #include <string.h>
 
@@ -12,17 +13,6 @@ static_assert(MAX_REGION_ENTRIES == 32, "MC_BACKUP_REGIONS_MAX dimensionné pour
 static const size_t kRegionHdr = 10;
 static const size_t kRegionRec = sizeof(RegionEntry);
 static const size_t kRegionPad = 128;
-
-uint32_t mcBackupCrc32(const uint8_t* data, size_t len) {
-  uint32_t crc = 0xFFFFFFFF;
-  for (size_t i = 0; i < len; i++) {
-    crc ^= data[i];
-    for (int k = 0; k < 8; k++) {
-      crc = (crc >> 1) ^ (0xEDB88320 & (0 - (crc & 1)));
-    }
-  }
-  return ~crc;
-}
 
 bool MeshcoreBackup::readHeader(McBackupHeader& h) {
   if (!_eeprom->read(MESHCORE_BACKUP_ADDR, (uint8_t*)&h, sizeof(h))) {
@@ -108,7 +98,7 @@ int MeshcoreBackup::sync(fs::FS& fs) {
     if (len <= 0) {
       continue;  // fichier absent ou illisible : on garde la copie existante
     }
-    const uint32_t crc = mcBackupCrc32(_buf, len);
+    const uint32_t crc = crc32_ieee(0, _buf, len);
     if (h.block[i].len == len && h.block[i].crc == crc) {
       continue;
     }
@@ -145,7 +135,7 @@ int MeshcoreBackup::restoreMissing(fs::FS& fs) {
       continue;
     }
     if (!_eeprom->read(MESHCORE_BACKUP_ADDR + kMcBackupBlockOffset[i], _buf, len) ||
-        mcBackupCrc32(_buf, len) != h.block[i].crc) {
+        crc32_ieee(0, _buf, len) != h.block[i].crc) {
       LOG_W("MESH", "Copie EEPROM de %s invalide (CRC), ignorée", kPaths[i]);
       continue;
     }

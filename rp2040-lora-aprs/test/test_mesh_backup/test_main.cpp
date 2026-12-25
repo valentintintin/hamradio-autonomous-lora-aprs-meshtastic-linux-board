@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string>
 #include <LittleFS.h>
+#include <crc32.h>
 #include <helpers/CommonCLI.h>
 #include "hal/eeprom/MeshcoreBackup.h"
 #include "hal/eeprom/TelemetryHistory.h"
@@ -135,6 +136,27 @@ static void test_littlefs_file_wins_over_eeprom() {
 }
 
 // CRC invalide : le bloc abîmé est ignoré, les autres sont restaurés.
+// Calcul des anciens firmwares : les CRC déjà écrits en EEPROM (réglages et copie MeshCore) doivent rester valables.
+static uint32_t oldBackupCrc32(const uint8_t* data, size_t len) {
+  uint32_t crc = 0xFFFFFFFF;
+  for (size_t i = 0; i < len; i++) {
+    crc ^= data[i];
+    for (int k = 0; k < 8; k++) {
+      crc = (crc >> 1) ^ (0xEDB88320 & (0 - (crc & 1)));
+    }
+  }
+  return ~crc;
+}
+
+static void test_crc_same_as_older_firmwares() {
+  uint8_t data[300];
+  for (size_t i = 0; i < sizeof(data); i++) data[i] = (uint8_t)(i * 37 + (i >> 3));
+  for (size_t len = 0; len <= sizeof(data); len++) {
+    TEST_ASSERT_EQUAL_HEX32(oldBackupCrc32(data, len), crc32_ieee(0, data, len));
+  }
+  TEST_ASSERT_EQUAL_HEX32(0xCBF43926, crc32_ieee(0, (const uint8_t*)"123456789", 9));  // valeur connue du CRC-32
+}
+
 static void test_invalid_crc_is_ignored() {
   fillAll();
   meshcore_backup.sync(LittleFS);
@@ -273,6 +295,7 @@ int main() {
   RUN_TEST(test_regions_max_entries_fit_block);
   RUN_TEST(test_roundtrip_after_littlefs_wipe);
   RUN_TEST(test_littlefs_file_wins_over_eeprom);
+  RUN_TEST(test_crc_same_as_older_firmwares);
   RUN_TEST(test_invalid_crc_is_ignored);
   RUN_TEST(test_blank_or_invalidated_eeprom_restores_nothing);
   RUN_TEST(test_no_rewrite_when_unchanged);

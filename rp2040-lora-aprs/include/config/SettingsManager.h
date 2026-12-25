@@ -5,6 +5,7 @@
 #include "core/Log.h"
 #include "hal/eeprom/M24M01Hal.h"
 #include "hal/eeprom/MeshcoreBackup.h"
+#include <crc32.h>
 #include <string.h>
 
 // Priorité de chargement : LittleFS → EEPROM → défauts. Les deux copies contiennent le même texte (SettingsCodec.h).
@@ -82,7 +83,7 @@ private:
       return false;
     }
     if (!_eeprom->read(SETTINGS_EEPROM_ADDR + sizeof(h), (uint8_t*)text(), h.len) ||
-        mcBackupCrc32((const uint8_t*)text(), h.len) != h.crc) {
+        crc32_ieee(0, (const uint8_t*)text(), h.len) != h.crc) {
       return false;
     }
     text()[h.len] = '\0';
@@ -92,7 +93,7 @@ private:
   // Comparaison octet à octet (par morceaux) plutôt que sur le seul CRC : évite l'usure si rien n'a changé.
   // Le texte (len octets) est déjà dans _buf (encode) : on pose l'en-tête devant.
   bool saveToEeprom(int len) {
-    SettingsEepromHeader h{SETTINGS_EEPROM_MAGIC, (uint16_t)len, mcBackupCrc32((const uint8_t*)text(), len)};
+    SettingsEepromHeader h{SETTINGS_EEPROM_MAGIC, (uint16_t)len, crc32_ieee(0, (const uint8_t*)text(), len)};
     memcpy(_buf, &h, sizeof(h));
     const size_t total = sizeof(h) + len;
     uint8_t chunk[64];

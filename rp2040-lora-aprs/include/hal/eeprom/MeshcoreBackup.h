@@ -48,8 +48,6 @@ static_assert(kMcBackupBlockOffset[MC_BLOCK_REGIONS] + MC_BACKUP_REGIONS_MAX <= 
               "la copie MeshCore déborde de sa zone");
 static_assert(MESHCORE_BACKUP_BYTES % 256 == 0, "zone alignée sur les pages de l'EEPROM");
 
-uint32_t mcBackupCrc32(const uint8_t* data, size_t len);
-
 class MeshcoreBackup {
 public:
   explicit MeshcoreBackup(M24M01Hal& eeprom) : _eeprom(&eeprom) {}

@@ -420,6 +420,7 @@ Copie de secours MeshCore en EEPROM (`MeshcoreBackup`) : identité, prefs et ré
 | `test_regions_max_entries_fit_block` | le nombre maximal de régions tient dans son bloc | seul le bloc régions est écrit (1), puis restauré octet pour octet |
 | `test_roundtrip_after_littlefs_wipe` | aller-retour après perte de LittleFS | 3 blocs sauvés, 3 restaurés, mêmes octets d'identité, prefs et régions |
 | `test_littlefs_file_wins_over_eeprom` | le fichier présent fait foi | un fichier modifié n'est pas écrasé ; seul le fichier manquant est restauré (1) |
+| `test_crc_same_as_older_firmwares` | `crc32_ieee` comparé au calcul des anciens firmwares, longueurs 0 à 300 | CRC identiques, et `0xCBF43926` pour « 123456789 » : l'EEPROM déjà écrite reste lisible |
 | `test_invalid_crc_is_ignored` | bloc EEPROM abîmé | CRC invalide : bloc ignoré (prefs absentes), les 2 autres restaurés |
 | `test_blank_or_invalidated_eeprom_restores_nothing` | EEPROM vierge ou copie invalidée | 0 restauré, fichier toujours absent |
 | `test_no_rewrite_when_unchanged` | limiter l'usure de l'EEPROM | copie identique : 0 écriture ; un seul fichier modifié : un seul bloc réécrit |

@@ -131,6 +131,7 @@ static void test_pulse_returns_to_inverse_level() {
 }
 
 static void test_pulse_high_during_delay() {
+  TEST_ASSERT_TRUE(relay_expander.writeOutputPort(0, 0));  // le pilote retient les niveaux du test précédent
   std::atomic<uint16_t> mid{0};
   std::thread t([&] { delay(30); mid = out(); });
   TEST_ASSERT_TRUE(relay_expander.pulsePin(2, true, 80));

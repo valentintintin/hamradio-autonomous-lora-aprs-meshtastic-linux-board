@@ -87,6 +87,13 @@ static void test_pulse_uses_set_line_for_on_and_reset_line_for_off() {
   }
 }
 
+static void test_coil_released_when_return_write_glitches() {
+  SimWorld::instance().tca9555_fail_mask = 0b110;  // départ écrit, deux premiers retours au repos ratés
+  TEST_ASSERT_TRUE(hal->setState(0, true));
+  TEST_ASSERT_EQUAL_HEX16_MESSAGE(0, tcaOut(), "bobine restée alimentée");
+  TEST_ASSERT_TRUE(hal->getState(0));
+}
+
 static void test_out_of_range_index_does_nothing() {
   Sampler s;
   TEST_ASSERT_FALSE(hal->setState(RELAY_COUNT, true));
@@ -315,6 +322,7 @@ int main() {
   event_log_history.begin();
   UNITY_BEGIN();
   RUN_TEST(test_pulse_uses_set_line_for_on_and_reset_line_for_off);
+  RUN_TEST(test_coil_released_when_return_write_glitches);
   RUN_TEST(test_out_of_range_index_does_nothing);
   RUN_TEST(test_failed_pulse_leaves_state_and_scratch_unchanged);
   RUN_TEST(test_scratch_tracks_state_and_low_voltage_flag);

@@ -193,6 +193,7 @@ qui émet à vide peut griller.
 - [x] Booléens de télémétrie APRS WiFi/Cam/Pi = états des relais 1/2/3
 - [ ] Relais 1 coupé par sous-tension, `relay 1 auto`, puis tension remontée au-dessus de `restore_mv` → relais 1 rallumé
 - [ ] SDA de Wire1 (GP26) à la masse pendant la mise sous tension, relâché ensuite → sous ~60 s « Relais (TCA9555) récupérés après échec au boot », chaque relais dans son état `boot_on` (multimètre)
+- [ ] SDA de Wire1 à la masse un bref instant pendant une impulsion (analyseur logique) → ligne set/reset revenue à 0, aucune autre ligne ne monte
 
 ### 8. APRS 433 MHz
 

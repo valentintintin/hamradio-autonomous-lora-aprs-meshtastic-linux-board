@@ -18,6 +18,9 @@ public:
   bool pulsePin(uint8_t pin, bool level, uint16_t ms);
 
 private:
+  bool writeOutputBit(uint8_t pin, bool level);
+
   I2CBus* _bus;
   TCA9555 _tca;
+  uint16_t _output = 0;  // dernier niveau demandé de chaque sortie
 };

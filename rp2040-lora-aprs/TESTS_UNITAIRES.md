@@ -580,6 +580,7 @@ Choix de la tension batterie dans `energyUpdate`, observé par la coupure sous-t
 | Test | But | Résultat attendu |
 |---|---|---|
 | `test_pulse_uses_set_line_for_on_and_reset_line_for_off` | allumer pulse la ligne paire (set), éteindre la ligne impaire (reset), pour chaque relais | seule la bonne broche (`1 << (2*i + (on ? 0 : 1))`) est vue haute, sortie revenue à 0, `getState` correspond |
+| `test_coil_released_when_return_write_glitches` | deux retours au repos ratés après une impulsion | `setState` vrai, sortie revenue à 0 au 3e essai (bobine non alimentée) |
 | `test_out_of_range_index_does_nothing` | index de relais hors plage | `setState` faux, aucune impulsion, `getState` faux |
 | `test_failed_pulse_leaves_state_and_scratch_unchanged` | impulsion en échec (TCA absent) | `setState` faux ; état, drapeau de coupure et scratch inchangés |
 | `test_scratch_tracks_state_and_low_voltage_flag` | le scratch reflète l'état des relais et le drapeau de sous-tension | allumés 0 et 2 : 0x05 ; coupure sous-tension du relais 2 : 0x01 \| bit 10 ; rallumage : 0x05 |

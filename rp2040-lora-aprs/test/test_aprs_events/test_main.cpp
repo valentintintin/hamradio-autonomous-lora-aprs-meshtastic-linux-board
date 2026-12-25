@@ -237,6 +237,18 @@ static void test_weather_outside_overrides_and_converts_units() {
   TEST_ASSERT_UINT16_WITHIN(1, 100, w.rain24HourHundredthsOfAnInch);
 }
 
+// La station transmet -1 quand elle n'a pas la mesure : envoyé tel quel, il deviendrait 65535 degrés et 100 %.
+static void test_weather_missing_wind_dir_and_humidity_not_sent() {
+  telemetry.weather_outside.is_valid = true;
+  telemetry.weather_outside.base.humidity = -1.0f;
+  telemetry.weather_outside.wind_dir_deg = -1;
+  aprs::Weather w;
+  handler.fillWeatherData(w);
+  TEST_ASSERT_FALSE(w.useHumidity);
+  TEST_ASSERT_FALSE(w.useWindDirection);
+  TEST_ASSERT_TRUE(w.useTemperature);
+}
+
 // ---------- fillStatusText ----------
 
 static std::string status() {
@@ -308,6 +320,7 @@ int main() {
   RUN_TEST(test_weather_station_without_bme);
   RUN_TEST(test_weather_negative_temperature);
   RUN_TEST(test_weather_outside_overrides_and_converts_units);
+  RUN_TEST(test_weather_missing_wind_dir_and_humidity_not_sent);
   RUN_TEST(test_status_unknown_without_charger_or_soc);
   RUN_TEST(test_status_levels_with_hysteresis);
   RUN_TEST(test_status_unk_does_not_reset_level);

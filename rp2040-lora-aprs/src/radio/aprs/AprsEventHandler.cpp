@@ -77,11 +77,11 @@ void AprsEventHandler::fillWeatherData(aprs::Weather& weather) {
 
   if (telemetry.weather_outside.is_valid) {
     weather.useTemperature = true;
-    weather.useHumidity = true;
+    weather.useHumidity = telemetry.weather_outside.base.humidity >= 0;  // -1 : la station n'a pas la mesure
     weather.temperatureFahrenheit = (int16_t)lroundf(telemetry.weather_outside.base.temperature_c * 1.8f + 32.0f);
     weather.humidity = (uint8_t)telemetry.weather_outside.base.humidity;
 
-    weather.useWindDirection = true;
+    weather.useWindDirection = telemetry.weather_outside.wind_dir_deg >= 0;  // idem
     weather.windDirectionDegrees = (uint16_t)telemetry.weather_outside.wind_dir_deg;
 
     weather.useWindSpeed = true;

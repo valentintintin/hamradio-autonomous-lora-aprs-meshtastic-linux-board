@@ -169,6 +169,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_weather_station_without_bme` | station météo seule | température et humidité de la station, pas de pression |
 | `test_weather_negative_temperature` | conversion et arrondi d'une température négative | -10 °C donne 14 °F ; -20,5 °C donne -5 °F (arrondi, pas tronqué) |
 | `test_weather_outside_overrides_and_converts_units` | la station extérieure prime et ses unités sont converties | 23 °F, 80 %, pression intérieure 1000, vent 270 deg, 22 mph, rafale 44 mph, pluie environ 100 centièmes de pouce |
+| `test_weather_missing_wind_dir_and_humidity_not_sent` | direction du vent et humidité absentes (-1) dans la trame de la station | champs non envoyés ; la température l'est toujours |
 | `test_status_unknown_without_charger_or_soc` | pas de chargeur ou SOC illisible | `UNK` |
 | `test_status_levels_with_hysteresis` | niveaux OK/LOW/CRIT avec hystérésis | seuils 30 et 15, retour à OK à 35, passage direct OK-CRIT et CRIT-OK |
 | `test_status_unk_does_not_reset_level` | un `UNK` ne remet pas le niveau à zéro | l'hystérésis CRIT est conservée après un passage par `UNK` |

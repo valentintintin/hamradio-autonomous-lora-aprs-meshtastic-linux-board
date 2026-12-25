@@ -99,6 +99,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_oversized_frame_does_not_overflow` | trame de 255 octets | pas de débordement ; toute trame émise reste dans `APRS_MAX_PACKET_SIZE` |
 | `test_rx_buffer_not_nul_terminated` | buffer radio sans NUL final | lecture limitée à la longueur reçue : 1 trame remontée |
 | `test_message_for_us_acked_and_dispatched` | message pour nous avec numéro | message remonté (source, texte) et `ack123` émis vers l'expéditeur |
+| `test_message_duplicate_acked_and_dispatched_once` | même message reçu en direct puis par un digipeater | 1 message remonté et 1 ACK ; un nouveau numéro ou un autre SSID est traité normalement |
 | `test_message_ack_5_chars` | numéro de message de 5 caractères | `ack12345` émis |
 | `test_message_without_id_no_ack` | message sans numéro | remonté, aucun ACK |
 | `test_message_destination_case_insensitive` | destinataire en minuscules | remonté et acquitté |

@@ -249,6 +249,21 @@ static void test_message_for_us_acked_and_dispatched() {
   TEST_ASSERT_TRUE(has(tx_frames[0], "::F4XYZ    :ack123"));
 }
 
+// Copie arrivée par un digipeater, ou renvoi rapide : ni second ACK, ni seconde exécution.
+static void test_message_duplicate_acked_and_dispatched_once() {
+  rx("F4XYZ>APRS,WIDE2-2::F4ABC-1  :beacon{1");
+  rx("F4XYZ>APRS,F4AAA*,WIDE2-1::F4ABC-1  :beacon{1");
+  pump(300);
+  TEST_ASSERT_EQUAL(1, cb.msgs.size());
+  TEST_ASSERT_EQUAL(1, tx_frames.size());
+
+  rx("F4XYZ>APRS::F4ABC-1  :beacon{2");    // nouveau numéro : nouvelle demande
+  rx("F4XYZ-7>APRS::F4ABC-1  :beacon{1");  // autre station
+  pump(300);
+  TEST_ASSERT_EQUAL(3, cb.msgs.size());
+  TEST_ASSERT_EQUAL(3, tx_frames.size());
+}
+
 static void test_message_ack_5_chars() {
   rx("F4XYZ>APRS::F4ABC-1  :hello{12345");
   pump(300);
@@ -678,6 +693,7 @@ int main() {
   RUN_TEST(test_oversized_frame_does_not_overflow);
   RUN_TEST(test_rx_buffer_not_nul_terminated);
   RUN_TEST(test_message_for_us_acked_and_dispatched);
+  RUN_TEST(test_message_duplicate_acked_and_dispatched_once);
   RUN_TEST(test_message_ack_5_chars);
   RUN_TEST(test_message_without_id_no_ack);
   RUN_TEST(test_message_destination_case_insensitive);

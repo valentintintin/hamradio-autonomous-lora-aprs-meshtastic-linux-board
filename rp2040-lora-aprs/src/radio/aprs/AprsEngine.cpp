@@ -537,6 +537,13 @@ void AprsEngine::onAprsPacketReceived(const uint8_t* data, uint8_t len, float rs
     aprs::Message message;
     if (aprs::decodeMessage(_rx_pkt, message) &&
         strcasecmp(message.destination, settings.aprs.callsign) == 0) {
+      // Même message par un autre chemin (digipeater) ou renvoyé aussitôt : une seule exécution, un seul ACK.
+      const uint32_t now = millis();
+      const uint32_t hash = _dedup.hash(_rx_pkt);
+      if (_dedup.isDuplicate(hash, now)) {
+        return;
+      }
+      _dedup.remember(hash, now);
 
       if (message.ackToConfirm[0]) {
         sendAck(_rx_pkt.source, message.ackToConfirm);

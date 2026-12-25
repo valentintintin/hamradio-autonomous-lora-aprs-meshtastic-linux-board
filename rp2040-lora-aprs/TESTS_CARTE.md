@@ -217,6 +217,7 @@ qui émet à vide peut griller.
 - [x] Message `:F4HVV-15 :version{12` → « ack12 » puis réponse avec la version ; sans `{id` → réponse sans ack
 - [x] Message pour un autre indicatif → pas exécuté, digipeaté s'il a un chemin
 - [ ] Commande distante inconnue avec `{id` → un seul ack, aucune réponse, log « Commande inconnue de … » ; `help` à distance → aucune réponse
+- [ ] Même message `:F4HVV-15 :beacon{21` deux fois en < 30 s → un seul ack, une seule balise ; avec `{22` → de nouveau ack et balise
 - [x] Commandes distantes : `get aprs.callsign`, `set aprs.comment X` (« … (non sauvé) »), `save`, `relay 2 off`, `uptime`, `freemem`, `beacon`, `wx`, `history`, `eventlog` → réponses reçues
 - [x] `reboot` à distance → réponse reçue AVANT le redémarrage (délai 10 s)
 - [x] `list` à distance (réponse > 100 car.) → tronquée proprement, pas de plantage ; réponse > 67 car. : vérifier ce que reçoit le poste

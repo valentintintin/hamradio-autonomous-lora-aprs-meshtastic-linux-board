@@ -41,7 +41,7 @@ RP2040 (Pico W, arduino-pico) avec FreeRTOS SMP sur 2 cœurs.
 | `src/tasks/` | Une tâche FreeRTOS par fichier (`task_*.cpp`) |
 | `src/aprs/`, `include/aprs/` | Moteur APRS, dispatcher et travaux de la radio 433, dédoublonnage |
 | `src/mesh/`, `include/mesh/` | Intégration MeshCore (`MeshcoreRepeater`) |
-| `src/cli/` | `CommandHandler` : CLI série, aussi appelée par APRS et MeshCore |
+| `src/cli/` | `CommandHandler` : CLI série, aussi appelée par APRS et MeshCore ; ses commandes par thème dans `Command*.cpp` |
 | `src/net/`, `include/net/` | Ethernet : telnet (23), HTTP (80), page web ; tout tourne dans la tâche cli |
 | `src/config/`, `include/config/` | `Settings` (struct), `SettingsRegistry` (clés `set`/`get`, bornes) |
 | `include/hal/`, `src/hal/` | Pilotes : EEPROM et historiques circulaires, relais, GPIO, chargeurs, capteurs, I2C |
@@ -129,6 +129,13 @@ Plusieurs builds en parallèle : préfixer par `PLATFORMIO_BUILD_DIR=<dossier pr
 
 ## Règles de travail
 
+- **L'utilisateur garde le contrôle du code** :
+  - Avant de coder, expliquer en quelques lignes le problème, les fichiers touchés et le risque, puis attendre son accord.
+  - Un seul sujet à la fois. Montrer le diff et attendre son accord avant de commiter, sauf s'il demande d'enchaîner.
+    S'il ne comprend pas un diff, simplifier le code.
+  - Un défaut trouvé en route se signale, il ne se corrige pas sans accord.
+  - Un déplacement de code se commite seul, sans changement de comportement.
+  - Il fait lui-même les essais au banc : lui préparer la liste (`TESTS_CARTE.md`) avec le résultat attendu.
 - **Avant chaque commit** : les deux builds et `pio test -e native_test` passent.
 - **Commits** : un commit par correction, message en français `Zone : résumé court`, puis 2 à 5 lignes (problème,
   scénario concret, correctif). Toujours `git commit -m "..." -- <fichiers>` : l'utilisateur garde parfois des

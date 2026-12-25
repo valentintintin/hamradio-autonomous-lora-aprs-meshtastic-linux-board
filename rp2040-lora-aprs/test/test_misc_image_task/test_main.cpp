@@ -224,9 +224,9 @@ static void test_ota_fsk_receive_counts_frames() {
   injectRx(0, 3, -70.0f);
   injectCrcError();
   injectRx(2, 3, -90.0f);
-  injectRx(1, 3, -80.0f);
   TEST_ASSERT_NULL(otaRequestReceive(false, 0));
   TEST_ASSERT_EQUAL_STRING("Opération image en cours", otaRequestReceive(true, 0));
+  injectRx(1, 3, -80.0f);  // dernière trame après le refus : sinon la session peut se terminer avant la 2e demande
   TEST_ASSERT_TRUE_MESSAGE(waitStat("OTA FSK : 3/3 trames, 1 mauvaises, RSSI min -90 dBm\n"), otaStat().c_str());
 }
 

@@ -168,7 +168,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_weather_inside_gives_pressure_only` | station muette : le BME280 (dans le boîtier) ne donne que la pression | pression arrondie (1014), ni température ni humidité, pas de vent ni pluie |
 | `test_weather_without_any_sensor` | ni BME280 ni station | aucun champ température, humidité, pression |
 | `test_weather_station_without_bme` | station météo seule | température et humidité de la station, pas de pression |
-| `test_weather_negative_temperature` | conversion d'une température négative | -10 °C donne 14 °F |
+| `test_weather_negative_temperature` | conversion et arrondi d'une température négative | -10 °C donne 14 °F ; -20,5 °C donne -5 °F (arrondi, pas tronqué) |
 | `test_weather_outside_overrides_and_converts_units` | la station extérieure prime et ses unités sont converties | 23 °F, 80 %, pression intérieure 1000, vent 270 deg, 22 mph, rafale 44 mph, pluie environ 100 centièmes de pouce |
 | `test_status_unknown_without_charger_or_soc` | pas de chargeur ou SOC illisible | `UNK` |
 | `test_status_levels_with_hysteresis` | niveaux OK/LOW/CRIT avec hystérésis | seuils 30 et 15, retour à OK à 35, passage direct OK-CRIT et CRIT-OK |

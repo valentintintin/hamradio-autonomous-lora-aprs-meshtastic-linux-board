@@ -207,6 +207,10 @@ static void test_weather_negative_temperature() {
   aprs::Weather w;
   handler.fillWeatherData(w);
   TEST_ASSERT_EQUAL(14, w.temperatureFahrenheit);
+
+  telemetry.weather_outside.base.temperature_c = -20.5f;  // -4,9 °F : arrondi, pas tronqué
+  handler.fillWeatherData(w);
+  TEST_ASSERT_EQUAL(-5, w.temperatureFahrenheit);
 }
 
 static void test_weather_outside_overrides_and_converts_units() {

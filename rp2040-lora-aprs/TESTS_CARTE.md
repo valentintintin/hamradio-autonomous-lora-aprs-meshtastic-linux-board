@@ -235,6 +235,7 @@ qui émet à vide peut griller.
 - [ ] 120 s après le boot : « WH65B T:… H:… V:… D:… R:… UV:… RSSI:… » ; valeurs = console de la station *(banc : station réelle reçue à chaque cycle, console non comparée)*
 - [x] Température extérieure dans `wx` et dans `history` (temp_out) = celle de la WH65B
 - [x] Station éteinte → « Timeout 60000ms, aucun paquet WH65B », réception APRS reprise ensuite *(banc : simulée par une écoute à 436 MHz)*
+- [ ] Pluie : moins de 24 h après un reboot, `wx` part avec `p...` ; après 24 h, `p000` par temps sec. Verser un peu d'eau dans le pluviomètre → `p` = différence de `rain_mm` dans `json` × 3,94, puis retour à `p000` environ 24 h après
 - [x] Station muette > max(3 × `weather.wh65b.interval`, 15 min) → « Station météo muette, données périmées », `wx` sans vent ; seule la pression du BME280 reste, sans température ni humidité *(banc : péremption vue à 15,5 min ; trame à pression seule vue avec la station jamais reçue)*
 - [x] Trame APRS envoyée par le second poste pendant l'écoute FSK → perdue (attendu) ; estimer le temps de surdité (jusqu'à 60 s toutes les 10 min)
 - [x] `set weather.wh65b.enabled false` → plus de cycle ; `set weather.wh65b.interval 60000` et `weather.wh65b.timeout 5000` pris en compte

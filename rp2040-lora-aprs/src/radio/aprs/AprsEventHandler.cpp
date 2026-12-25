@@ -90,9 +90,9 @@ void AprsEventHandler::fillWeatherData(aprs::Weather& weather) {
     weather.useGustSpeed = true;
     weather.gustSpeedMph = (uint16_t)(telemetry.weather_outside.wind_max_ms * 2.23694f);
 
-    // WH65B : cumul brut, pas de fenêtre glissante 24h ; reporté tel quel faute de mieux.
-    weather.useRain24Hour = true;
-    weather.rain24HourHundredthsOfAnInch = (uint16_t)(telemetry.weather_outside.rain_mm * 3.93701f);
+    weather.useRain24Hour = telemetry.weather_outside.rain_24h_mm >= 0;
+    const long rain = lroundf(telemetry.weather_outside.rain_24h_mm * 3.93701f);  // centièmes de pouce
+    weather.rain24HourHundredthsOfAnInch = (uint16_t)constrain(rain, 0L, 999L);  // 3 chiffres dans la trame
   }
 }
 

@@ -25,7 +25,8 @@ struct WeatherDataExtended {
   float wind_avg_ms;
   float wind_max_ms;
   int   wind_dir_deg;
-  float rain_mm;
+  float rain_mm;      // compteur total de la station
+  float rain_24h_mm;  // -1 : pas encore 24 h de mesures
   float light_lux;
   int   uv_index;
 };

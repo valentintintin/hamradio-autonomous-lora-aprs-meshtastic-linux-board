@@ -1,4 +1,5 @@
 #include "radio/Radio433Jobs.h"
+#include "radio/Rain24h.h"
 #include "target.h"
 #include "core/Log.h"
 #include "config/Settings.h"
@@ -15,6 +16,7 @@ extern Settings settings;
 #define TAG "WEATHER"
 
 static uint32_t last_valid_ms = 0;
+static Rain24h rain_24h;
 
 // Garde l'ancienne valeur si le capteur ne la fournit pas (NaN).
 static void setIfPresent(float& dst, float v) {
@@ -55,6 +57,7 @@ static bool listenAndDecode(uint8_t* raw_out = nullptr) {
   setIfPresent(telemetry.weather_outside.wind_max_ms, data.wind_max_m_s);
   telemetry.weather_outside.wind_dir_deg = data.wind_dir_deg;
   telemetry.weather_outside.rain_mm = data.rainfall_mm;
+  telemetry.weather_outside.rain_24h_mm = rain_24h.update(data.rainfall_mm, last_valid_ms);
   setIfPresent(telemetry.weather_outside.light_lux, data.light_lux);
   telemetry.weather_outside.uv_index = data.uvi;
   // En dernier : un lecteur (APRS, json) qui voit is_valid ne doit pas lire des champs pas encore écrits.

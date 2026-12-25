@@ -223,7 +223,8 @@ static void test_weather_outside_overrides_and_converts_units() {
   telemetry.weather_outside.wind_dir_deg = 270;
   telemetry.weather_outside.wind_avg_ms = 10.0f;
   telemetry.weather_outside.wind_max_ms = 20.0f;
-  telemetry.weather_outside.rain_mm = 25.4f;     // 1 pouce
+  telemetry.weather_outside.rain_mm = 900.0f;    // compteur total : jamais envoyé
+  telemetry.weather_outside.rain_24h_mm = 25.4f; // 1 pouce
   aprs::Weather w;
   handler.fillWeatherData(w);
   TEST_ASSERT_EQUAL(23, w.temperatureFahrenheit);   // extérieur prioritaire
@@ -234,7 +235,14 @@ static void test_weather_outside_overrides_and_converts_units() {
   TEST_ASSERT_EQUAL(22, w.windSpeedMph);            // 10 m/s = 22,37 mph
   TEST_ASSERT_EQUAL(44, w.gustSpeedMph);
   TEST_ASSERT_TRUE(w.useRain24Hour);
-  TEST_ASSERT_UINT16_WITHIN(1, 100, w.rain24HourHundredthsOfAnInch);
+  TEST_ASSERT_EQUAL(100, w.rain24HourHundredthsOfAnInch);
+
+  telemetry.weather_outside.rain_24h_mm = 300.0f;   // plus que les 3 chiffres du champ
+  handler.fillWeatherData(w);
+  TEST_ASSERT_EQUAL(999, w.rain24HourHundredthsOfAnInch);
+  telemetry.weather_outside.rain_24h_mm = -1.0f;    // moins de 24 h de mesures
+  handler.fillWeatherData(w);
+  TEST_ASSERT_FALSE(w.useRain24Hour);
 }
 
 // La station transmet -1 quand elle n'a pas la mesure : envoyé tel quel, il deviendrait 65535 degrés et 100 %.

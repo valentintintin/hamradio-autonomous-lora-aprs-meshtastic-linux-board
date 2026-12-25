@@ -168,7 +168,7 @@ Moteur APRS (`AprsEngine`) : digipeater, trames malformées, messages et ACK, th
 | `test_weather_without_any_sensor` | ni BME280 ni station | aucun champ température, humidité, pression |
 | `test_weather_station_without_bme` | station météo seule | température et humidité de la station, pas de pression |
 | `test_weather_negative_temperature` | conversion et arrondi d'une température négative | -10 °C donne 14 °F ; -20,5 °C donne -5 °F (arrondi, pas tronqué) |
-| `test_weather_outside_overrides_and_converts_units` | la station extérieure prime et ses unités sont converties | 23 °F, 80 %, pression intérieure 1000, vent 270 deg, 22 mph, rafale 44 mph, pluie environ 100 centièmes de pouce |
+| `test_weather_outside_overrides_and_converts_units` | la station extérieure prime et ses unités sont converties | 23 °F, 80 %, pression intérieure 1000, vent 270 deg, 22 mph, rafale 44 mph, pluie sur 24 h 100 centièmes de pouce (pas le compteur total), plafonnée à 999, non envoyée si inconnue |
 | `test_weather_missing_wind_dir_and_humidity_not_sent` | direction du vent et humidité absentes (-1) dans la trame de la station | champs non envoyés ; la température l'est toujours |
 | `test_status_unknown_without_charger_or_soc` | pas de chargeur ou SOC illisible | `UNK` |
 | `test_status_levels_with_hysteresis` | niveaux OK/LOW/CRIT avec hystérésis | seuils 30 et 15, retour à OK à 35, passage direct OK-CRIT et CRIT-OK |
@@ -485,6 +485,16 @@ Répéteur MeshCore : commandes `my`/`time`/`ver` passées à MeshCore, préfér
 | `test_run_command_ok_fast_and_truncates_reply` | commande traitée par réveil immédiat, réponse tronquée proprement, pas de fuite entre commandes | OK en < 500 ms, réponse de 5 caractères pour un tampon de 6 ; `my bogus` ne contient pas « Uptime » |
 | `test_run_command_back_to_back` | 50 commandes enchaînées sans attente (course corrigée entre la fin d'une commande et l'appel suivant, et « terminé » périmé d'une commande abandonnée) | OK à chaque appel, chaque réponse correspond à sa commande (`my uptime` contient « Uptime », `my bogus` non) |
 | `test_mesh_loop_heartbeat_period` | la boucle mesh bat régulièrement (plafond d'attente 20 ms) | le heartbeat change, et date toujours de moins de 100 ms |
+
+## test_misc_rain24h
+Pluie des dernières 24 h (`Rain24h`) calculée depuis le compteur total de la WH65B.
+| Test | But | Résultat attendu |
+|---|---|---|
+| `test_unknown_during_first_24h` | pas de valeur fausse après un reboot | -1 pendant 24 h, puis 0 : le total de la station n'est pas compté |
+| `test_rain_counted_then_forgotten_after_24h` | fenêtre glissante | 5 mm puis 7 mm ; les 5 mm sortent après 24 h, puis les 2 autres |
+| `test_station_reset_is_not_rain` | compteur de la station remis à zéro (piles) | 0 mm, puis seulement la nouvelle pluie |
+| `test_short_silence_keeps_rain_long_silence_restarts` | station muette | 3 h : pluie comptée au retour ; 25 h : -1 pendant 24 h |
+| `test_millis_rollover` | rebouclage de `millis()` (~49 jours) | total juste |
 
 ## test_misc_reboot
 Demande de reboot différée (`requestReboot`) : une seule demande en attente, délais radio/local.

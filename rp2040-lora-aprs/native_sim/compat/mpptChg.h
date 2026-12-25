@@ -98,7 +98,9 @@ public:
   }
 
   bool setConfigurationValue(mpptChg_cfg_t index, uint16_t val) {
-    _cfg[reg(cfgReg(index))] = val;
+    if (!SimWorld::instance().mppt_ignore_config) {
+      _cfg[reg(cfgReg(index))] = val;
+    }
     return true;
   }
 

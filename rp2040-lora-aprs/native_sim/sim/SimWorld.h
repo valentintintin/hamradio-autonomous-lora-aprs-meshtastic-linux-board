@@ -38,6 +38,7 @@ public:
   float mppt_battery_mv = 12800.0f, mppt_battery_ma = -180.0f;
   float mppt_solar_mv = 18000.0f, mppt_solar_ma = 350.0f;
   bool mppt_alert = false;
+  bool mppt_ignore_config = false;  // le chargeur acquitte l'écriture d'un seuil mais garde l'ancien
   uint16_t mppt_charge_state = 0;  // MPPT_CHG_ST_* (lib/mpptChg/mpptChg.h), 0 = NIGHT
 
   bool victron_present = false;

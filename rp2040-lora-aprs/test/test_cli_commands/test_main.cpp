@@ -288,6 +288,17 @@ static void test_set_mppt_thresholds() {
   uint16_t mv = 0;
   TEST_ASSERT_TRUE(mppt.getPowerOffThreshold(mv));
   TEST_ASSERT_EQUAL_UINT16(11800, mv);  // la valeur est bien poussée à la puce
+
+  // écriture acquittée mais pas appliquée : erreur, et le réglage reprend la valeur du chargeur
+  run("set energy.mppt_pwr_on_mv 12600");
+  SimWorld::instance().mppt_ignore_config = true;
+  out = run("set energy.mppt_pwr_off_mv 12000");
+  TEST_ASSERT_TRUE(out.find("MPPT: erreur, le chargeur garde 11800 mV") != std::string::npos);
+  TEST_ASSERT_EQUAL_UINT16(11800, settings.energy.mppt_pwr_off_mv);
+  out = run("set energy.mppt_pwr_on_mv 12900");
+  TEST_ASSERT_TRUE(out.find("MPPT: erreur, le chargeur garde 12600 mV") != std::string::npos);
+  TEST_ASSERT_EQUAL_UINT16(12600, settings.energy.mppt_pwr_on_mv);
+  SimWorld::instance().mppt_ignore_config = false;
 }
 
 // Radios désactivées : aucun rechargement radio ne doit être tenté.

@@ -38,6 +38,25 @@ static bool loraBandwidthSupported(float khz) {
   return false;
 }
 
+// Écrit le seuil dans le chargeur puis le relit : le réglage doit dire ce que le chargeur applique vraiment.
+static void applyMpptThreshold(uint16_t& setting, bool power_on, Print& out) {
+  if (setting == 0) {
+    return;  // 0 = laisser le réglage usine
+  }
+  uint16_t actual = 0;
+  const bool ok = power_on ? mppt.setPowerOnThreshold(setting) && mppt.getPowerOnThreshold(actual)
+                           : mppt.setPowerOffThreshold(setting) && mppt.getPowerOffThreshold(actual);
+  if (!ok) {
+    out.printf("MPPT: non détecté/échec\n");
+    return;
+  }
+  if (actual != setting) {
+    LOG_E("MPPT", "Seuil %u mV refusé, le chargeur garde %u mV", setting, actual);
+    out.printf("MPPT: erreur, le chargeur garde %u mV\n", actual);
+    setting = actual;
+  }
+}
+
 void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
   if ((strcmp(key, "radio.aprs.bw") == 0 || strcmp(key, "ota.lora.bw") == 0) && !loraBandwidthSupported(atof(value))) {
     out.println("Largeur LoRa invalide (7.8 10.4 15.6 20.8 31.25 41.7 62.5 125 250 500)");
@@ -65,14 +84,10 @@ void CommandHandler::cmdSet(const char* key, const char* value, Print& out) {
     }
 
     if (strcmp(key, "energy.mppt_pwr_off_mv") == 0) {
-      if (settings.energy.mppt_pwr_off_mv > 0 && !mppt.setPowerOffThreshold(settings.energy.mppt_pwr_off_mv)) {
-        out.printf("MPPT: non détecté/échec\n");
-      }
+      applyMpptThreshold(settings.energy.mppt_pwr_off_mv, false, out);
     }
     if (strcmp(key, "energy.mppt_pwr_on_mv") == 0) {
-      if (settings.energy.mppt_pwr_on_mv > 0 && !mppt.setPowerOnThreshold(settings.energy.mppt_pwr_on_mv)) {
-        out.printf("MPPT: non détecté/échec\n");
-      }
+      applyMpptThreshold(settings.energy.mppt_pwr_on_mv, true, out);
     }
 
     // Appliqué par la tâche aprs, seule à toucher la radio, après l'émission en cours.

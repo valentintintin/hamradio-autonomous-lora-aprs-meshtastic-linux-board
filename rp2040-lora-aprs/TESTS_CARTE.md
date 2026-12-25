@@ -356,6 +356,7 @@ Bootloader : `../bootloader/` (README.md : pannes, procédures). Premier flash =
 - [ ] Victron débranché à chaud → après max(60 s, 2 × poll) « Erreur lecture chargeur solaire », tension MPPT à 0, relais pilotés par l'INA seul, aucune fausse coupure ; rebranché → reprise
 - [ ] Alim batterie sous le seuil `energy.mppt_pwr_off_mv` → « MPPT: extinction imminente détectée », MPPT_SHUTDOWN (1), statut APRS « ALERTE MPPT: extinction imminente » avant la coupure de la carte ; maintenue → une seule alerte
 - [ ] `set energy.mppt_pwr_off_mv 11800` → la carte MPPT coupe bien vers 11,8 V (vérifier qu'elle a reçu la valeur) ; MPPT absent → « MPPT: non détecté/échec »
+- [ ] Carte MPPT branchée, `set energy.mppt_pwr_off_mv 11800` puis `set energy.mppt_pwr_on_mv 12600` → aucune ligne « MPPT: … ». Si « MPPT: erreur, le chargeur garde N mV » apparaît, `get` affiche N : noter N (arrondi ou limite de la carte)
 - [ ] USB débranché/rebranché en fonctionnement → pas de plantage, logs revenus
 - [x] Terminal ouvert mais figé (picocom suspendu) 5 min en log debug → pas de reboot watchdog (les tâches qui loguent ne doivent pas bloquer sur l'USB)
 
